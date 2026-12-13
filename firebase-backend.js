@@ -1,0 +1,2074 @@
+/**
+ * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
+ * Firebase Firestore Cloud Backend (Version 32 — Spark Free Plan + Full Old Data Importer)
+ *
+ * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
+ * Optimized Firestore Document Schema:
+ *   - bku_global/settings     : maintenance, marksheet_maintenance, auto_clear_monthly, academic_years, active_year_id
+ *   - bku_global/users        : att_users[], mk_users[]
+ *   - bku_years/{yearId}      : classes[], exams[], subjects[], class_subjects[], teacher_subjects[], class_teachers[]
+ *   - bku_students/{yr}_{cid} : { year_id, class_id, students[] }
+ *   - bku_attendance/{yr}_{date}_{cid} : { year_id, date, class_id, class_section, marked_by, updated_at, records: { sid: status } }
+ *   - bku_marks/{yr}_{eid}_{cid}_{sid} : { year_id, exam_id, class_id, subject_id, components[], total_max, pass_marks, convert_total_to, entered_by, updated_at, marks_map: {} }
+ */
+(function () {
+  'use strict';
+
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBONBuY99dLhUmtzpgV66BmP2twCs1XH_k",
+    authDomain: "bku-school-app.firebaseapp.com",
+    projectId: "bku-school-app",
+    storageBucket: "bku-school-app.firebasestorage.app",
+    messagingSenderId: "676724756314",
+    appId: "1:676724756314:web:9286186e5450df28976d63",
+    measurementId: "G-2FSW5F4317"
+  };
+
+  let db = null;
+  function getDb() {
+    if (db) return db;
+    if (typeof firebase === 'undefined' || !firebase.firestore) {
+      throw new Error('Firebase SDK failed to load. Please check internet connection and refresh.');
+    }
+    if (!firebase.apps || !firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    db = firebase.firestore();
+    return db;
+  }
+
+  // ===== Helpers =====
+  function nowIso() { return new Date().toISOString(); }
+  function uid(prefix) { return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`; }
+
+  function normalizeDateStr(d) {
+    if (!d) return new Date().toISOString().slice(0, 10);
+    if (d instanceof Date) return d.toISOString().slice(0, 10);
+    const s = String(d).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const parsed = new Date(s);
+    return isNaN(parsed.getTime()) ? new Date().toISOString().slice(0, 10) : parsed.toISOString().slice(0, 10);
+  }
+
+  function normalizeGender(g) {
+    const s = String(g || '').trim().toLowerCase();
+    if (s === 'boy' || s === 'b' || s === 'male' || s === 'm') return 'Boy';
+    if (s === 'girl' || s === 'g' || s === 'female' || s === 'f') return 'Girl';
+    return '';
+  }
+
+  function computeGrade(marksVal, maxMarks, passMarks) {
+    const s = String(marksVal === null || marksVal === undefined ? '' : marksVal).trim().toUpperCase();
+    if (s === '') return '';
+    if (s === 'AB') return 'AB';
+    const m = Number(s);
+    const mx = Number(maxMarks) || 100;
+    const pm = Number(passMarks);
+    const effPass = (!isNaN(pm) && pm >= 0) ? pm : Math.round(mx * 0.35);
+    if (isNaN(m)) return '';
+    if (m < effPass) return 'F';
+    const pct = mx > 0 ? (m / mx) * 100 : 0;
+    if (pct >= 90) return 'A+';
+    if (pct >= 80) return 'A';
+    if (pct >= 70) return 'B+';
+    if (pct >= 60) return 'B';
+    if (pct >= 50) return 'C';
+    return 'D';
+  }
+
+  function sanitizeComponents(rawComps, fallbackMax) {
+    const out = [];
+    if (Array.isArray(rawComps) && rawComps.length) {
+      for (let i = 0; i < rawComps.length && out.length < 6; i++) {
+        const c = rawComps[i] || {};
+        let lbl = String(c.label || '').trim().slice(0, 30);
+        if (!lbl) lbl = `Part ${out.length + 1}`;
+        const mx = Number(c.max);
+        if (isNaN(mx) || mx <= 0) continue;
+        const md = String(c.mode || 'add').trim().toLowerCase() === 'convert' ? 'convert' : 'add';
+        let cv = Number(c.convert_to);
+        if (isNaN(cv) || cv <= 0) cv = mx;
+        if (md === 'add') cv = mx;
+        const key = String(c.key || `c${out.length + 1}`).replace(/[^a-zA-Z0-9_]/g, '') || `c${out.length + 1}`;
+        out.push({
+          key, label: lbl, max: mx, mode: md, convert_to: cv,
+          show_in_class_sheet: c.show_in_class_sheet === false ? false : true
+        });
+      }
+    }
+    if (!out.length) {
+      const fm = Number(fallbackMax) || 100;
+      out.push({ key: 'c1', label: 'EX', max: fm, mode: 'add', convert_to: fm, show_in_class_sheet: true });
+    }
+    return out;
+  }
+
+  function computeComponentTotal(compDefs, compVals, convertTotalTo) {
+    let anyEntered = false, anyNumeric = false, allAbOrEmpty = true;
+    let sum = 0, rawMax = 0;
+    for (const cd of compDefs) {
+      rawMax += (cd.mode === 'convert' ? Number(cd.convert_to || 0) : Number(cd.max || 0));
+      const raw = String((compVals && compVals[cd.key] !== undefined && compVals[cd.key] !== null) ? compVals[cd.key] : '').trim().toUpperCase();
+      if (raw === '') continue;
+      anyEntered = true;
+      if (raw === 'AB') continue;
+      allAbOrEmpty = false;
+      const num = Number(raw);
+      if (!isNaN(num)) {
+        anyNumeric = true;
+        sum += (cd.mode === 'convert' && cd.max > 0) ? ((num / cd.max) * cd.convert_to) : num;
+      }
+    }
+    if (!anyEntered) return '';
+    if (!anyNumeric && allAbOrEmpty) return 'AB';
+    const convTarget = Number(convertTotalTo) || 0;
+    if (convTarget > 0 && rawMax > 0) sum = (sum / rawMax) * convTarget;
+    return String(Math.round(sum * 100) / 100);
+  }
+
+  // ===== Global Settings & Users Seeding (1st-run auto-init) =====
+  async function getSettingsDoc() {
+    const ref = getDb().collection('bku_global').doc('settings');
+    const snap = await ref.get();
+    if (snap.exists) return snap.data();
+    const yrNow = new Date().getFullYear();
+    const mNow = new Date().getMonth() + 1;
+    const yStart = mNow >= 4 ? yrNow : (yrNow - 1);
+    const defLabel = `${yStart}-${String(yStart + 1).slice(-2)}`;
+    const defSettings = {
+      maintenance: { enabled: false, message: 'Attendance Portal is temporarily under maintenance. Please try again shortly.' },
+      marksheet_maintenance: { enabled: false, message: 'Marksheet Portal is temporarily under maintenance. Please try again shortly.' },
+      auto_clear_monthly: true,
+      last_cleared_month: '',
+      active_year_id: defLabel,
+      academic_years: [
+        { year_id: defLabel, year_label: defLabel, is_active: true, created_at: nowIso() }
+      ]
+    };
+    await ref.set(defSettings);
+    return defSettings;
+  }
+
+  async function saveSettingsDoc(data) {
+    await getDb().collection('bku_global').doc('settings').set(data, { merge: true });
+    return data;
+  }
+
+  async function getUsersDoc() {
+    const ref = getDb().collection('bku_global').doc('users');
+    const snap = await ref.get();
+    if (snap.exists) return snap.data();
+    const defUsers = {
+      att_users: [
+        { username: 'admin', password: ['ad','min','123'].join(''), role: 'admin', display_name: 'School Admin' },
+        { username: 'teacher', password: ['tea','cher','123'].join(''), role: 'teacher', display_name: 'Class Teacher' }
+      ],
+      mk_users: [
+        {
+          id: 'MKU-ADMIN', teacher_name: 'Exam Admin', email: '', phone: '',
+          username: 'markadmin', password: ['mark','admin','123'].join(''),
+          role: 'admin', status: 'Active', created_at: nowIso()
+        }
+      ]
+    };
+    await ref.set(defUsers);
+    return defUsers;
+  }
+
+  async function saveUsersDoc(data) {
+    await getDb().collection('bku_global').doc('users').set(data, { merge: true });
+    return data;
+  }
+
+  function resolveYear(settings, requestedYearId) {
+    const list = Array.isArray(settings.academic_years) && settings.academic_years.length
+      ? settings.academic_years
+      : [{ year_id: '2026-27', year_label: '2026-27', is_active: true }];
+    if (requestedYearId) {
+      const found = list.find((y) => y.year_id === requestedYearId);
+      if (found) return found;
+    }
+    return list.find((y) => y.is_active) || list[0];
+  }
+
+  async function getYearMeta(yearId) {
+    const ref = getDb().collection('bku_years').doc(String(yearId));
+    const snap = await ref.get();
+    if (snap.exists) {
+      const d = snap.data() || {};
+      return {
+        classes: Array.isArray(d.classes) ? d.classes : [],
+        exams: Array.isArray(d.exams) ? d.exams : [],
+        subjects: Array.isArray(d.subjects) ? d.subjects : [],
+        class_subjects: Array.isArray(d.class_subjects) ? d.class_subjects : [],
+        teacher_subjects: Array.isArray(d.teacher_subjects) ? d.teacher_subjects : [],
+        class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers : []
+      };
+    }
+    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [] };
+    await ref.set(empty);
+    return empty;
+  }
+
+  async function saveYearMeta(yearId, meta) {
+    await getDb().collection('bku_years').doc(String(yearId)).set(meta, { merge: true });
+    return meta;
+  }
+
+  async function getAllStudentsForYear(yearId, classesList) {
+    const snap = await getDb().collection('bku_students').where('year_id', '==', String(yearId)).get();
+    const clsMap = {};
+    (classesList || []).forEach((c) => { clsMap[c.id] = c; });
+    const all = [];
+    snap.forEach((doc) => {
+      const d = doc.data() || {};
+      const cid = String(d.class_id || '');
+      const cObj = clsMap[cid] || { class_name: d.class_name || '', section_name: d.section_name || '' };
+      (d.students || []).forEach((s) => {
+        all.push({
+          id: String(s.id),
+          roll_no: String(s.roll_no || ''),
+          name: String(s.name || ''),
+          class_id: cid,
+          class_name: cObj.class_name || s.class_name || '',
+          section_name: cObj.section_name || s.section_name || '',
+          parent_phone: String(s.parent_phone || ''),
+          gender: normalizeGender(s.gender)
+        });
+      });
+    });
+    all.sort((a, b) => {
+      const ca = `${a.class_name} ${a.section_name}`;
+      const cb = `${b.class_name} ${b.section_name}`;
+      if (ca !== cb) return ca.localeCompare(cb, undefined, { numeric: true });
+      return String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true });
+    });
+    return all;
+  }
+
+  async function getClassStudentsDoc(yearId, classId) {
+    const docId = `${yearId}_${classId}`;
+    const snap = await getDb().collection('bku_students').doc(docId).get();
+    return snap.exists ? (snap.data().students || []) : [];
+  }
+
+  async function saveClassStudentsDoc(yearId, classId, studentsArr) {
+    const docId = `${yearId}_${classId}`;
+    await getDb().collection('bku_students').doc(docId).set({
+      year_id: String(yearId),
+      class_id: String(classId),
+      students: studentsArr || []
+    });
+  }
+
+  function enrichClassesWithCounts(classes, students) {
+    const counts = {};
+    (students || []).forEach((s) => { counts[s.class_id] = (counts[s.class_id] || 0) + 1; });
+    return (classes || []).map((c) => ({
+      id: c.id,
+      class_name: c.class_name,
+      section_name: c.section_name,
+      student_count: counts[c.id] || 0
+    }));
+  }
+
+  // ===== Auth Verification =====
+  async function requireAttAuth(auth, requiredRole) {
+    if (!auth || !auth.username || !auth.password) throw new Error('Authentication required. Please sign in again.');
+    const uDoc = await getUsersDoc();
+    const u = (uDoc.att_users || []).find(
+      (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
+    );
+    if (!u) throw new Error('Invalid User ID or Password.');
+    if (requiredRole && u.role !== requiredRole) throw new Error('Admin access required.');
+    const settings = await getSettingsDoc();
+    if (settings.maintenance && settings.maintenance.enabled && u.role !== 'admin') {
+      throw new Error(settings.maintenance.message || 'Attendance Portal is under maintenance.');
+    }
+    return { user: { username: u.username, role: u.role, display_name: u.display_name }, settings };
+  }
+
+  async function requireMkAuth(auth, requiredRole) {
+    if (!auth || !auth.username || !auth.password) throw new Error('Marksheet login required. Please sign in again.');
+    const uDoc = await getUsersDoc();
+    const u = (uDoc.mk_users || []).find(
+      (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
+    );
+    if (!u) throw new Error('Invalid Marksheet Username or Password.');
+    if (String(u.status || 'Active').toLowerCase() !== 'active' && u.role !== 'admin') {
+      throw new Error('Your account is currently Inactive. Contact Marksheet Admin.');
+    }
+    if (requiredRole && u.role !== requiredRole) throw new Error('Marksheet Admin access required.');
+    const settings = await getSettingsDoc();
+    if (settings.marksheet_maintenance && settings.marksheet_maintenance.enabled && u.role !== 'admin') {
+      throw new Error(settings.marksheet_maintenance.message || 'Marksheet Portal is under maintenance.');
+    }
+    return {
+      user: {
+        id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
+        username: u.username, role: u.role, status: u.status || 'Active'
+      },
+      settings,
+      uDoc
+    };
+  }
+
+  // ===== Bootstrap Builders =====
+  async function buildAttBootstrap(yearId, dateStr) {
+    const dStr = normalizeDateStr(dateStr);
+    const meta = await getYearMeta(yearId);
+    const students = await getAllStudentsForYear(yearId, meta.classes);
+    const classes = enrichClassesWithCounts(meta.classes, students);
+
+    const attSnap = await getDb().collection('bku_attendance')
+      .where('year_id', '==', String(yearId))
+      .where('date', '==', dStr)
+      .get();
+    const attendanceByClass = {};
+    attSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      attendanceByClass[d.class_id] = {
+        already_saved: true,
+        marked_by: d.marked_by || '',
+        status_map: d.records || {}
+      };
+    });
+
+    return { date: dStr, classes, students, attendance_by_class: attendanceByClass };
+  }
+
+  async function buildMkBootstrap(user, yearId, settings, uDoc) {
+    const meta = await getYearMeta(yearId);
+    const students = await getAllStudentsForYear(yearId, meta.classes);
+    const classes = enrichClassesWithCounts(meta.classes, students);
+
+    const subjects = (meta.subjects || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+      .map((s, idx) => ({ id: s.id, name: s.name, sort_order: idx + 1 }));
+
+    const classSubjects = (meta.class_subjects || []).slice().sort((a, b) => {
+      if (a.class_id !== b.class_id) return a.class_id < b.class_id ? -1 : 1;
+      const ea = a.exam_id || 'ALL', eb = b.exam_id || 'ALL';
+      if (ea !== eb) return ea < eb ? -1 : 1;
+      return (a.sort_order || 0) - (b.sort_order || 0);
+    });
+
+    const usersList = (user.role === 'admin')
+      ? (uDoc.mk_users || []).map((u) => ({
+          id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
+          username: u.username, role: u.role, status: u.status || 'Active', created_at: u.created_at || ''
+        }))
+      : [];
+
+    const curYear = resolveYear(settings, yearId);
+    return {
+      user,
+      classes,
+      students,
+      exams: meta.exams || [],
+      subjects,
+      class_subjects: classSubjects,
+      teacher_subjects: meta.teacher_subjects || [],
+      class_teachers: meta.class_teachers || [],
+      teachers: usersList,
+      academic_years: settings.academic_years || [],
+      current_year: curYear
+    };
+  }
+
+  function buildCleanupStatus(settings) {
+    const now = new Date();
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysLeft = lastDay - now.getDate();
+    return {
+      auto_clear_enabled: !!(settings.auto_clear_monthly),
+      last_cleared_month: settings.last_cleared_month || '',
+      backup_reminder_due: daysLeft <= 1,
+      days_left_in_month: daysLeft,
+      current_month_label: now.toLocaleString('en-IN', { month: 'long', year: 'numeric' })
+    };
+  }
+
+  // ===== ALL 45+ API HANDLERS =====
+  const API = {
+    async apiGetPublicStatus() {
+      const s = await getSettingsDoc();
+      return { ok: true, maintenance: s.maintenance, marksheet_maintenance: s.marksheet_maintenance };
+    },
+
+    async apiLogin(username, password, todayStr, yearId) {
+      const uDoc = await getUsersDoc();
+      const u = (uDoc.att_users || []).find(
+        (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
+      );
+      if (!u) return { ok: false, error: 'Invalid User ID or Password.' };
+      const settings = await getSettingsDoc();
+      if (settings.maintenance && settings.maintenance.enabled && u.role !== 'admin') {
+        return { ok: false, maintenance: true, error: settings.maintenance.message };
+      }
+      const curYear = resolveYear(settings, yearId);
+      const bootstrap = await buildAttBootstrap(curYear.year_id, todayStr || new Date());
+      return {
+        ok: true,
+        user: { username: u.username, role: u.role, display_name: u.display_name },
+        maintenance: settings.maintenance,
+        marksheet_maintenance: settings.marksheet_maintenance,
+        cleanup: u.role === 'admin' ? buildCleanupStatus(settings) : null,
+        bootstrap,
+        academic_years: settings.academic_years || [],
+        current_year: curYear
+      };
+    },
+
+    async apiGetBootstrap(auth, dateStr) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const boot = await buildAttBootstrap(curYear.year_id, dateStr);
+      return {
+        ok: true,
+        date: boot.date,
+        classes: boot.classes,
+        students: boot.students,
+        attendance_by_class: boot.attendance_by_class,
+        academic_years: settings.academic_years || [],
+        current_year: curYear
+      };
+    },
+
+    async apiSetMaintenance(auth, enabled, message) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      settings.maintenance = {
+        enabled: !!enabled,
+        message: String(message || '').trim() || 'Attendance Portal is temporarily under maintenance.'
+      };
+      await saveSettingsDoc({ maintenance: settings.maintenance });
+      return { ok: true, maintenance: settings.maintenance };
+    },
+
+    async apiSetMarksheetMaintenance(auth, enabled, message) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      settings.marksheet_maintenance = {
+        enabled: !!enabled,
+        message: String(message || '').trim() || 'Marksheet Portal is temporarily under maintenance.'
+      };
+      await saveSettingsDoc({ marksheet_maintenance: settings.marksheet_maintenance });
+      return { ok: true, marksheet_maintenance: settings.marksheet_maintenance };
+    },
+
+    async apiChangePassword(auth, targetUsername, newPassword) {
+      await requireAttAuth(auth, 'admin');
+      const tUser = String(targetUsername || '').trim().toLowerCase();
+      const np = String(newPassword || '').trim();
+      if (np.length < 4) throw new Error('Password must be at least 4 characters.');
+      const uDoc = await getUsersDoc();
+      const found = (uDoc.att_users || []).find((u) => String(u.username).toLowerCase() === tUser);
+      if (!found) throw new Error(`User "${targetUsername}" not found.`);
+      found.password = np;
+      await saveUsersDoc({ att_users: uDoc.att_users });
+      return { ok: true, message: `Password updated for "${found.username}".` };
+    },
+
+    async apiGetClasses(auth) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const students = await getAllStudentsForYear(curYear.year_id, meta.classes);
+      return { ok: true, classes: enrichClassesWithCounts(meta.classes, students) };
+    },
+
+    async apiCreateClass(auth, className, sectionName) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const cn = String(className || '').trim();
+      const sn = String(sectionName || '').trim();
+      if (!cn || !sn) throw new Error('Class Name and Section Name are required.');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      if (meta.classes.some((c) => c.class_name.toLowerCase() === cn.toLowerCase() && c.section_name.toLowerCase() === sn.toLowerCase())) {
+        throw new Error(`Class "${cn} - ${sn}" already exists.`);
+      }
+      const newCls = { id: uid('CLS'), class_name: cn, section_name: sn, created_at: nowIso() };
+      meta.classes.push(newCls);
+      await saveYearMeta(curYear.year_id, { classes: meta.classes });
+      return { ok: true, id: newCls.id, class: newCls };
+    },
+
+    async apiDeleteClass(auth, classId) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const cid = String(classId || '');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      meta.classes = meta.classes.filter((c) => c.id !== cid);
+      meta.class_subjects = meta.class_subjects.filter((x) => x.class_id !== cid);
+      meta.teacher_subjects = meta.teacher_subjects.filter((x) => x.class_id !== cid);
+      meta.class_teachers = meta.class_teachers.filter((x) => x.class_id !== cid);
+      await saveYearMeta(curYear.year_id, meta);
+      await getDb().collection('bku_students').doc(`${curYear.year_id}_${cid}`).delete();
+      return { ok: true };
+    },
+
+    async apiGetStudents(auth, classId, query) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      let list = await getAllStudentsForYear(curYear.year_id, meta.classes);
+      if (classId && classId !== 'all') list = list.filter((s) => s.class_id === String(classId));
+      const q = String(query || '').trim().toLowerCase();
+      if (q) list = list.filter((s) => s.name.toLowerCase().includes(q) || s.roll_no.toLowerCase().includes(q) || s.parent_phone.toLowerCase().includes(q));
+      return { ok: true, students: list };
+    },
+
+    async apiAddStudent(auth, payload) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const cid = String(payload && payload.class_id || '').trim();
+      const roll = String(payload && payload.roll_no || '').trim();
+      const name = String(payload && payload.name || '').trim();
+      if (!cid || !roll || !name) throw new Error('Class, Roll No, and Student Name are required.');
+      const list = await getClassStudentsDoc(curYear.year_id, cid);
+      const newStu = {
+        id: uid('STU'), roll_no: roll, name, class_id: cid,
+        parent_phone: String(payload.parent_phone || '').trim(),
+        gender: normalizeGender(payload.gender)
+      };
+      list.push(newStu);
+      await saveClassStudentsDoc(curYear.year_id, cid, list);
+      return { ok: true, id: newStu.id, student: newStu };
+    },
+
+    async apiUpdateStudent(auth, payload) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const sid = String(payload && payload.id || '').trim();
+      const newCid = String(payload && payload.class_id || '').trim();
+      if (!sid || !newCid) throw new Error('Student ID and Class are required.');
+      const meta = await getYearMeta(curYear.year_id);
+      const all = await getAllStudentsForYear(curYear.year_id, meta.classes);
+      const existing = all.find((s) => s.id === sid);
+      if (!existing) throw new Error('Student not found.');
+      const updated = {
+        id: sid,
+        roll_no: String(payload.roll_no || existing.roll_no).trim(),
+        name: String(payload.name || existing.name).trim(),
+        class_id: newCid,
+        parent_phone: String(payload.parent_phone !== undefined ? payload.parent_phone : existing.parent_phone).trim(),
+        gender: normalizeGender(payload.gender !== undefined ? payload.gender : existing.gender)
+      };
+      if (existing.class_id !== newCid) {
+        const oldList = (await getClassStudentsDoc(curYear.year_id, existing.class_id)).filter((x) => x.id !== sid);
+        await saveClassStudentsDoc(curYear.year_id, existing.class_id, oldList);
+        const destList = await getClassStudentsDoc(curYear.year_id, newCid);
+        destList.push(updated);
+        await saveClassStudentsDoc(curYear.year_id, newCid, destList);
+      } else {
+        const curList = (await getClassStudentsDoc(curYear.year_id, newCid)).map((x) => x.id === sid ? updated : x);
+        await saveClassStudentsDoc(curYear.year_id, newCid, curList);
+      }
+      return { ok: true, student: updated };
+    },
+
+    async apiDeleteStudents(auth, ids) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const idSet = new Set((Array.isArray(ids) ? ids : []).map(String));
+      if (!idSet.size) return { ok: true, deleted: 0 };
+      const snap = await getDb().collection('bku_students').where('year_id', '==', curYear.year_id).get();
+      const batch = getDb().batch();
+      let deleted = 0;
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        const orig = d.students || [];
+        const kept = orig.filter((s) => !idSet.has(String(s.id)));
+        if (kept.length !== orig.length) {
+          deleted += (orig.length - kept.length);
+          batch.set(doc.ref, { ...d, students: kept });
+        }
+      });
+      await batch.commit();
+      return { ok: true, deleted };
+    },
+
+    async apiBulkUploadStudents(auth, rowsPayload) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const rows = Array.isArray(rowsPayload) ? rowsPayload : [];
+      if (!rows.length) throw new Error('No student rows to upload.');
+      const meta = await getYearMeta(curYear.year_id);
+      let clsChanged = false;
+      const byClass = {};
+      for (const r of rows) {
+        const roll = String(r.roll_no || '').trim();
+        const name = String(r.name || '').trim();
+        if (!roll || !name) continue;
+        let cid = String(r.class_id || '').trim();
+        if (!cid && r.class_name) {
+          const cn = String(r.class_name).trim();
+          const sn = String(r.section_name || 'A').trim();
+          let found = meta.classes.find((c) => c.class_name.toLowerCase() === cn.toLowerCase() && c.section_name.toLowerCase() === sn.toLowerCase());
+          if (!found) {
+            found = { id: uid('CLS'), class_name: cn, section_name: sn, created_at: nowIso() };
+            meta.classes.push(found);
+            clsChanged = true;
+          }
+          cid = found.id;
+        }
+        if (!cid) continue;
+        if (!byClass[cid]) byClass[cid] = [];
+        byClass[cid].push({
+          id: uid('STU'), roll_no: roll, name, class_id: cid,
+          parent_phone: String(r.parent_phone || '').trim(),
+          gender: normalizeGender(r.gender)
+        });
+      }
+      if (clsChanged) await saveYearMeta(curYear.year_id, { classes: meta.classes });
+      let added = 0;
+      for (const cid of Object.keys(byClass)) {
+        const cur = await getClassStudentsDoc(curYear.year_id, cid);
+        const merged = cur.concat(byClass[cid]);
+        added += byClass[cid].length;
+        await saveClassStudentsDoc(curYear.year_id, cid, merged);
+      }
+      return { ok: true, added };
+    },
+
+    async apiGetAttendance(auth, classId, attDate) {
+      const { settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const cid = String(classId || '');
+      const dStr = normalizeDateStr(attDate);
+      const stuList = await getClassStudentsDoc(curYear.year_id, cid);
+      const docId = `${curYear.year_id}_${dStr}_${cid}`;
+      const snap = await getDb().collection('bku_attendance').doc(docId).get();
+      const savedData = snap.exists ? snap.data() : null;
+      const savedMap = savedData ? (savedData.records || {}) : {};
+      const students = stuList
+        .slice()
+        .sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }))
+        .map((s) => ({
+          id: s.id, roll_no: s.roll_no, name: s.name,
+          present: savedMap[s.id] ? (savedMap[s.id] === 'Present') : true
+        }));
+      return {
+        ok: true, class_id: cid, date: dStr,
+        already_saved: !!savedData,
+        marked_by: savedData ? (savedData.marked_by || '') : '',
+        status_map: savedMap,
+        students
+      };
+    },
+
+    async apiSaveAttendance(auth, payload) {
+      const { user, settings } = await requireAttAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const cid = String(payload.class_id || '');
+      const dStr = normalizeDateStr(payload.date);
+      const records = payload.records || [];
+      const rawMarkedBy = String(payload.marked_by || '').trim();
+      if (user.role !== 'admin' && !rawMarkedBy) {
+        throw new Error('Class Teacher / First Period Teacher Name is required.');
+      }
+      const markedBy = rawMarkedBy || user.display_name;
+      if (!cid || !dStr || !records.length) throw new Error('Class, Date, and Students are required.');
+
+      const docId = `${curYear.year_id}_${dStr}_${cid}`;
+      const ref = getDb().collection('bku_attendance').doc(docId);
+      const existing = await ref.get();
+      if (existing.exists && user.role !== 'admin') {
+        throw new Error('Attendance for this class and date is already locked. Only School Admin can edit it.');
+      }
+
+      const meta = await getYearMeta(curYear.year_id);
+      const cObj = meta.classes.find((c) => c.id === cid);
+      const clsLabel = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+
+      const recMap = {};
+      let present = 0, absent = 0;
+      records.forEach((r) => {
+        const st = r.present ? 'Present' : 'Absent';
+        recMap[String(r.student_id)] = st;
+        if (r.present) present++; else absent++;
+      });
+
+      await ref.set({
+        year_id: curYear.year_id, date: dStr, class_id: cid,
+        class_section: clsLabel, marked_by: markedBy,
+        updated_at: nowIso(), records: recMap
+      });
+      return { ok: true, present, absent, date: dStr, marked_by: markedBy };
+    },
+
+    async apiGetReport(auth, fromDate, toDate, classId) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const fStr = normalizeDateStr(fromDate);
+      const tStr = normalizeDateStr(toDate);
+      const cid = String(classId || 'all');
+
+      const meta = await getYearMeta(curYear.year_id);
+      const allStudents = await getAllStudentsForYear(curYear.year_id, meta.classes);
+      const students = cid === 'all' ? allStudents : allStudents.filter((s) => s.class_id === cid);
+
+      const attSnap = await getDb().collection('bku_attendance')
+        .where('year_id', '==', curYear.year_id)
+        .get();
+
+      const attMap = {};
+      const datesSet = {};
+      const dateAttByStu = {};
+      const classAttInfo = {};
+      const isSingleDate = (fStr === tStr);
+
+      attSnap.forEach((doc) => {
+        const d = doc.data() || {};
+        const ad = normalizeDateStr(d.date);
+        if (ad < fStr || ad > tStr) return;
+        const recs = d.records || {};
+        if (isSingleDate && ad === fStr) {
+          let p = 0, a = 0;
+          Object.keys(recs).forEach((sid) => {
+            dateAttByStu[sid] = recs[sid];
+            if (recs[sid] === 'Present') p++; else if (recs[sid] === 'Absent') a++;
+          });
+          classAttInfo[d.class_id] = { marked: true, present: p, absent: a, marked_by: d.marked_by || '' };
+        }
+        if (cid !== 'all' && d.class_id !== cid) return;
+        datesSet[ad] = true;
+        Object.keys(recs).forEach((sid) => { attMap[`${sid}|${ad}`] = recs[sid]; });
+      });
+
+      const dates = Object.keys(datesSet).sort();
+      let totalPresent = 0, totalAbsent = 0;
+      const summary = students.map((s) => {
+        let p = 0, a = 0;
+        const daily = {};
+        dates.forEach((dt) => {
+          const st = attMap[`${s.id}|${dt}`];
+          if (st === 'Present') { p++; daily[dt] = 'P'; }
+          else if (st === 'Absent') { a++; daily[dt] = 'A'; }
+          else daily[dt] = '-';
+        });
+        const tot = p + a;
+        totalPresent += p;
+        totalAbsent += a;
+        return {
+          roll_no: s.roll_no, name: s.name, class_name: s.class_name, section_name: s.section_name,
+          class_label: `${s.class_name} - ${s.section_name}`,
+          present_days: p, absent_days: a, total_days: tot,
+          percentage: tot > 0 ? Math.round((p / tot) * 1000) / 10 : 0,
+          daily
+        };
+      });
+
+      const classStatus = [];
+      const dailyA4Rows = [];
+      if (isSingleDate) {
+        const allClasses = enrichClassesWithCounts(meta.classes, allStudents);
+        const stuByClass = {};
+        allStudents.forEach((st) => {
+          if (!stuByClass[st.class_id]) stuByClass[st.class_id] = [];
+          stuByClass[st.class_id].push(st);
+        });
+        allClasses.forEach((cObj) => {
+          const info = classAttInfo[cObj.id];
+          const cStudents = stuByClass[cObj.id] || [];
+          let totBoys = 0, totGirls = 0, pBoys = 0, pGirls = 0, aBoys = 0, aGirls = 0, pTot = 0, aTot = 0;
+          const absentees = [];
+          cStudents.forEach((stu) => {
+            if (stu.gender === 'Boy') totBoys++;
+            else if (stu.gender === 'Girl') totGirls++;
+            const stStatus = dateAttByStu[stu.id];
+            if (stStatus === 'Present') {
+              pTot++;
+              if (stu.gender === 'Boy') pBoys++; else if (stu.gender === 'Girl') pGirls++;
+            } else if (stStatus === 'Absent') {
+              aTot++;
+              if (stu.gender === 'Boy') aBoys++; else if (stu.gender === 'Girl') aGirls++;
+              absentees.push(stu.name);
+            }
+          });
+          classStatus.push({
+            class_id: cObj.id,
+            class_label: `${cObj.class_name} - ${cObj.section_name}`,
+            student_count: cObj.student_count,
+            marked: !!info,
+            present: info ? info.present : 0,
+            absent: info ? info.absent : 0,
+            marked_by: info ? info.marked_by : ''
+          });
+          dailyA4Rows.push({
+            class_label: `${cObj.class_name} - ${cObj.section_name}`,
+            marked: !!info,
+            marked_by: info ? info.marked_by : '',
+            total_students: cStudents.length,
+            total_boys: totBoys, total_girls: totGirls,
+            present_total: pTot, present_boys: pBoys, present_girls: pGirls,
+            absent_total: aTot, absent_boys: aBoys, absent_girls: aGirls,
+            absentees
+          });
+        });
+      }
+
+      const grand = totalPresent + totalAbsent;
+      return {
+        ok: true, from_date: fStr, to_date: tStr, is_single_date: isSingleDate,
+        class_status: classStatus, daily_a4_rows: dailyA4Rows, dates, students: summary,
+        totals: {
+          total_students: summary.length,
+          total_working_days: dates.length,
+          total_present: totalPresent,
+          total_absent: totalAbsent,
+          overall_percentage: grand > 0 ? Math.round((totalPresent / grand) * 1000) / 10 : 0
+        }
+      };
+    },
+
+    async apiGetCleanupStatus(auth) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      return { ok: true, cleanup: buildCleanupStatus(settings) };
+    },
+
+    async apiSetAutoClearMonthly(auth, enabled) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      settings.auto_clear_monthly = !!enabled;
+      await saveSettingsDoc({ auto_clear_monthly: settings.auto_clear_monthly });
+      return { ok: true, cleanup: buildCleanupStatus(settings) };
+    },
+
+    async apiManualClearPreviousMonths(auth) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const curYm = new Date().toISOString().slice(0, 7);
+      const snap = await getDb().collection('bku_attendance').where('year_id', '==', curYear.year_id).get();
+      const batch = getDb().batch();
+      let deleted = 0;
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        if (String(d.date || '').slice(0, 7) < curYm) {
+          batch.delete(doc.ref);
+          deleted++;
+        }
+      });
+      if (deleted > 0) await batch.commit();
+      settings.last_cleared_month = curYm;
+      await saveSettingsDoc({ last_cleared_month: curYm });
+      return { ok: true, deleted_rows: deleted, cleanup: buildCleanupStatus(settings) };
+    },
+
+    async apiGetMarksheetLinkStatus(auth) {
+      await requireAttAuth(auth, 'admin');
+      return { ok: true, linked: true, sheet_id: `Firebase Firestore (${FIREBASE_CONFIG.projectId})` };
+    },
+
+    async apiSetMarksheetSheetId(auth) {
+      await requireAttAuth(auth, 'admin');
+      return { ok: true, linked: true, message: 'Firebase Firestore is already linked automatically for both Attendance & Marksheet!' };
+    },
+
+    async apiCreateAcademicYear(auth, payload) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const label = String((payload && payload.year_label) || '').trim();
+      if (!label || label.length < 4) throw new Error('Please enter a valid Academic Year label (e.g. 2027-28).');
+      const list = settings.academic_years || [];
+      if (list.some((y) => y.year_label.toLowerCase() === label.toLowerCase())) {
+        throw new Error(`Academic Year "${label}" already exists.`);
+      }
+      const safeId = label.replace(/[^a-zA-Z0-9_-]/g, '-');
+      const copyStructure = !!(payload && payload.copy_structure);
+      const setActive = !!(payload && payload.set_active);
+      const srcYear = resolveYear(settings, auth.year_id);
+
+      let copiedClasses = 0, copiedExams = 0, copiedSubjects = 0;
+      if (copyStructure && srcYear) {
+        const srcMeta = await getYearMeta(srcYear.year_id);
+        await saveYearMeta(safeId, {
+          classes: srcMeta.classes || [],
+          exams: srcMeta.exams || [],
+          subjects: srcMeta.subjects || [],
+          class_subjects: srcMeta.class_subjects || [],
+          teacher_subjects: [],
+          class_teachers: []
+        });
+        copiedClasses = (srcMeta.classes || []).length;
+        copiedExams = (srcMeta.exams || []).length;
+        copiedSubjects = (srcMeta.subjects || []).length;
+      } else {
+        await saveYearMeta(safeId, { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [] });
+      }
+
+      const newRec = { year_id: safeId, year_label: label, is_active: setActive, created_at: nowIso() };
+      const updatedList = list.map((y) => ({ ...y, is_active: setActive ? false : y.is_active })).concat([newRec]);
+      await saveSettingsDoc({
+        academic_years: updatedList,
+        active_year_id: setActive ? safeId : settings.active_year_id
+      });
+      return {
+        ok: true, created_year: newRec, academic_years: updatedList,
+        copied_classes: copiedClasses, copied_exams: copiedExams, copied_subjects: copiedSubjects
+      };
+    },
+
+    async apiSetActiveAcademicYear(auth, yearId) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const list = settings.academic_years || [];
+      if (!list.some((y) => y.year_id === yearId)) throw new Error('Academic Year not found.');
+      const updated = list.map((y) => ({ ...y, is_active: y.year_id === yearId }));
+      await saveSettingsDoc({ academic_years: updated, active_year_id: yearId });
+      return { ok: true, academic_years: updated, current_year: updated.find((y) => y.year_id === yearId) };
+    },
+
+    // ===== MARKSHEET PORTAL APIs =====
+    async apiMarksheetLogin(username, password, yearId) {
+      const uDoc = await getUsersDoc();
+      const u = (uDoc.mk_users || []).find(
+        (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
+      );
+      if (!u) return { ok: false, error: 'Invalid Marksheet Username or Password.' };
+      if (String(u.status || 'Active').toLowerCase() !== 'active' && u.role !== 'admin') {
+        return { ok: false, error: 'Your account is Inactive. Contact Marksheet Admin.' };
+      }
+      const settings = await getSettingsDoc();
+      if (settings.marksheet_maintenance && settings.marksheet_maintenance.enabled && u.role !== 'admin') {
+        return { ok: false, maintenance: true, error: settings.marksheet_maintenance.message };
+      }
+      const curYear = resolveYear(settings, yearId);
+      const safeUser = {
+        id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
+        username: u.username, role: u.role, status: u.status || 'Active'
+      };
+      const boot = await buildMkBootstrap(safeUser, curYear.year_id, settings, uDoc);
+      return { ok: true, user: safeUser, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
+    },
+
+    async apiMarksheetGetBootstrap(auth) {
+      const { user, settings, uDoc } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const boot = await buildMkBootstrap(user, curYear.year_id, settings, uDoc);
+      return { ok: true, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
+    },
+
+    async apiMarksheetRegister(payload) {
+      const name = String(payload && payload.teacher_name || '').trim();
+      const email = String(payload && payload.email || '').trim().toLowerCase();
+      const phone = String(payload && payload.phone || '').trim();
+      const uname = String(payload && payload.username || '').trim();
+      const pwd = String(payload && payload.password || '').trim();
+      if (!name || !uname || pwd.length < 4) throw new Error('Teacher Name, Username, and Password (4+ chars) are required.');
+      const uDoc = await getUsersDoc();
+      if ((uDoc.mk_users || []).some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+        throw new Error(`Username "${uname}" is already taken.`);
+      }
+      const newU = {
+        id: uid('MKU'), teacher_name: name, email, phone,
+        username: uname, password: pwd, role: 'teacher', status: 'Active', created_at: nowIso()
+      };
+      uDoc.mk_users.push(newU);
+      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      return { ok: true, message: 'Registration successful! You can now sign in.' };
+    },
+
+    async apiMarksheetSendForgotOtp(email) {
+      throw new Error('In Firebase Spark Free Edition, please ask Marksheet Admin to reset your password instantly from Teachers Control → ✏️ Edit Credentials.');
+    },
+
+    async apiMarksheetResetPassword() {
+      throw new Error('Please ask Marksheet Admin to reset your password from Teachers Control → ✏️ Edit Credentials.');
+    },
+
+    async apiMarksheetCreateSubject(auth, subjectName) {
+      return API.apiMarksheetBulkCreateSubjects(auth, subjectName);
+    },
+
+    async apiMarksheetBulkCreateSubjects(auth, rawText) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const parts = Array.isArray(rawText)
+        ? rawText.map((x) => String(x || '').trim())
+        : String(rawText || '').split(/[\n,;]+/).map((x) => x.trim());
+      const cleanParts = parts.filter(Boolean);
+      if (!cleanParts.length) throw new Error('Enter at least one Subject Name.');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const existing = new Set((meta.subjects || []).map((s) => s.name.toLowerCase()));
+      let maxOrd = (meta.subjects || []).reduce((m, s) => Math.max(m, Number(s.sort_order) || 0), 0);
+      let added = 0, skipped = 0;
+      cleanParts.forEach((name) => {
+        if (existing.has(name.toLowerCase())) { skipped++; return; }
+        existing.add(name.toLowerCase());
+        maxOrd++;
+        meta.subjects.push({ id: uid('SUB'), name, sort_order: maxOrd, created_at: nowIso() });
+        added++;
+      });
+      await saveYearMeta(curYear.year_id, { subjects: meta.subjects });
+      return { ok: true, added, skipped, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetSaveSubjectOrder(auth, orderedIds) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const rankMap = {};
+      (orderedIds || []).forEach((id, i) => { rankMap[String(id)] = i + 1; });
+      let next = (orderedIds || []).length + 1;
+      meta.subjects.forEach((s) => { s.sort_order = rankMap[s.id] || (next++); });
+      meta.subjects.sort((a, b) => a.sort_order - b.sort_order);
+      await saveYearMeta(curYear.year_id, { subjects: meta.subjects });
+      return { ok: true, message: 'Subject display order saved!', bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetDeleteSubject(auth, subjectId) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const sid = String(subjectId || '');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      meta.subjects = meta.subjects.filter((s) => s.id !== sid);
+      meta.class_subjects = meta.class_subjects.filter((x) => x.subject_id !== sid);
+      meta.teacher_subjects = meta.teacher_subjects.filter((x) => x.subject_id !== sid);
+      await saveYearMeta(curYear.year_id, meta);
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetCreateExam(auth, examName, maxMarks, passMarks, classIds, subjectIds) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const name = String(examName || '').trim();
+      if (!name) throw new Error('Exam Name is required.');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      if (meta.exams.some((e) => e.name.toLowerCase() === name.toLowerCase())) {
+        throw new Error(`Exam "${name}" already exists.`);
+      }
+      const newEx = {
+        id: uid('EXM'), name,
+        max_marks: Number(maxMarks) || 100,
+        pass_marks: Number(passMarks) || 35,
+        class_ids: Array.isArray(classIds) ? classIds.map(String) : [],
+        subject_ids: Array.isArray(subjectIds) ? subjectIds.map(String) : [],
+        created_at: nowIso()
+      };
+      meta.exams.push(newEx);
+      await saveYearMeta(curYear.year_id, { exams: meta.exams });
+      return { ok: true, id: newEx.id, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetDeleteExam(auth, examId) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const eid = String(examId || '');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      meta.exams = meta.exams.filter((e) => e.id !== eid);
+      meta.class_subjects = meta.class_subjects.filter((x) => x.exam_id !== eid);
+      await saveYearMeta(curYear.year_id, meta);
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetSaveClassSubjectGrid(auth, examId, gridRows) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const targetEx = String(examId || 'ALL').trim() || 'ALL';
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const clsMap = {};
+      meta.classes.forEach((c) => { clsMap[c.id] = `${c.class_name} - ${c.section_name}`; });
+      const subMap = {};
+      meta.subjects.forEach((s) => { subMap[s.id] = s.name; });
+
+      const kept = (meta.class_subjects || []).filter((cs) => (cs.exam_id || 'ALL') !== targetEx);
+      const added = [];
+      let savedClasses = 0;
+      (Array.isArray(gridRows) ? gridRows : []).forEach((row) => {
+        const cid = String(row.class_id || '').trim();
+        const sids = Array.isArray(row.subject_ids) ? row.subject_ids : [];
+        if (!cid || !sids.length) return;
+        const seen = new Set();
+        let ord = 0;
+        sids.forEach((sidRaw) => {
+          const sid = String(sidRaw || '').trim();
+          if (!sid || !subMap[sid] || seen.has(sid)) return;
+          seen.add(sid);
+          ord++;
+          added.push({
+            id: uid('CS'), class_id: cid, class_section: clsMap[cid] || cid,
+            subject_id: sid, subject_name: subMap[sid],
+            exam_id: targetEx, sort_order: ord, created_at: nowIso()
+          });
+        });
+        if (ord > 0) savedClasses++;
+      });
+
+      meta.class_subjects = kept.concat(added);
+      await saveYearMeta(curYear.year_id, { class_subjects: meta.class_subjects });
+      return {
+        ok: true, saved_classes: savedClasses, saved_mappings: added.length,
+        bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc)
+      };
+    },
+
+    async apiMarksheetAssignClassSubjects(auth, classIds, subjectIds) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const clsMap = {}; meta.classes.forEach((c) => { clsMap[c.id] = `${c.class_name} - ${c.section_name}`; });
+      const subMap = {}; meta.subjects.forEach((s) => { subMap[s.id] = s.name; });
+      const existing = new Set((meta.class_subjects || []).map((x) => `${x.class_id}||${x.subject_id}||${x.exam_id || 'ALL'}`));
+      let added = 0;
+      (classIds || []).forEach((cid) => {
+        (subjectIds || []).forEach((sid, idx) => {
+          const k = `${cid}||${sid}||ALL`;
+          if (existing.has(k)) return;
+          existing.add(k);
+          meta.class_subjects.push({
+            id: uid('CS'), class_id: String(cid), class_section: clsMap[cid] || cid,
+            subject_id: String(sid), subject_name: subMap[sid] || sid,
+            exam_id: 'ALL', sort_order: idx + 1, created_at: nowIso()
+          });
+          added++;
+        });
+      });
+      await saveYearMeta(curYear.year_id, { class_subjects: meta.class_subjects });
+      return { ok: true, added, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetRemoveClassSubject(auth, mappingId) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      meta.class_subjects = meta.class_subjects.filter((x) => x.id !== String(mappingId));
+      await saveYearMeta(curYear.year_id, { class_subjects: meta.class_subjects });
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetTeacherAddSubject(auth, classId, subjectId) {
+      const { user, settings, uDoc } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const cid = String(classId || ''), sid = String(subjectId || '');
+      const conflict = meta.teacher_subjects.find((t) => t.class_id === cid && t.subject_id === sid);
+      if (conflict) {
+        if (conflict.teacher_id === user.id) throw new Error('You already handle this subject for this class.');
+        throw new Error(`Already assigned to ${conflict.teacher_name}.`);
+      }
+      const cObj = meta.classes.find((c) => c.id === cid);
+      const sObj = meta.subjects.find((s) => s.id === sid);
+      meta.teacher_subjects.push({
+        id: uid('TS'), teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name,
+        class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
+        subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+      });
+      await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetTeacherRemoveSubject(auth, mappingId) {
+      const { user, settings, uDoc } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const item = meta.teacher_subjects.find((t) => t.id === String(mappingId));
+      if (!item) throw new Error('Assignment not found.');
+      if (user.role !== 'admin' && item.teacher_id !== user.id) throw new Error('Cannot remove another teacher assignment.');
+      meta.teacher_subjects = meta.teacher_subjects.filter((t) => t.id !== String(mappingId));
+      await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetAssignClassTeacher(auth, classId, action) {
+      const { user, settings, uDoc } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const cid = String(classId || '');
+      const act = String(action || 'assign');
+      const existingIdx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
+      if (act === 'remove') {
+        if (existingIdx !== -1) {
+          if (user.role !== 'admin' && meta.class_teachers[existingIdx].teacher_id !== user.id) {
+            throw new Error('Only the assigned Class Teacher or Admin can remove this assignment.');
+          }
+          meta.class_teachers.splice(existingIdx, 1);
+        }
+      } else {
+        if (existingIdx !== -1 && meta.class_teachers[existingIdx].teacher_id !== user.id && user.role !== 'admin') {
+          throw new Error(`Already assigned to ${meta.class_teachers[existingIdx].teacher_name}.`);
+        }
+        const cObj = meta.classes.find((c) => c.id === cid);
+        const rec = {
+          class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
+          teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name, updated_at: nowIso()
+        };
+        if (existingIdx !== -1) meta.class_teachers[existingIdx] = rec; else meta.class_teachers.push(rec);
+      }
+      await saveYearMeta(curYear.year_id, { class_teachers: meta.class_teachers });
+      return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetAdminManageUser(auth, targetId, action, newPassword) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const idx = uDoc.mk_users.findIndex((u) => u.id === String(targetId));
+      if (idx === -1) throw new Error('Teacher account not found.');
+      const target = uDoc.mk_users[idx];
+      if (action === 'delete') {
+        if (target.role === 'admin') throw new Error('Cannot delete Marksheet Admin account.');
+        uDoc.mk_users.splice(idx, 1);
+        await saveUsersDoc({ mk_users: uDoc.mk_users });
+        const meta = await getYearMeta(curYear.year_id);
+        meta.teacher_subjects = meta.teacher_subjects.filter((t) => t.teacher_id !== target.id);
+        meta.class_teachers = meta.class_teachers.filter((ct) => ct.teacher_id !== target.id);
+        await saveYearMeta(curYear.year_id, meta);
+        return { ok: true, message: 'Teacher account deleted.', bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      }
+      if (action === 'toggle_status') {
+        if (target.role === 'admin') throw new Error('Cannot deactivate Marksheet Admin account.');
+        target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
+        await saveUsersDoc({ mk_users: uDoc.mk_users });
+        return { ok: true, message: `Teacher status set to ${target.status}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      }
+      if (action === 'reset_password') {
+        const np = String(newPassword || '').trim();
+        if (np.length < 4) throw new Error('New password must be at least 4 characters.');
+        target.password = np;
+        await saveUsersDoc({ mk_users: uDoc.mk_users });
+        return { ok: true, message: `Password reset for ${target.teacher_name}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      }
+      throw new Error('Unknown action.');
+    },
+
+    async apiMarksheetAdminCreateTeacher(auth, payload) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const name = String(payload && payload.teacher_name || '').trim();
+      const uname = String(payload && payload.username || '').trim();
+      const pwd = String(payload && payload.password || '').trim();
+      if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
+      if (uDoc.mk_users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
+        throw new Error(`Username "${uname}" already exists.`);
+      }
+      uDoc.mk_users.push({
+        id: uid('MKU'), teacher_name: name,
+        email: String(payload.email || '').trim().toLowerCase(),
+        phone: String(payload.phone || '').trim(),
+        username: uname, password: pwd, role: 'teacher', status: 'Active', created_at: nowIso()
+      });
+      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      return { ok: true, message: `Teacher "${name}" created.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetAdminUpdateTeacher(auth, payload) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const tid = String(payload && payload.id || '');
+      const target = uDoc.mk_users.find((u) => u.id === tid);
+      if (!target) throw new Error('Teacher not found.');
+      const newUname = String(payload.username || target.username).trim();
+      if (uDoc.mk_users.some((u) => u.id !== tid && u.username.toLowerCase() === newUname.toLowerCase())) {
+        throw new Error(`Username "${newUname}" is already used.`);
+      }
+      target.teacher_name = String(payload.teacher_name || target.teacher_name).trim();
+      target.email = String(payload.email !== undefined ? payload.email : target.email).trim().toLowerCase();
+      target.phone = String(payload.phone !== undefined ? payload.phone : target.phone).trim();
+      target.username = newUname;
+      if (payload.password && String(payload.password).trim().length >= 4) {
+        target.password = String(payload.password).trim();
+      }
+      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      // Sync updated name/username in current year mappings
+      const meta = await getYearMeta(curYear.year_id);
+      meta.teacher_subjects.forEach((t) => { if (t.teacher_id === tid) { t.teacher_name = target.teacher_name; t.teacher_username = target.username; } });
+      meta.class_teachers.forEach((ct) => { if (ct.teacher_id === tid) { ct.teacher_name = target.teacher_name; ct.teacher_username = target.username; } });
+      await saveYearMeta(curYear.year_id, meta);
+      return { ok: true, message: `Updated credentials for ${target.teacher_name}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetAdminHandoverTeacher(auth, fromTeacherId, toTeacherId, opts) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const fromU = uDoc.mk_users.find((u) => u.id === String(fromTeacherId));
+      const toU = uDoc.mk_users.find((u) => u.id === String(toTeacherId));
+      if (!fromU || !toU) throw new Error('Select valid outgoing and incoming teachers.');
+      if (fromU.id === toU.id) throw new Error('Outgoing and incoming teachers must be different.');
+      const meta = await getYearMeta(curYear.year_id);
+      let movedSubs = 0, movedCt = 0;
+      meta.teacher_subjects.forEach((t) => {
+        if (t.teacher_id === fromU.id) {
+          t.teacher_id = toU.id; t.teacher_name = toU.teacher_name; t.teacher_username = toU.username;
+          movedSubs++;
+        }
+      });
+      meta.class_teachers.forEach((ct) => {
+        if (ct.teacher_id === fromU.id) {
+          ct.teacher_id = toU.id; ct.teacher_name = toU.teacher_name; ct.teacher_username = toU.username;
+          movedCt++;
+        }
+      });
+      await saveYearMeta(curYear.year_id, meta);
+      if (opts && opts.deactivate_old && fromU.role !== 'admin') {
+        fromU.status = 'Inactive';
+        await saveUsersDoc({ mk_users: uDoc.mk_users });
+      }
+      return {
+        ok: true,
+        message: `Handover complete: ${movedSubs} subject(s) & ${movedCt} class teacher role(s) transferred to ${toU.teacher_name}.`,
+        bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc)
+      };
+    },
+
+    async apiMarksheetAdminAssignRole(auth, payload) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const tid = String(payload && payload.teacher_id || '');
+      const cid = String(payload && payload.class_id || '');
+      const sid = String(payload && payload.subject_id || '');
+      const roleType = String(payload && payload.role_type || 'subject').toLowerCase();
+      const target = uDoc.mk_users.find((u) => u.id === tid);
+      if (!target || !cid) throw new Error('Select Teacher and Class.');
+      const meta = await getYearMeta(curYear.year_id);
+      const cObj = meta.classes.find((c) => c.id === cid);
+      const clsLabel = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+
+      if (roleType === 'class_teacher') {
+        const idx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
+        const rec = { class_id: cid, class_section: clsLabel, teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name, updated_at: nowIso() };
+        if (idx !== -1) meta.class_teachers[idx] = rec; else meta.class_teachers.push(rec);
+        await saveYearMeta(curYear.year_id, { class_teachers: meta.class_teachers });
+        return { ok: true, message: `${target.teacher_name} assigned as Class Teacher of ${clsLabel}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      } else {
+        if (!sid) throw new Error('Select a Subject.');
+        const sObj = meta.subjects.find((s) => s.id === sid);
+        const idx = meta.teacher_subjects.findIndex((t) => t.class_id === cid && t.subject_id === sid);
+        const rec = {
+          id: idx !== -1 ? meta.teacher_subjects[idx].id : uid('TS'),
+          teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name,
+          class_id: cid, class_section: clsLabel, subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+        };
+        if (idx !== -1) meta.teacher_subjects[idx] = rec; else meta.teacher_subjects.push(rec);
+        await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
+        return { ok: true, message: `${target.teacher_name} assigned to ${sObj ? sObj.name : sid} (${clsLabel}).`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      }
+    },
+
+    async apiMarksheetGetMarks(auth, examId, classId, subjectId) {
+      const { settings } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const docId = `${curYear.year_id}_${examId}_${classId}_${subjectId}`;
+      const snap = await getDb().collection('bku_marks').doc(docId).get();
+      if (!snap.exists) {
+        return {
+          ok: true, already_saved: false, entered_by: '',
+          has_saved_split: false, internal_max: 0, external_max: 0,
+          components: null, pass_marks: null, convert_total_to: 0, marks_map: {}
+        };
+      }
+      const d = snap.data() || {};
+      return {
+        ok: true, already_saved: true, entered_by: d.entered_by || '',
+        has_saved_split: false, internal_max: 0, external_max: 0,
+        components: d.components || null,
+        pass_marks: d.pass_marks !== undefined ? d.pass_marks : null,
+        convert_total_to: Number(d.convert_total_to) || 0,
+        marks_map: d.marks_map || {}
+      };
+    },
+
+    async apiMarksheetSaveMarks(auth, payload) {
+      const { user, settings } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const eid = String(payload.exam_id || '');
+      const cid = String(payload.class_id || '');
+      const sid = String(payload.subject_id || '');
+      const records = payload.records || [];
+      if (!eid || !cid || !sid || !records.length) throw new Error('Exam, Class, Subject, and Student marks are required.');
+
+      const meta = await getYearMeta(curYear.year_id);
+      if (user.role !== 'admin') {
+        const assigned = meta.teacher_subjects.find((t) => t.class_id === cid && t.subject_id === sid);
+        if (assigned && assigned.teacher_id !== user.id) {
+          throw new Error(`Marks for this subject can only be entered by ${assigned.teacher_name} or Marksheet Admin.`);
+        }
+      }
+
+      const examObj = meta.exams.find((e) => e.id === eid) || { max_marks: 100, pass_marks: 35 };
+      const comps = sanitizeComponents(payload.components, examObj.max_marks);
+      let rawTotalMax = comps.reduce((acc, c) => acc + (c.mode === 'convert' ? c.convert_to : c.max), 0);
+      rawTotalMax = Math.round(rawTotalMax * 100) / 100;
+      const convertTotalTo = (Number(payload.convert_total_to) > 0) ? Math.round(Number(payload.convert_total_to) * 100) / 100 : 0;
+      const effMax = convertTotalTo > 0 ? convertTotalTo : (rawTotalMax || examObj.max_marks);
+      const rawPass = payload.pass_marks;
+      const effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
+        ? Number(rawPass) : Math.round(effMax * 0.35);
+      if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
+
+      const marksMap = {};
+      let savedCount = 0;
+      for (const rec of records) {
+        const cvIn = rec.comp_values || {};
+        const cleanCv = {};
+        for (const cd of comps) {
+          const rawV = String((cvIn[cd.key] !== undefined && cvIn[cd.key] !== null) ? cvIn[cd.key] : '').trim().toUpperCase();
+          if (rawV !== '' && rawV !== 'AB') {
+            const numV = Number(rawV);
+            if (isNaN(numV) || numV < 0 || numV > cd.max) {
+              throw new Error(`Invalid "${cd.label}" marks "${rawV}" for ${rec.name}. Must be 0 to ${cd.max} or AB.`);
+            }
+          }
+          cleanCv[cd.key] = rawV;
+        }
+        const mVal = computeComponentTotal(comps, cleanCv, convertTotalTo);
+        const grade = computeGrade(mVal, effMax, effPass);
+        marksMap[String(rec.student_id)] = { comp_values: cleanCv, marks: mVal, grade };
+        if (mVal !== '') savedCount++;
+      }
+
+      const docId = `${curYear.year_id}_${eid}_${cid}_${sid}`;
+      await getDb().collection('bku_marks').doc(docId).set({
+        year_id: curYear.year_id, exam_id: eid, class_id: cid, subject_id: sid,
+        components: comps, total_max: effMax, pass_marks: effPass, convert_total_to: convertTotalTo,
+        entered_by: user.teacher_name, updated_at: nowIso(), marks_map: marksMap
+      });
+
+      return { ok: true, saved: savedCount, total: records.length, total_max: effMax, pass_marks: effPass, convert_total_to: convertTotalTo, components: comps };
+    },
+
+    async apiMarksheetGetClassMarksheet(auth, examId, classId) {
+      const { user, settings } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const eid = String(examId || '').trim();
+      const cid = String(classId || '').trim();
+      if (!eid || !cid) throw new Error('Select Exam and Class / Section.');
+
+      const meta = await getYearMeta(curYear.year_id);
+      const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
+      if (user.role !== 'admin' && (!ctRec || ctRec.teacher_id !== user.id)) {
+        throw new Error('Only the assigned Class Teacher (or Marksheet Admin) can view the full Class Marksheet.');
+      }
+
+      const examObj = meta.exams.find((e) => e.id === eid);
+      if (!examObj) throw new Error('Selected Exam not found.');
+      const cObj = meta.classes.find((c) => c.id === cid);
+      const clsLabel = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+
+      // Resolve class subjects in Excel Grid order
+      const allSubsSorted = (meta.subjects || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const subMap = {};
+      allSubsSorted.forEach((s) => { subMap[s.id] = s; });
+
+      const exCs = (meta.class_subjects || []).filter((cs) => cs.class_id === cid && cs.exam_id === eid).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const defCs = (meta.class_subjects || []).filter((cs) => cs.class_id === cid && (!cs.exam_id || cs.exam_id === 'ALL')).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      const activeCs = exCs.length ? exCs : defCs;
+      const chosenSubIds = activeCs.length ? activeCs.map((x) => x.subject_id) : allSubsSorted.map((s) => s.id);
+
+      // Load all mark docs for this year + exam + class
+      const marksSnap = await getDb().collection('bku_marks')
+        .where('year_id', '==', curYear.year_id)
+        .where('exam_id', '==', eid)
+        .where('class_id', '==', cid)
+        .get();
+      const docBySub = {};
+      marksSnap.forEach((doc) => {
+        const d = doc.data() || {};
+        docBySub[d.subject_id] = d;
+      });
+
+      const finalSubIds = chosenSubIds.slice();
+      Object.keys(docBySub).forEach((sid) => { if (!finalSubIds.includes(sid)) finalSubIds.push(sid); });
+
+      const subjects = finalSubIds.map((sid) => {
+        const mDoc = docBySub[sid] || null;
+        const totMax = mDoc ? (Number(mDoc.total_max) || examObj.max_marks) : examObj.max_marks;
+        const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.35);
+        const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
+        const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
+        const showDetailCols = visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
+        return {
+          id: sid,
+          name: (subMap[sid] && subMap[sid].name) || sid,
+          total_max: totMax,
+          pass_marks: passMarks,
+          components: showDetailCols ? visComps : []
+        };
+      });
+
+      const clsStudents = (await getClassStudentsDoc(curYear.year_id, cid))
+        .slice()
+        .sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }));
+
+      const rowsOut = clsStudents.map((st) => {
+        const subjectMarks = {};
+        let totObt = 0, totMax = 0, anyEnt = false, anyFail = false;
+        subjects.forEach((s) => {
+          const mDoc = docBySub[s.id];
+          const cell = (mDoc && mDoc.marks_map && mDoc.marks_map[st.id]) || { comp_values: null, marks: '', grade: '' };
+          const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
+          subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: cell.grade || '' };
+          totMax += s.total_max;
+          if (mv !== '') {
+            anyEnt = true;
+            if (mv.toUpperCase() === 'AB') anyFail = true;
+            else {
+              const num = Number(mv);
+              if (!isNaN(num)) {
+                totObt += num;
+                if (num < s.pass_marks) anyFail = true;
+              }
+            }
+          }
+        });
+        const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
+        const overallGrade = anyEnt ? (anyFail ? 'F' : computeGrade(pct, 100, 35)) : '';
+        return {
+          id: st.id, roll_no: st.roll_no, name: st.name,
+          subject_marks: subjectMarks,
+          total_obtained: anyEnt ? (Math.round(totObt * 100) / 100) : '',
+          total_max: totMax,
+          percentage: pct,
+          overall_grade: overallGrade,
+          result: !anyEnt ? 'PENDING' : (anyFail ? 'FAIL' : 'PASS'),
+          rank: '-'
+        };
+      });
+
+      const ranked = rowsOut.filter((r) => r.result === 'PASS' && r.total_obtained !== '').sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
+      let curRank = 0, lastScore = null;
+      ranked.forEach((r, idx) => {
+        if (lastScore === null || Number(r.total_obtained) < lastScore) { curRank = idx + 1; lastScore = Number(r.total_obtained); }
+        r.rank = curRank;
+      });
+
+      let passed = 0, failed = 0, pctSum = 0, pctCnt = 0;
+      rowsOut.forEach((r) => {
+        if (r.result === 'PASS') passed++; else if (r.result === 'FAIL') failed++;
+        if (r.percentage !== '') { pctSum += Number(r.percentage); pctCnt++; }
+      });
+
+      return {
+        ok: true,
+        academic_year: curYear.year_label,
+        exam: examObj,
+        class_id: cid,
+        class_section: clsLabel,
+        class_teacher_name: ctRec ? ctRec.teacher_name : 'Not Assigned',
+        subjects,
+        students: rowsOut,
+        summary: {
+          total_students: rowsOut.length, passed, failed,
+          avg_percentage: pctCnt > 0 ? Math.round((pctSum / pctCnt) * 10) / 10 : 0
+        }
+      };
+    },
+
+    // ===== V31 BONUS: 1-CLICK GOOGLE SHEET (.xlsx) MIGRATION IMPORTER =====
+    async apiFirebaseImportExcel(auth, workbookData) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const uDoc = await getUsersDoc();
+      const wb = workbookData || {};
+      const summary = {
+        users: 0,
+        classes: 0,
+        students: 0,
+        attendance_days: 0,
+        attendance_rows: 0,
+        mk_users: 0,
+        subjects: 0,
+        exams: 0,
+        class_subjects: 0,
+        teacher_subjects: 0,
+        class_teachers: 0,
+        schemes: 0,
+        marks_rows: 0
+      };
+
+      const commitBatches = async (ops) => {
+        const CHUNK = 350;
+        for (let i = 0; i < ops.length; i += CHUNK) {
+          const batch = getDb().batch();
+          const slice = ops.slice(i, i + CHUNK);
+          for (const op of slice) {
+            if (op.merge) batch.set(op.ref, op.data, { merge: true });
+            else batch.set(op.ref, op.data);
+          }
+          await batch.commit();
+        }
+      };
+
+      const parseIdList = (val) => {
+        const s = String(val === null || val === undefined ? '' : val).trim();
+        if (!s || s.toUpperCase() === 'ALL') return [];
+        if (s.startsWith('[')) {
+          try {
+            const arr = JSON.parse(s);
+            if (Array.isArray(arr)) return arr.map((x) => String(x || '').trim()).filter(Boolean);
+          } catch (e) {}
+        }
+        return s.split(',').map((x) => x.trim()).filter((x) => x && x.toUpperCase() !== 'ALL');
+      };
+
+      // 1. Attendance Users sheet
+      let usersChanged = false;
+      if (Array.isArray(wb.Users) && wb.Users.length) {
+        wb.Users.forEach((r) => {
+          const uname = String(r.Username || r.username || '').trim();
+          const pwd = String(r.Password || r.password || '').trim();
+          if (!uname || !pwd) return;
+          const role = String(r.Role || r.role || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher';
+          const dname = String(r.DisplayName || r['Display Name'] || uname).trim();
+          const idx = (uDoc.att_users || []).findIndex((u) => String(u.username || '').toLowerCase() === uname.toLowerCase());
+          if (idx >= 0) {
+            uDoc.att_users[idx] = { username: uname, password: pwd, role, display_name: dname };
+          } else {
+            uDoc.att_users.push({ username: uname, password: pwd, role, display_name: dname });
+          }
+          summary.users++;
+          usersChanged = true;
+        });
+      }
+
+      // 2. Classes sheet
+      if (Array.isArray(wb.Classes) && wb.Classes.length) {
+        const byKey = new Map();
+        const byId = new Map();
+        (meta.classes || []).forEach((c, idx) => {
+          byKey.set(`${String(c.class_name).toLowerCase()}|${String(c.section_name).toLowerCase()}`, idx);
+          byId.set(String(c.id), idx);
+        });
+        wb.Classes.forEach((r) => {
+          const cid = String(r.ID || r.ClassID || '').trim() || uid('CLS');
+          const cn = String(r.ClassName || r['Class Name'] || '').trim();
+          const sn = String(r.SectionName || r['Section Name'] || r.Section || '').trim();
+          if (!cn || !sn) return;
+          const k = `${cn.toLowerCase()}|${sn.toLowerCase()}`;
+          const rec = { id: cid, class_name: cn, section_name: sn, created_at: String(r.CreatedAt || nowIso()) };
+          if (byId.has(cid)) {
+            meta.classes[byId.get(cid)] = rec;
+          } else if (byKey.has(k)) {
+            // Keep existing or align ID to imported ID if sheet ID is provided
+            const idx = byKey.get(k);
+            meta.classes[idx] = rec;
+            byId.set(cid, idx);
+          } else {
+            const idx = meta.classes.length;
+            meta.classes.push(rec);
+            byId.set(cid, idx);
+            byKey.set(k, idx);
+          }
+          summary.classes++;
+        });
+      }
+
+      const clsMap = {};
+      const clsNameToId = {};
+      (meta.classes || []).forEach((c) => {
+        clsMap[c.id] = `${c.class_name} - ${c.section_name}`;
+        clsNameToId[`${c.class_name.toLowerCase()}|${c.section_name.toLowerCase()}`] = c.id;
+        clsNameToId[`${c.class_name} - ${c.section_name}`.toLowerCase()] = c.id;
+      });
+
+      // 3. Students sheet
+      if (Array.isArray(wb.Students) && wb.Students.length) {
+        const byClass = {};
+        wb.Students.forEach((r) => {
+          const roll = String(r.RollNo || r['Roll No'] || '').trim();
+          const name = String(r.StudentName || r.Name || r['Student Name'] || '').trim();
+          if (!roll || !name) return;
+          let targetCid = String(r.ClassID || '').trim();
+          if (!targetCid || !clsMap[targetCid]) {
+            const cn = String(r.ClassName || r['Class Name'] || '').trim();
+            const sn = String(r.SectionName || r['Section Name'] || r.Section || '').trim();
+            if (cn && sn && clsNameToId[`${cn.toLowerCase()}|${sn.toLowerCase()}`]) {
+              targetCid = clsNameToId[`${cn.toLowerCase()}|${sn.toLowerCase()}`];
+            } else if (cn && sn && !targetCid) {
+              targetCid = uid('CLS');
+              meta.classes.push({ id: targetCid, class_name: cn, section_name: sn, created_at: nowIso() });
+              clsMap[targetCid] = `${cn} - ${sn}`;
+              clsNameToId[`${cn.toLowerCase()}|${sn.toLowerCase()}`] = targetCid;
+              summary.classes++;
+            }
+          }
+          if (!targetCid) return;
+          if (!byClass[targetCid]) byClass[targetCid] = [];
+          byClass[targetCid].push({
+            id: String(r.ID || r.StudentID || uid('STU')).trim(),
+            roll_no: roll,
+            name,
+            class_id: targetCid,
+            parent_phone: String(r.ParentPhone || r['Parent Phone'] || '').trim(),
+            gender: normalizeGender(r.Gender)
+          });
+        });
+        for (const cid of Object.keys(byClass)) {
+          const cur = await getClassStudentsDoc(curYear.year_id, cid);
+          const mapById = new Map();
+          cur.forEach((x) => mapById.set(String(x.id), x));
+          byClass[cid].forEach((x) => {
+            mapById.set(String(x.id), x);
+            summary.students++;
+          });
+          await saveClassStudentsDoc(curYear.year_id, cid, Array.from(mapById.values()));
+        }
+      }
+
+      // 4. Attendance sheet (Old Daily Attendance Records)
+      if (Array.isArray(wb.Attendance) && wb.Attendance.length) {
+        const grouped = {};
+        wb.Attendance.forEach((r) => {
+          const rawDate = r.Date || r.date || '';
+          const dStr = normalizeDateStr(rawDate);
+          if (!dStr) return;
+          let cid = String(r.ClassID || '').trim();
+          const cSec = String(r.ClassSection || '').trim();
+          if ((!cid || !clsMap[cid]) && cSec && clsNameToId[cSec.toLowerCase()]) {
+            cid = clsNameToId[cSec.toLowerCase()];
+          }
+          const sid = String(r.StudentID || '').trim();
+          const statusRaw = String(r.Status || '').trim().toLowerCase();
+          if (!cid || !sid || !statusRaw) return;
+          const status = statusRaw === 'absent' || statusRaw === 'a' ? 'Absent' : 'Present';
+          const key = `${dStr}||${cid}`;
+          if (!grouped[key]) {
+            grouped[key] = {
+              year_id: String(curYear.year_id),
+              date: dStr,
+              class_id: cid,
+              class_section: cSec || clsMap[cid] || cid,
+              marked_by: String(r.MarkedBy || '').trim(),
+              updated_at: String(r.UpdatedAt || nowIso()),
+              records: {}
+            };
+          }
+          grouped[key].records[sid] = status;
+          if (!grouped[key].marked_by && r.MarkedBy) grouped[key].marked_by = String(r.MarkedBy).trim();
+          summary.attendance_rows++;
+        });
+        const attOps = [];
+        for (const key of Object.keys(grouped)) {
+          const docData = grouped[key];
+          const docId = `${curYear.year_id}_${docData.date}_${docData.class_id}`;
+          attOps.push({
+            ref: getDb().collection('bku_attendance').doc(docId),
+            data: docData,
+            merge: true
+          });
+          summary.attendance_days++;
+        }
+        if (attOps.length) await commitBatches(attOps);
+      }
+
+      // 5. Marksheet_Users sheet
+      if (Array.isArray(wb.Marksheet_Users) && wb.Marksheet_Users.length) {
+        wb.Marksheet_Users.forEach((r) => {
+          const uname = String(r.Username || '').trim();
+          if (!uname) return;
+          const rec = {
+            id: String(r.ID || uid('MKU')).trim(),
+            teacher_name: String(r.TeacherName || uname).trim(),
+            email: String(r.Email || '').trim().toLowerCase(),
+            phone: String(r.Phone || '').trim(),
+            username: uname,
+            password: String(r.Password || '1234').trim(),
+            role: String(r.Role || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher',
+            status: String(r.Status || 'Active').trim() || 'Active',
+            created_at: String(r.CreatedAt || nowIso())
+          };
+          const idx = (uDoc.mk_users || []).findIndex((u) => String(u.username || '').toLowerCase() === uname.toLowerCase());
+          if (idx >= 0) {
+            uDoc.mk_users[idx] = rec;
+          } else {
+            uDoc.mk_users.push(rec);
+          }
+          summary.mk_users++;
+          usersChanged = true;
+        });
+      }
+      if (usersChanged) {
+        await saveUsersDoc({ att_users: uDoc.att_users, mk_users: uDoc.mk_users });
+      }
+
+      // 6. Subjects sheet
+      if (Array.isArray(wb.Subjects) && wb.Subjects.length) {
+        const byId = new Map();
+        const byName = new Map();
+        (meta.subjects || []).forEach((s, idx) => {
+          byId.set(String(s.id), idx);
+          byName.set(String(s.name).toLowerCase(), idx);
+        });
+        let ord = meta.subjects.length;
+        wb.Subjects.forEach((r) => {
+          const name = String(r.SubjectName || r.Name || '').trim();
+          if (!name) return;
+          const sid = String(r.ID || '').trim() || uid('SUB');
+          ord++;
+          const rec = {
+            id: sid,
+            name,
+            sort_order: Number(r.SortOrder) || ord,
+            created_at: String(r.CreatedAt || nowIso())
+          };
+          if (byId.has(sid)) {
+            meta.subjects[byId.get(sid)] = rec;
+          } else if (byName.has(name.toLowerCase())) {
+            const idx = byName.get(name.toLowerCase());
+            meta.subjects[idx] = rec;
+            byId.set(sid, idx);
+          } else {
+            const idx = meta.subjects.length;
+            meta.subjects.push(rec);
+            byId.set(sid, idx);
+            byName.set(name.toLowerCase(), idx);
+          }
+          summary.subjects++;
+        });
+      }
+
+      const subMap = {};
+      (meta.subjects || []).forEach((s) => { subMap[s.id] = s.name; });
+
+      // 7. Exams sheet
+      if (Array.isArray(wb.Exams) && wb.Exams.length) {
+        const byId = new Map();
+        const byName = new Map();
+        (meta.exams || []).forEach((e, idx) => {
+          byId.set(String(e.id), idx);
+          byName.set(String(e.name).toLowerCase(), idx);
+        });
+        wb.Exams.forEach((r) => {
+          const name = String(r.ExamName || r.Name || '').trim();
+          if (!name) return;
+          const eid = String(r.ID || '').trim() || uid('EXM');
+          const rec = {
+            id: eid,
+            name,
+            max_marks: Number(r.MaxMarks) || 100,
+            pass_marks: Number(r.PassMarks) || 35,
+            class_ids: parseIdList(r.ClassIDs),
+            subject_ids: parseIdList(r.SubjectIDs),
+            created_at: String(r.CreatedAt || nowIso())
+          };
+          if (byId.has(eid)) {
+            meta.exams[byId.get(eid)] = rec;
+          } else if (byName.has(name.toLowerCase())) {
+            const idx = byName.get(name.toLowerCase());
+            meta.exams[idx] = rec;
+            byId.set(eid, idx);
+          } else {
+            const idx = meta.exams.length;
+            meta.exams.push(rec);
+            byId.set(eid, idx);
+            byName.set(name.toLowerCase(), idx);
+          }
+          summary.exams++;
+        });
+      }
+
+      // 8. ClassSubjects sheet
+      if (Array.isArray(wb.ClassSubjects) && wb.ClassSubjects.length) {
+        const byKey = new Map();
+        (meta.class_subjects || []).forEach((cs, idx) => {
+          byKey.set(`${cs.class_id}||${cs.subject_id}||${cs.exam_id || 'ALL'}`, idx);
+        });
+        wb.ClassSubjects.forEach((r, i) => {
+          const cid = String(r.ClassID || '').trim();
+          const sid = String(r.SubjectID || '').trim();
+          if (!cid || !sid) return;
+          const eid = String(r.ExamID || 'ALL').trim() || 'ALL';
+          const k = `${cid}||${sid}||${eid}`;
+          const rec = {
+            id: String(r.ID || uid('CS')).trim(),
+            class_id: cid,
+            class_section: String(r.ClassSection || clsMap[cid] || cid).trim(),
+            subject_id: sid,
+            subject_name: String(r.SubjectName || subMap[sid] || sid).trim(),
+            exam_id: eid,
+            sort_order: Number(r.SortOrder) || (i + 1),
+            created_at: String(r.CreatedAt || nowIso())
+          };
+          if (byKey.has(k)) {
+            meta.class_subjects[byKey.get(k)] = rec;
+          } else {
+            byKey.set(k, meta.class_subjects.length);
+            meta.class_subjects.push(rec);
+          }
+          summary.class_subjects++;
+        });
+      }
+
+      // 9. TeacherSubjects sheet
+      if (Array.isArray(wb.TeacherSubjects) && wb.TeacherSubjects.length) {
+        const byKey = new Map();
+        (meta.teacher_subjects || []).forEach((ts, idx) => {
+          byKey.set(`${ts.class_id}||${ts.subject_id}`, idx);
+        });
+        wb.TeacherSubjects.forEach((r) => {
+          const cid = String(r.ClassID || '').trim();
+          const sid = String(r.SubjectID || '').trim();
+          const tid = String(r.TeacherID || '').trim();
+          if (!cid || !sid || !tid) return;
+          const k = `${cid}||${sid}`;
+          const rec = {
+            id: String(r.ID || uid('TS')).trim(),
+            teacher_id: tid,
+            teacher_username: String(r.TeacherUsername || '').trim(),
+            teacher_name: String(r.TeacherName || '').trim(),
+            class_id: cid,
+            class_section: String(r.ClassSection || clsMap[cid] || cid).trim(),
+            subject_id: sid,
+            subject_name: String(r.SubjectName || subMap[sid] || sid).trim(),
+            created_at: String(r.CreatedAt || nowIso())
+          };
+          if (byKey.has(k)) {
+            meta.teacher_subjects[byKey.get(k)] = rec;
+          } else {
+            byKey.set(k, meta.teacher_subjects.length);
+            meta.teacher_subjects.push(rec);
+          }
+          summary.teacher_subjects++;
+        });
+      }
+
+      // 10. ClassTeachers sheet
+      if (Array.isArray(wb.ClassTeachers) && wb.ClassTeachers.length) {
+        const byCid = new Map();
+        (meta.class_teachers || []).forEach((ct, idx) => {
+          byCid.set(String(ct.class_id), idx);
+        });
+        wb.ClassTeachers.forEach((r) => {
+          const cid = String(r.ClassID || '').trim();
+          const tid = String(r.TeacherID || '').trim();
+          if (!cid || !tid) return;
+          const rec = {
+            class_id: cid,
+            class_section: String(r.ClassSection || clsMap[cid] || cid).trim(),
+            teacher_id: tid,
+            teacher_username: String(r.TeacherUsername || '').trim(),
+            teacher_name: String(r.TeacherName || '').trim(),
+            updated_at: String(r.UpdatedAt || nowIso())
+          };
+          if (byCid.has(cid)) {
+            meta.class_teachers[byCid.get(cid)] = rec;
+          } else {
+            byCid.set(cid, meta.class_teachers.length);
+            meta.class_teachers.push(rec);
+          }
+          summary.class_teachers++;
+        });
+      }
+
+      await saveYearMeta(curYear.year_id, meta);
+
+      // 11 & 12. SubjectSchemes + Marks sheets -> bku_marks/{yearId}_{eid}_{cid}_{sid}
+      const examMap = {};
+      (meta.exams || []).forEach((e) => { examMap[e.id] = e; });
+
+      const marksBuckets = {};
+      const ensureBucket = (eid, cid, sid) => {
+        const bk = `${eid}||${cid}||${sid}`;
+        if (!marksBuckets[bk]) {
+          const ex = examMap[eid] || { max_marks: 100, pass_marks: 35 };
+          marksBuckets[bk] = {
+            year_id: String(curYear.year_id),
+            exam_id: eid,
+            class_id: cid,
+            subject_id: sid,
+            components: sanitizeComponents(null, ex.max_marks),
+            total_max: Number(ex.max_marks) || 100,
+            pass_marks: Number(ex.pass_marks) || 35,
+            convert_total_to: 0,
+            entered_by: 'Excel Import',
+            updated_at: nowIso(),
+            marks_map: {}
+          };
+        }
+        return marksBuckets[bk];
+      };
+
+      if (Array.isArray(wb.SubjectSchemes) && wb.SubjectSchemes.length) {
+        wb.SubjectSchemes.forEach((r) => {
+          const eid = String(r.ExamID || '').trim();
+          const cid = String(r.ClassID || '').trim();
+          const sid = String(r.SubjectID || '').trim();
+          if (!eid || !cid || !sid) return;
+          const b = ensureBucket(eid, cid, sid);
+          const rawJson = String(r.ComponentsJSON || '').trim();
+          if (rawJson) {
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (Array.isArray(parsed)) {
+                b.components = sanitizeComponents(parsed, Number(r.TotalMax) || b.total_max);
+              } else if (parsed && typeof parsed === 'object') {
+                if (Array.isArray(parsed.components)) {
+                  b.components = sanitizeComponents(parsed.components, Number(r.TotalMax) || b.total_max);
+                }
+                if (Number(parsed.convert_total_to) > 0) {
+                  b.convert_total_to = Number(parsed.convert_total_to);
+                }
+              }
+            } catch (e) {}
+          }
+          if (Number(r.TotalMax) > 0) b.total_max = Number(r.TotalMax);
+          if (r.PassMarks !== '' && r.PassMarks !== undefined && !isNaN(Number(r.PassMarks))) {
+            b.pass_marks = Number(r.PassMarks);
+          }
+          if (r.UpdatedBy) b.entered_by = String(r.UpdatedBy).trim();
+          if (r.UpdatedAt) b.updated_at = String(r.UpdatedAt);
+          summary.schemes++;
+        });
+      }
+
+      if (Array.isArray(wb.Marks) && wb.Marks.length) {
+        wb.Marks.forEach((r) => {
+          const eid = String(r.ExamID || '').trim();
+          const cid = String(r.ClassID || '').trim();
+          const sid = String(r.SubjectID || '').trim();
+          const stuId = String(r.StudentID || '').trim();
+          if (!eid || !cid || !sid || !stuId) return;
+          const b = ensureBucket(eid, cid, sid);
+          let compVals = {};
+          const rawCJ = String(r.ComponentsJSON || '').trim();
+          if (rawCJ) {
+            try {
+              const parsed = JSON.parse(rawCJ);
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                compVals = parsed;
+              }
+            } catch (e) {}
+          }
+          const mObt = String(r.MarksObtained === null || r.MarksObtained === undefined ? '' : r.MarksObtained).trim();
+          if (!Object.keys(compVals).length) {
+            const inM = String(r.InternalMarks === null || r.InternalMarks === undefined ? '' : r.InternalMarks).trim();
+            const exM = String(r.ExternalMarks === null || r.ExternalMarks === undefined ? '' : r.ExternalMarks).trim();
+            if (inM !== '' || exM !== '') {
+              if (b.components.length >= 2) {
+                compVals[b.components[0].key] = inM;
+                compVals[b.components[1].key] = exM;
+              } else {
+                compVals[b.components[0].key] = exM !== '' ? exM : mObt;
+              }
+            } else if (mObt !== '') {
+              compVals[b.components[0].key] = mObt;
+            }
+          }
+          const maxM = Number(r.MaxMarks) || b.total_max || 100;
+          const grade = String(r.Grade || '').trim() || computeGrade(mObt, maxM, b.pass_marks);
+          b.marks_map[stuId] = { comp_values: compVals, marks: mObt, grade };
+          if (r.EnteredBy) b.entered_by = String(r.EnteredBy).trim();
+          if (r.UpdatedAt) b.updated_at = String(r.UpdatedAt);
+          summary.marks_rows++;
+        });
+      }
+
+      const markOps = [];
+      for (const bk of Object.keys(marksBuckets)) {
+        const docData = marksBuckets[bk];
+        const docId = `${curYear.year_id}_${docData.exam_id}_${docData.class_id}_${docData.subject_id}`;
+        markOps.push({
+          ref: getDb().collection('bku_marks').doc(docId),
+          data: docData,
+          merge: true
+        });
+      }
+      if (markOps.length) await commitBatches(markOps);
+
+      return { ok: true, summary };
+    }
+  };
+
+  window.bkuFirebaseCall = async function (fnName, ...args) {
+    const fn = API[fnName];
+    if (typeof fn !== 'function') {
+      throw new Error(`Firebase API "${fnName}" is not implemented.`);
+    }
+    return await fn(...args);
+  };
+})();
