@@ -65,7 +65,7 @@
       <div class="w-7 h-7 rounded-full border-4 border-sky-200 border-t-blue-600 animate-spin shrink-0"></div>
       <div>
         <p id="loading-text" class="text-sm font-bold text-indigo-950">Loading, please wait...</p>
-        <p class="text-[11px] text-slate-500">Syncing with Google Sheet</p>
+        <p class="text-[11px] text-slate-500">Syncing with Firebase Cloud</p>
       </div>
     </div>
   </div>
@@ -92,7 +92,7 @@
         <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg font-extrabold shrink-0">&#9989;</span>
         <div>
           <h3 id="save-att-conf-title" class="text-base sm:text-lg font-extrabold text-indigo-950">Confirm Save Attendance</h3>
-          <p class="text-xs text-slate-500">Please verify details before saving to Google Sheet</p>
+          <p class="text-xs text-slate-500">Please verify details before saving to Cloud</p>
         </div>
       </div>
 
@@ -448,7 +448,7 @@
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <select id="att-year-select" title="Switch Academic Year" class="px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/60 text-amber-100 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer outline-none max-w-[110px] sm:max-w-none"></select>
-          <button id="sync-btn" type="button" title="Refresh latest data from Google Sheet" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs sm:text-sm font-bold shadow-sm transition">
+          <button id="sync-btn" type="button" title="Refresh latest data from Firebase Cloud" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-xs sm:text-sm font-bold shadow-sm transition">
             &#8635; Sync
           </button>
           <button id="logout-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-rose-500/90 border border-white/30 text-xs sm:text-sm font-bold shadow-sm transition">
@@ -678,7 +678,7 @@
         <div class="glass-card rounded-2xl border-2 border-orange-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-amber-50/90 to-orange-50/90">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v33 PWA) &bull; Full Old Data Importer</h2>
+              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v35 PWA) &bull; Full Old Data Importer</h2>
               <p class="text-xs sm:text-sm text-slate-700 mt-0.5">Upload your old <b>Attendance Google Sheet (.xlsx)</b> and/or <b>Marksheet Google Sheet (.xlsx)</b> to import Classes, Students, Daily Attendance, Teachers, Subjects, Exams, Assignments, Schemes &amp; Marks.</p>
             </div>
             <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">&#9989; Firebase Live</span>
@@ -943,7 +943,7 @@
                 <span class="px-3 py-1 rounded-xl bg-indigo-600 text-white font-extrabold text-xs sm:text-sm shadow-sm">TOT(<span id="mk-tot-max-display">100</span>)</span>
                 <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border-2 border-emerald-300 text-xs sm:text-sm font-extrabold text-emerald-900 shadow-sm">
                   <span>Pass Mark:</span>
-                  <input id="mk-pass-mark-input" type="number" min="0" max="500" value="35" class="w-14 text-center rounded-lg bg-emerald-50 border border-emerald-300 px-1 py-0.5 text-xs sm:text-sm font-extrabold text-emerald-950 outline-none focus:border-emerald-600" />
+                  <input id="mk-pass-mark-input" type="number" min="0" max="500" value="40" class="w-14 text-center rounded-lg bg-emerald-50 border border-emerald-300 px-1 py-0.5 text-xs sm:text-sm font-extrabold text-emerald-950 outline-none focus:border-emerald-600" />
                 </label>
               </div>
             </div>
@@ -1020,12 +1020,14 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-900 font-bold">Students: <span id="mk-total-count">0</span></span>
               <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">Entered: <span id="mk-entered-count">0</span></span>
-              <span id="mk-exam-meta-pill" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 font-bold">Out of 100 | Pass: 35</span>
+              <span id="mk-exam-meta-pill" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 font-bold">Out of 100 | Pass: 40</span>
               <span id="mk-saved-badge" class="hidden px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">Saved &#10003;</span>
             </div>
             <input id="mk-entry-search" type="search" placeholder="Filter student..." class="w-40 sm:w-52 rounded-xl border border-violet-300 px-3 py-1.5 text-xs bg-white focus:border-violet-500 focus:outline-none" />
           </div>
         </div>
+
+        <div id="mk-deadline-banner" class="hidden rounded-2xl border-2 px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm"></div>
 
         <div class="glass-card rounded-2xl border border-violet-200 shadow-md overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
@@ -1036,7 +1038,7 @@
 
         <div class="sticky bottom-16 md:bottom-4 z-20">
           <button id="mk-save-marks-btn" type="button" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-700 hover:via-purple-700 hover:to-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-xl transition">
-            Save Marks to Marksheet Google Sheet
+            Save Marks to Firebase Cloud
           </button>
         </div>
       </section>
@@ -1085,6 +1087,7 @@
             <span id="mk-cs-sum-pass" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold"></span>
             <span id="mk-cs-sum-fail" class="px-3 py-1 rounded-full bg-rose-100 text-rose-900 font-bold"></span>
             <span id="mk-cs-sum-avg" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold"></span>
+            <button id="mk-cs-save-att-btn" type="button" class="ml-auto px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">&#128190; Save Attendance</button>
           </div>
 
           <!-- V29: CLASS TEACHER COLUMN CUSTOMIZER (SCREEN + EXCEL + PDF) -->
@@ -1101,6 +1104,18 @@
           </div>
         </div>
 
+        <!-- V35: Class Teacher / Admin Subject Unlock Control After Deadline -->
+        <div id="mk-cs-unlock-card" class="hidden glass-card rounded-2xl border-2 border-amber-300 bg-amber-50/75 shadow-md p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">&#128275; Post-Deadline Subject Edit Control</h3>
+              <p id="mk-cs-unlock-hint" class="text-[11px] text-amber-900">Enable a Subject Teacher to edit marks after deadline, and disable it once they finish. (Your own handling subjects require Marksheet Admin.)</p>
+            </div>
+            <span id="mk-cs-unlock-dl-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-white border border-amber-300 text-amber-950"></span>
+          </div>
+          <div id="mk-cs-unlock-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        </div>
+
         <div id="mk-cs-table-card" class="glass-card rounded-2xl border border-violet-200 shadow-md overflow-x-auto">
           <table class="w-full text-xs sm:text-sm text-left">
             <thead id="mk-cs-table-head" class="bg-gradient-to-r from-violet-100 to-indigo-100 border-b border-violet-200 text-violet-950 text-xs uppercase"></thead>
@@ -1108,6 +1123,67 @@
               <tr><td class="px-4 py-8 text-center text-slate-500">Select Exam &amp; Class and click <strong>Load Class Marksheet</strong>.</td></tr>
             </tbody>
           </table>
+        </div>
+        <!-- V34: 3 Summary Report Tables Below Consolidated Marksheet -->
+        <div id="mk-cs-reports-wrap" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="glass-card rounded-2xl border border-amber-200 shadow-md overflow-hidden">
+              <div class="px-4 py-2.5 bg-gradient-to-r from-amber-100 to-yellow-100 border-b border-amber-200 flex items-center justify-between">
+                <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">&#127942; 1. Class Toppers Name List (First 3 Students)</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left">
+                  <thead class="bg-amber-50 text-amber-950 text-[11px] uppercase border-b border-amber-200">
+                    <tr>
+                      <th class="px-3 py-2 font-bold">Pos</th>
+                      <th class="px-3 py-2 font-bold">Roll</th>
+                      <th class="px-3 py-2 font-bold">Student Name</th>
+                      <th class="px-3 py-2 font-bold text-center">Total</th>
+                      <th class="px-3 py-2 font-bold text-center">%</th>
+                      <th class="px-3 py-2 font-bold text-center">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mk-cs-rep-toppers-body" class="divide-y divide-amber-100 bg-white/95"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl border border-indigo-200 shadow-md overflow-hidden">
+              <div class="px-4 py-2.5 bg-gradient-to-r from-indigo-100 to-violet-100 border-b border-indigo-200 flex items-center justify-between">
+                <h3 class="text-xs sm:text-sm font-extrabold text-indigo-950">&#128202; 3. Percentage-wise Student Count</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left">
+                  <thead class="bg-indigo-50 text-indigo-950 text-[11px] uppercase border-b border-indigo-200">
+                    <tr>
+                      <th class="px-3 py-2 font-bold">Percentage Category</th>
+                      <th class="px-3 py-2 font-bold text-center">Grade</th>
+                      <th class="px-3 py-2 font-bold text-center">Student Count</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mk-cs-rep-slabs-body" class="divide-y divide-indigo-100 bg-white/95"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl border border-rose-200 shadow-md overflow-hidden">
+            <div class="px-4 py-2.5 bg-gradient-to-r from-rose-100 to-pink-100 border-b border-rose-200 flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-extrabold text-rose-950">&#128203; 2. Failures Name List (Subject-wise)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead class="bg-rose-50 text-rose-950 text-[11px] uppercase border-b border-rose-200">
+                  <tr>
+                    <th class="px-3 py-2 font-bold whitespace-nowrap">Subject</th>
+                    <th class="px-3 py-2 font-bold text-center whitespace-nowrap">Failed Count</th>
+                    <th class="px-3 py-2 font-bold">Failures Name List</th>
+                  </tr>
+                </thead>
+                <tbody id="mk-cs-rep-failures-body" class="divide-y divide-rose-100 bg-white/95"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
         <iframe id="mk-pdf-print-frame" class="hidden" title="PDF Print Frame"></iframe>
       </section>
@@ -1204,12 +1280,33 @@
               <h2 class="text-base font-extrabold text-indigo-950">&#128221; 2. Exams</h2>
               <p class="text-xs text-slate-600 mt-0.5">Create Exam names (e.g., F.A.1, F.A.2, S.A.1, Quarterly). Max &amp; Pass marks are set by each Subject Teacher.</p>
             </div>
-            <form id="mk-add-exam-form" class="flex gap-2">
-              <input id="mk-new-exam-name" type="text" required placeholder="Exam Name (e.g., F.A.1 / Mid Term / Annual)" class="flex-1 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 px-3 py-2 text-sm bg-white outline-none" />
-              <button type="submit" class="py-2 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-xs sm:text-sm shadow shrink-0">+ Add Exam</button>
+            <form id="mk-add-exam-form" class="space-y-2">
+              <div class="flex gap-2">
+                <input id="mk-new-exam-name" type="text" required placeholder="Exam Name (e.g., F.A.1 / Mid Term / Annual)" class="flex-1 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 px-3 py-2 text-sm bg-white outline-none" />
+                <button type="submit" class="py-2 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-xs sm:text-sm shadow shrink-0">+ Add Exam</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label for="mk-new-exam-deadline" class="font-bold text-indigo-900 whitespace-nowrap">&#9200; Optional Deadline:</label>
+                <input id="mk-new-exam-deadline" type="datetime-local" class="flex-1 min-w-[180px] rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500" />
+              </div>
             </form>
             <div id="mk-exams-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1"></div>
           </div>
+        </div>
+
+        <!-- V35: ADMIN FULL POST-DEADLINE SUBJECT UNLOCK CONTROL -->
+        <div id="mk-admin-unlock-card" class="glass-card rounded-2xl border-2 border-amber-300 bg-amber-50/70 shadow-md p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-amber-950">&#128081; Post-Deadline Subject Unlock Control (Admin Master Control)</h2>
+              <p class="text-xs text-amber-900 mt-0.5">Enable or disable mark editing for any Class &amp; Subject after deadline (including Class Teacher's own handling subjects).</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="mk-adm-unlock-exam" class="rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"></select>
+              <select id="mk-adm-unlock-class" class="rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"></select>
+            </div>
+          </div>
+          <div id="mk-adm-unlock-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
         </div>
 
         <!-- 3. EXCEL-STYLE CLASS x SUBJECT ASSIGNMENT GRID (v27) -->
@@ -2838,6 +2935,8 @@
       exams: [],
       subjects: [],
       teachers: [],
+      subjectUnlocks: [],
+      deadlineLocked: false,
       entryRows: [],
       forgotVerifiedEmail: '',
       academicYears: [],
@@ -3106,6 +3205,7 @@
       mkState.teacherSubjects = boot.teacher_subjects || [];
       mkState.classTeachers = boot.class_teachers || [];
       mkState.teachers = boot.teachers || [];
+      mkState.subjectUnlocks = boot.subject_unlocks || [];
 
       const mySubs = mkState.user ? mkState.teacherSubjects.filter((t) => t.teacher_id === mkState.user.id) : [];
       const onlyMyEl = document.getElementById('mk-only-my-assigned');
@@ -3120,6 +3220,169 @@
       renderMkStudents();
       renderMkSetup();
       renderMkTeachers();
+    }
+
+    function formatDeadlineDisplay(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function toDatetimeLocalValue(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function updateMkDeadlineBanner(dlInfo) {
+      const banner = document.getElementById('mk-deadline-banner');
+      const saveBtn = document.getElementById('mk-save-marks-btn');
+      const passInp = document.getElementById('mk-pass-mark-input');
+      const locked = !!(dlInfo && dlInfo.deadline_locked);
+      mkState.deadlineLocked = locked;
+
+      if (banner) {
+        if (!dlInfo || !dlInfo.deadline_at) {
+          banner.classList.add('hidden');
+          banner.innerHTML = '';
+        } else {
+          const fmt = formatDeadlineDisplay(dlInfo.deadline_at);
+          banner.classList.remove('hidden');
+          if (mkState.user && mkState.user.role === 'admin') {
+            banner.className = 'rounded-2xl border-2 border-indigo-300 bg-indigo-50 text-indigo-950 px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm';
+            banner.innerHTML = `<span>&#128081; Admin Override Active &bull; Exam Deadline: <strong>${escapeHtml(fmt)}</strong></span><span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-200 text-indigo-950">Admin Can Always Edit</span>`;
+          } else if (locked) {
+            banner.className = 'rounded-2xl border-2 border-rose-300 bg-rose-50 text-rose-950 px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm';
+            banner.innerHTML = `<span>&#128274; Submission Deadline Passed (<strong>${escapeHtml(fmt)}</strong>). Ask your Class Teacher (or Marksheet Admin if you are Class Teacher) to enable this subject.</span><span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-950">Locked</span>`;
+          } else if (dlInfo.deadline_passed && dlInfo.unlock_active) {
+            banner.className = 'rounded-2xl border-2 border-emerald-300 bg-emerald-50 text-emerald-950 px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm';
+            banner.innerHTML = `<span>&#128275; Unlocked After Deadline (Due was ${escapeHtml(fmt)}). You can edit &amp; save marks now.</span><span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950">Unlocked</span>`;
+          } else {
+            banner.className = 'rounded-2xl border-2 border-amber-300 bg-amber-50 text-amber-950 px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm';
+            banner.innerHTML = `<span>&#9200; Mark Submission Deadline: <strong>${escapeHtml(fmt)}</strong></span><span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>`;
+          }
+        }
+      }
+
+      if (saveBtn) {
+        saveBtn.disabled = locked;
+        saveBtn.classList.toggle('opacity-50', locked);
+        saveBtn.classList.toggle('cursor-not-allowed', locked);
+      }
+      if (passInp) passInp.disabled = locked;
+      document.querySelectorAll('.mk-preset-radio, #mk-in-max-input, #mk-ex-max-input, #mk-tot-target-input, #mk-in-show-cs, #mk-ex-show-cs').forEach((el) => {
+        if (el.id === 'mk-tot-target-input' && !locked) return; // preset rules control tot-target
+        el.disabled = locked;
+      });
+    }
+
+    function buildSubjectUnlockCardsHtml(eid, cid, isAdminMode) {
+      const exObj = mkState.exams.find((x) => x.id === eid);
+      if (!exObj || !cid) return '<div class="text-xs text-slate-500 col-span-full">Select Exam and Class.</div>';
+      const subMap = {};
+      mkState.subjects.forEach((s) => { subMap[s.id] = s.name; });
+      const exCs = mkState.classSubjects.filter((cs) => cs.class_id === cid && cs.exam_id === eid);
+      const defCs = mkState.classSubjects.filter((cs) => cs.class_id === cid && (!cs.exam_id || cs.exam_id === 'ALL'));
+      const activeCs = exCs.length ? exCs : defCs;
+      const subIds = activeCs.length ? activeCs.map((x) => x.subject_id) : mkState.subjects.map((s) => s.id);
+      if (!subIds.length) return '<div class="text-xs text-slate-500 col-span-full">No subjects assigned to this class.</div>';
+
+      const myId = mkState.user ? mkState.user.id : '';
+      return subIds.map((sid) => {
+        const sName = subMap[sid] || sid;
+        const ts = mkState.teacherSubjects.find((t) => t.class_id === cid && t.subject_id === sid);
+        const tName = ts ? ts.teacher_name : 'Not Assigned';
+        const isOwnSubject = !ts || ts.teacher_id === myId;
+        const unlockRec = (mkState.subjectUnlocks || []).find((u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid && u.enabled === true);
+        const isEnabled = !!unlockRec;
+
+        let actionHtml = '';
+        if (!isAdminMode && isOwnSubject) {
+          actionHtml = '<span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-extrabold">&#128274; Ask Admin to Enable</span>';
+        } else {
+          const btnCls = isEnabled
+            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+            : 'bg-white hover:bg-amber-100 text-amber-950 border border-amber-400';
+          const btnLbl = isEnabled ? '&#128275; Enabled (Click to Lock)' : '&#128274; Disabled (Click to Enable)';
+          actionHtml = `<button type="button" class="mk-toggle-unlock-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold shadow-sm ${btnCls}" data-eid="${escapeHtml(eid)}" data-cid="${escapeHtml(cid)}" data-sid="${escapeHtml(sid)}" data-next="${isEnabled ? '0' : '1'}">${btnLbl}</button>`;
+        }
+
+        return `<div class="rounded-xl bg-white border ${isEnabled ? 'border-emerald-300' : 'border-amber-200'} p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(sName)}</div>
+            <div class="text-[11px] text-slate-600 truncate">Teacher: ${escapeHtml(tName)}${(!isAdminMode && isOwnSubject) ? ' (You)' : ''}</div>
+          </div>
+          <div class="shrink-0">${actionHtml}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function wireUnlockButtons(container) {
+      if (!container) return;
+      container.querySelectorAll('.mk-toggle-unlock-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const eid = btn.dataset.eid;
+          const cid = btn.dataset.cid;
+          const sid = btn.dataset.sid;
+          const want = btn.dataset.next === '1';
+          try {
+            const res = await runGas('apiMarksheetToggleSubjectUnlock', mkState.auth, eid, cid, sid, want);
+            mkState.marksCache = {};
+            if (res && res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
+            renderMkAdminUnlockPanel();
+            renderMkClassSheetUnlockPanel();
+            showToast(want ? 'Subject enabled for editing after deadline!' : 'Subject locked again.');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+    }
+
+    function renderMkAdminUnlockPanel() {
+      const card = document.getElementById('mk-admin-unlock-card');
+      const exSel = document.getElementById('mk-adm-unlock-exam');
+      const clsSel = document.getElementById('mk-adm-unlock-class');
+      const list = document.getElementById('mk-adm-unlock-list');
+      if (!card || !exSel || !clsSel || !list) return;
+      if (!mkState.user || mkState.user.role !== 'admin') {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const prevEx = exSel.value;
+      const prevCls = clsSel.value;
+      exSel.innerHTML = mkState.exams.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('');
+      clsSel.innerHTML = mkState.classes.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)}</option>`).join('');
+      if (prevEx && mkState.exams.some((x) => x.id === prevEx)) exSel.value = prevEx;
+      if (prevCls && mkState.classes.some((c) => c.id === prevCls)) clsSel.value = prevCls;
+      list.innerHTML = buildSubjectUnlockCardsHtml(exSel.value, clsSel.value, true);
+      wireUnlockButtons(list);
+    }
+
+    function renderMkClassSheetUnlockPanel() {
+      const card = document.getElementById('mk-cs-unlock-card');
+      const list = document.getElementById('mk-cs-unlock-list');
+      const dlPill = document.getElementById('mk-cs-unlock-dl-pill');
+      if (!card || !list) return;
+      const eid = document.getElementById('mk-cs-exam-select') ? document.getElementById('mk-cs-exam-select').value : '';
+      const cid = document.getElementById('mk-cs-class-select') ? document.getElementById('mk-cs-class-select').value : '';
+      const exObj = mkState.exams.find((x) => x.id === eid);
+      if (!eid || !cid || !exObj || !exObj.deadline_at) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const isAdmin = mkState.user && mkState.user.role === 'admin';
+      if (dlPill) {
+        const passed = Date.now() > new Date(exObj.deadline_at).getTime();
+        dlPill.textContent = `${passed ? 'Deadline Passed' : 'Deadline'}: ${formatDeadlineDisplay(exObj.deadline_at)}`;
+      }
+      list.innerHTML = buildSubjectUnlockCardsHtml(eid, cid, isAdmin);
+      wireUnlockButtons(list);
     }
 
     function renderMkTeacherQuickbar() {
@@ -3283,12 +3546,13 @@
       if (isNaN(n)) return '?';
       if (n < passM) return 'F';
       const pct = maxM > 0 ? (n / maxM) * 100 : 0;
-      if (pct >= 90) return 'A+';
-      if (pct >= 80) return 'A';
-      if (pct >= 70) return 'B+';
+      if (pct >= 90) return 'O';
+      if (pct >= 80) return 'E';
+      if (pct >= 70) return 'A';
       if (pct >= 60) return 'B';
       if (pct >= 50) return 'C';
-      return 'D';
+      if (pct >= 40) return 'D';
+      return 'F';
     }
 
     function computeCompConverted(rawVal, comp) {
@@ -3461,7 +3725,7 @@
     function getTeacherPassMark(totMax) {
       const inp = document.getElementById('mk-pass-mark-input');
       const v = inp ? Number(inp.value) : mkState.passMark;
-      if (isNaN(v) || v < 0) return Math.round((totMax || 100) * 0.35);
+      if (isNaN(v) || v < 0) return Math.round((totMax || 100) * 0.40);
       return v;
     }
 
@@ -3529,7 +3793,7 @@
       const cid = document.getElementById('mk-class-select').value;
       const sid = document.getElementById('mk-subject-select').value;
       const tbody = document.getElementById('mk-entry-tbody');
-      const exam = mkState.exams.find((x) => x.id === eid) || { max_marks: 100, pass_marks: 35 };
+      const exam = mkState.exams.find((x) => x.id === eid) || { max_marks: 100, pass_marks: 40 };
       if (!eid || !cid || !sid) {
         mkState.entryRows = [];
         tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Select Exam, Class &amp; Subject to enter marks.</td></tr>';
@@ -3580,12 +3844,25 @@
 
         syncPresetUIFromLoadedScheme(mkState.components, res.convert_total_to || 0);
         const totM = getSchemeTotalMax(mkState.components) || 100;
-        const initPass = (res.pass_marks !== undefined && res.pass_marks !== null) ? Number(res.pass_marks) : Math.round(totM * 0.35);
+        const initPass = (res.pass_marks !== undefined && res.pass_marks !== null) ? Number(res.pass_marks) : Math.round(totM * 0.40);
         mkState.passMark = initPass;
         const pmInp = document.getElementById('mk-pass-mark-input');
         if (pmInp) pmInp.value = initPass;
         syncMkSchemeSummary();
         document.getElementById('mk-saved-badge').classList.toggle('hidden', !res.already_saved);
+        // Re-evaluate deadline lock live against latest bootstrap so cache is never stale
+        const liveEx = mkState.exams.find((x) => x.id === eid);
+        const liveDlAt = (liveEx && liveEx.deadline_at) || res.deadline_at || '';
+        let livePassed = false, liveUnlock = false, liveLocked = false;
+        if (liveDlAt) {
+          const dlMs = new Date(liveDlAt).getTime();
+          if (!isNaN(dlMs)) {
+            livePassed = Date.now() > dlMs;
+            liveUnlock = (mkState.subjectUnlocks || []).some((u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid && u.enabled === true);
+            liveLocked = (mkState.user && mkState.user.role === 'admin') ? false : (livePassed && !liveUnlock);
+          }
+        }
+        updateMkDeadlineBanner({ deadline_at: liveDlAt, deadline_passed: livePassed, unlock_active: liveUnlock, deadline_locked: liveLocked });
         renderMkEntryTable();
       };
 
@@ -3614,7 +3891,7 @@
       const tbody = document.getElementById('mk-entry-tbody');
       const comps = mkState.components || [];
       const eid = document.getElementById('mk-exam-select').value;
-      const exam = mkState.exams.find((x) => x.id === eid) || { max_marks: 100, pass_marks: 35 };
+      const exam = mkState.exams.find((x) => x.id === eid) || { max_marks: 100, pass_marks: 40 };
       const totMax = getSchemeTotalMax(comps) || exam.max_marks;
       const effPass = getTeacherPassMark(totMax);
 
@@ -3651,7 +3928,7 @@
           const val = s.comp_values[c.key] !== undefined ? s.comp_values[c.key] : '';
           return `
             <td class="px-2 py-2 text-center border-r border-violet-100">
-              <input type="text" data-sid="${escapeHtml(s.id)}" data-ckey="${escapeHtml(c.key)}" value="${escapeHtml(val)}" placeholder="0-${c.max} / AB" class="mk-comp-input w-20 sm:w-24 text-center rounded-lg border-2 border-violet-200 focus:border-violet-500 bg-white px-2 py-1.5 text-sm font-bold focus:outline-none" />
+              <input type="text" data-sid="${escapeHtml(s.id)}" data-ckey="${escapeHtml(c.key)}" value="${escapeHtml(val)}" placeholder="0-${c.max} / AB" ${mkState.deadlineLocked ? 'disabled' : ''} class="mk-comp-input w-20 sm:w-24 text-center rounded-lg border-2 border-violet-200 focus:border-violet-500 bg-white px-2 py-1.5 text-sm font-bold focus:outline-none disabled:bg-slate-100 disabled:text-slate-500" />
             </td>`;
         }).join('');
         return `
@@ -4375,7 +4652,7 @@
         });
       });
 
-      // 2. Exams List (Compact + Quick Open in Excel Grid)
+      // 2. Exams List (Compact + Optional Deadline + Quick Open in Excel Grid)
       const exList = document.getElementById('mk-exams-list');
       exList.innerHTML = mkState.exams.length
         ? mkState.exams.map((x) => {
@@ -4383,14 +4660,27 @@
             const badgeHtml = mappedCnt > 0
               ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">${mappedCnt} Class(es) Custom</span>`
               : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Uses Default Grid</span>';
-            return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm">
-              <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                <span class="font-extrabold text-slate-900 truncate">${escapeHtml(x.name)}</span>
-                ${badgeHtml}
+            const dlVal = toDatetimeLocalValue(x.deadline_at);
+            const dlBadge = x.deadline_at
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">&#9200; Due: ${escapeHtml(formatDeadlineDisplay(x.deadline_at))}</span>`
+              : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">No Deadline</span>';
+            return `<div class="px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs sm:text-sm space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span class="font-extrabold text-slate-900 truncate">${escapeHtml(x.name)}</span>
+                  ${badgeHtml}
+                  ${dlBadge}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" class="mk-open-exam-grid px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold" data-id="${escapeHtml(x.id)}">&#128202; Grid</button>
+                  <button type="button" class="mk-del-exam px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold" data-id="${escapeHtml(x.id)}" data-name="${escapeHtml(x.name)}">Delete</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" class="mk-open-exam-grid px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold" data-id="${escapeHtml(x.id)}">&#128202; Grid</button>
-                <button type="button" class="mk-del-exam px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold" data-id="${escapeHtml(x.id)}" data-name="${escapeHtml(x.name)}">Delete</button>
+              <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-indigo-50">
+                <span class="text-[10px] font-bold text-indigo-900">&#9200; Deadline:</span>
+                <input type="datetime-local" value="${escapeHtml(dlVal)}" class="mk-exam-dl-input rounded-lg border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-slate-800" data-id="${escapeHtml(x.id)}" />
+                <button type="button" class="mk-save-exam-dl px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold" data-id="${escapeHtml(x.id)}">Save</button>
+                ${x.deadline_at ? `<button type="button" class="mk-clear-exam-dl px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold" data-id="${escapeHtml(x.id)}">Clear</button>` : ''}
               </div>
             </div>`;
           }).join('')
@@ -4402,7 +4692,32 @@
           mkGridState.dirty = false;
           const sel = document.getElementById('mk-grid-exam-select');
           if (sel) sel.value = mkGridState.examId;
-          renderMkExcelGrid();
+          exList.querySelectorAll('.mk-save-exam-dl').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const eid = btn.dataset.id;
+          const inp = exList.querySelector(`.mk-exam-dl-input[data-id="${eid}"]`);
+          const val = inp ? inp.value : '';
+          if (!val) { showToast('Select a deadline date and time first, or click Clear.', 'error'); return; }
+          try {
+            const iso = new Date(val).toISOString();
+            const res = await runGas('apiMarksheetUpdateExamDeadline', mkState.auth, eid, iso);
+            if (res && res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
+            showToast('Exam deadline saved!');
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      });
+      exList.querySelectorAll('.mk-clear-exam-dl').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            const res = await runGas('apiMarksheetUpdateExamDeadline', mkState.auth, btn.dataset.id, '');
+            if (res && res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
+            showToast('Exam deadline cleared.');
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      });
+
+      renderMkAdminUnlockPanel();
+      renderMkExcelGrid();
           document.getElementById('mk-grid-table').scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
       });
@@ -4724,9 +5039,11 @@
     document.getElementById('mk-add-exam-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('mk-new-exam-name').value.trim();
+      const dlRaw = document.getElementById('mk-new-exam-deadline') ? document.getElementById('mk-new-exam-deadline').value : '';
+      const dlIso = dlRaw ? new Date(dlRaw).toISOString() : '';
       if (!name) return;
       try {
-        const res = await runGas('apiMarksheetCreateExam', mkState.auth, name, 100, 35, [], []);
+        const res = await runGas('apiMarksheetCreateExam', mkState.auth, name, 100, 35, [], [], dlIso);
         e.target.reset();
         if (res && res.id) mkGridState.examId = res.id;
         mkGridState.dirty = false;
@@ -4970,7 +5287,7 @@
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
           const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
           const sMax = Number(s.total_max) || rawData.exam.max_marks;
-          const sPass = Number(s.pass_marks) || Math.round(sMax * 0.35);
+          const sPass = (s.pass_marks !== undefined && s.pass_marks !== null && s.pass_marks !== '') ? Number(s.pass_marks) : Math.round(sMax * 0.40);
           totMax += sMax;
           if (mv !== '') {
             anyEnt = true;
@@ -4986,7 +5303,7 @@
           }
         });
         const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
-        const grade = anyEnt ? (anyFail ? 'F' : calcClientGrade(pct, 100, 35)) : '';
+        const grade = anyEnt ? (anyFail ? 'F' : calcClientGrade(pct, 100, 40)) : '';
         return {
           ...st,
           total_obtained: anyEnt ? (Math.round(totObt * 100) / 100) : '',
@@ -5027,6 +5344,58 @@
       };
     }
 
+    function computeClassSheetReports(data) {
+      const students = (data && data.students) || [];
+      const subs = (data && data.subjects) || [];
+
+      // 1. Class Toppers Name List — First 3 Students Only (passed students sorted by total desc, then %)
+      const toppers = students
+        .filter((st) => st.result === 'PASS' && st.total_obtained !== '')
+        .slice()
+        .sort((a, b) => (Number(b.total_obtained) - Number(a.total_obtained)) || (Number(b.percentage) - Number(a.percentage)))
+        .slice(0, 3);
+
+      // 2. Subject-wise Failures Name List
+      const subjectFailures = subs.map((s) => {
+        const failedList = [];
+        students.forEach((st) => {
+          const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
+          const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
+          if (mv === '') return;
+          const isFail = (mv.toUpperCase() === 'AB' || (!isNaN(Number(mv)) && Number(mv) < Number(s.pass_marks)));
+          if (isFail) {
+            failedList.push(`${st.roll_no} - ${st.name} (${mv})`);
+          }
+        });
+        return {
+          subject_name: s.name,
+          count: failedList.length,
+          names_text: failedList.length ? failedList.join(', ') : 'Nil'
+        };
+      });
+
+      // 3. Percentage-wise Student Count (7 exact brackets)
+      const slabs = [
+        { label: 'Above 90%', grade: 'O', count: 0, test: (p) => p >= 90 },
+        { label: 'Above 80%', grade: 'E', count: 0, test: (p) => p >= 80 && p < 90 },
+        { label: 'Above 70%', grade: 'A', count: 0, test: (p) => p >= 70 && p < 80 },
+        { label: 'Above 60%', grade: 'B', count: 0, test: (p) => p >= 60 && p < 70 },
+        { label: 'Above 50%', grade: 'C', count: 0, test: (p) => p >= 50 && p < 60 },
+        { label: 'Above 40%', grade: 'D', count: 0, test: (p) => p >= 40 && p < 50 },
+        { label: 'Below 40%', grade: 'F', count: 0, test: (p) => p < 40 }
+      ];
+      students.forEach((st) => {
+        if (st.percentage === '' || st.percentage === null || st.percentage === undefined) return;
+        const p = Number(st.percentage);
+        if (isNaN(p)) return;
+        for (const sl of slabs) {
+          if (sl.test(p)) { sl.count++; break; }
+        }
+      });
+
+      return { toppers, subjectFailures, slabs };
+    }
+
     function renderClassMarksheetTable(rawData) {
       if (!rawData || !rawData.students) return;
       initMkCsColPrefs(rawData);
@@ -5035,6 +5404,7 @@
       const head = document.getElementById('mk-cs-table-head');
       const body = document.getElementById('mk-cs-table-body');
       const sumBar = document.getElementById('mk-cs-summary-bar');
+      const repWrap = document.getElementById('mk-cs-reports-wrap');
 
       const subs = data.subjects || [];
       const grandMax = subs.reduce((acc, s) => acc + (Number(s.total_max) || data.exam.max_marks), 0);
@@ -5068,14 +5438,14 @@
           <th rowspan="2" class="px-2.5 py-2 font-extrabold text-center whitespace-nowrap border-r border-violet-300 bg-indigo-100/80">Grand Total<div class="text-[10px] font-bold text-indigo-800 normal-case">Out of ${grandMax}</div></th>
           <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap border-r border-violet-200 bg-indigo-100/70">%</th>
           <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap border-r border-violet-200 bg-indigo-100/70">Grade</th>
-          <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap border-r border-violet-200 bg-indigo-100/70">Result</th>
-          <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap bg-amber-100/80">Rank</th>
+          <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap bg-emerald-100/80">Attendance<div class="text-[10px] font-bold text-emerald-800 normal-case">(e.g. 85/90)</div></th>
         </tr>
         <tr>${subRowCols}</tr>`;
 
-      const totalColsCount = 7 + subs.reduce((a, s) => a + ((s.components && s.components.length) ? (s.components.length + 1) : 1), 0);
+      const totalColsCount = 6 + subs.reduce((a, s) => a + ((s.components && s.components.length) ? (s.components.length + 1) : 1), 0);
       if (!data.students.length) {
         body.innerHTML = `<tr><td colspan="${totalColsCount}" class="px-4 py-8 text-center text-slate-500">No students found in this class.</td></tr>`;
+        if (repWrap) repWrap.classList.add('hidden');
         return;
       }
 
@@ -5095,9 +5465,8 @@
           }
           return `<td class="px-2.5 py-2 text-center border-r border-violet-200 ${totCls}">${mv !== '' ? escapeHtml(mv) : '-'}</td>`;
         }).join('');
-        const resBadge = st.result === 'PASS'
-          ? 'bg-emerald-100 text-emerald-800'
-          : (st.result === 'FAIL' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600');
+        const gradeCls = st.overall_grade === 'F' ? 'text-rose-700 bg-rose-50/70' : 'text-violet-900 bg-indigo-50/40';
+        const attVal = String(st.exam_attendance || '');
         return `
           <tr class="hover:bg-violet-50/40">
             <td class="px-2.5 py-2 font-semibold text-slate-800 whitespace-nowrap border-r border-violet-100">${escapeHtml(st.roll_no)}</td>
@@ -5105,11 +5474,88 @@
             ${subTds}
             <td class="px-2.5 py-2 text-center font-extrabold text-indigo-950 border-r border-violet-200 bg-indigo-50/40">${st.total_obtained !== '' ? `${st.total_obtained} / ${st.total_max}` : '-'}</td>
             <td class="px-2 py-2 text-center font-bold text-indigo-900 border-r border-violet-100 bg-indigo-50/40">${st.percentage !== '' ? `${st.percentage}%` : '-'}</td>
-            <td class="px-2 py-2 text-center font-extrabold text-violet-900 border-r border-violet-100 bg-indigo-50/40">${escapeHtml(st.overall_grade)}</td>
-            <td class="px-2 py-2 text-center border-r border-violet-100 bg-indigo-50/40"><span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${resBadge}">${escapeHtml(st.result)}</span></td>
-            <td class="px-2 py-2 text-center font-extrabold text-amber-900 bg-amber-50/40">${escapeHtml(String(st.rank))}</td>
+            <td class="px-2 py-2 text-center font-extrabold border-r border-violet-100 ${gradeCls}">${escapeHtml(st.overall_grade || '-')}</td>
+            <td class="px-1.5 py-1.5 text-center bg-emerald-50/40">
+              <input type="text" data-att-sid="${escapeHtml(st.id)}" value="${escapeHtml(attVal)}" placeholder="85/90" class="mk-cs-att-input w-20 text-center rounded-lg border border-emerald-300 bg-white px-1.5 py-1 text-xs font-bold text-emerald-950 focus:border-emerald-600 focus:outline-none" />
+            </td>
           </tr>`;
       }).join('');
+
+      // Sync inline attendance input changes into mkState.classSheetData immediately
+      body.querySelectorAll('.mk-cs-att-input').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const sid = inp.dataset.attSid;
+          const val = inp.value.trim();
+          if (mkState.classSheetData && Array.isArray(mkState.classSheetData.students)) {
+            const target = mkState.classSheetData.students.find((x) => String(x.id) === String(sid));
+            if (target) target.exam_attendance = val;
+          }
+        });
+      });
+
+      renderMkClassSheetUnlockPanel();
+
+      // Render 3 Summary Report Tables below Consolidated Sheet
+      const reps = computeClassSheetReports(data);
+      if (repWrap) repWrap.classList.remove('hidden');
+
+      const topBody = document.getElementById('mk-cs-rep-toppers-body');
+      const posLabels = ['1st', '2nd', '3rd'];
+      if (topBody) {
+        topBody.innerHTML = reps.toppers.length
+          ? reps.toppers.map((t, idx) => `
+              <tr>
+                <td class="px-3 py-2 font-extrabold text-amber-800">${posLabels[idx] || (idx + 1)}</td>
+                <td class="px-3 py-2 font-semibold text-slate-700">${escapeHtml(t.roll_no)}</td>
+                <td class="px-3 py-2 font-bold text-slate-900">${escapeHtml(t.name)}</td>
+                <td class="px-3 py-2 text-center font-extrabold text-indigo-950">${t.total_obtained} / ${t.total_max}</td>
+                <td class="px-3 py-2 text-center font-bold text-indigo-900">${t.percentage}%</td>
+                <td class="px-3 py-2 text-center font-extrabold text-emerald-800">${escapeHtml(t.overall_grade)}</td>
+              </tr>`).join('')
+          : '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-500">No passed toppers available yet.</td></tr>';
+      }
+
+      const failBody = document.getElementById('mk-cs-rep-failures-body');
+      if (failBody) {
+        failBody.innerHTML = reps.subjectFailures.length
+          ? reps.subjectFailures.map((sf) => `
+              <tr>
+                <td class="px-3 py-2 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(sf.subject_name)}</td>
+                <td class="px-3 py-2 text-center font-extrabold ${sf.count > 0 ? 'text-rose-700' : 'text-emerald-700'}">${sf.count}</td>
+                <td class="px-3 py-2 text-xs ${sf.count > 0 ? 'text-rose-800 font-semibold' : 'text-slate-500'}">${escapeHtml(sf.names_text)}</td>
+              </tr>`).join('')
+          : '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-500">No subjects selected.</td></tr>';
+      }
+
+      const slabBody = document.getElementById('mk-cs-rep-slabs-body');
+      if (slabBody) {
+        slabBody.innerHTML = reps.slabs.map((sl) => `
+          <tr>
+            <td class="px-3 py-1.5 font-bold text-slate-800">${escapeHtml(sl.label)}</td>
+            <td class="px-3 py-1.5 text-center font-extrabold ${sl.grade === 'F' ? 'text-rose-700' : 'text-indigo-900'}">${escapeHtml(sl.grade)}</td>
+            <td class="px-3 py-1.5 text-center font-extrabold text-slate-900">${sl.count}</td>
+          </tr>`).join('');
+      }
+    }
+
+    async function saveClassMarksheetAttendance() {
+      const raw = mkState.classSheetData;
+      if (!raw || !raw.exam || !raw.class_id) {
+        showToast('Please load the Class Marksheet first.', 'error');
+        return;
+      }
+      const attMap = {};
+      document.querySelectorAll('.mk-cs-att-input').forEach((inp) => {
+        const sid = inp.dataset.attSid;
+        const val = inp.value.trim();
+        if (sid && val !== '') attMap[sid] = val;
+      });
+      try {
+        const res = await runGas('apiMarksheetSaveClassAttendance', mkState.auth, raw.exam.id, raw.class_id, attMap);
+        showToast(`Attendance saved for ${res.saved_count || 0} student(s)!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     }
 
     function exportClassMarksheetExcel() {
@@ -5136,7 +5582,7 @@
           headerRow.push(`${s.name} (Out of ${s.total_max})`);
         }
       });
-      headerRow.push(`Grand Total (Out of ${grandMax})`, 'Percentage (%)', 'Grade', 'Result', 'Rank');
+      headerRow.push(`Grand Total (Out of ${grandMax})`, 'Percentage (%)', 'Grade', 'Attendance');
 
       const aoa = [
         ["BRINDAVAN'S KIDS UNIVERSITY - CLASS MARKSHEET"],
@@ -5163,15 +5609,40 @@
         row.push(
           st.total_obtained !== '' ? `${st.total_obtained} / ${st.total_max}` : '-',
           st.percentage !== '' ? st.percentage : '-',
-          st.overall_grade,
-          st.result,
-          st.rank
+          st.overall_grade || '-',
+          st.exam_attendance || '-'
         );
         aoa.push(row);
       });
+
+      // Append 3 Summary Report Tables below Consolidated Sheet
+      const reps = computeClassSheetReports(data);
+      const posLabels = ['1st', '2nd', '3rd'];
+      aoa.push([], ['1. CLASS TOPPERS NAME LIST (FIRST 3 STUDENTS ONLY)']);
+      aoa.push(['Position', 'Roll No', 'Student Name', 'Grand Total', 'Percentage (%)', 'Grade']);
+      if (reps.toppers.length) {
+        reps.toppers.forEach((t, idx) => {
+          aoa.push([posLabels[idx] || (idx + 1), t.roll_no, t.name, `${t.total_obtained} / ${t.total_max}`, `${t.percentage}%`, t.overall_grade]);
+        });
+      } else {
+        aoa.push(['No passed toppers available yet.']);
+      }
+
+      aoa.push([], ['2. FAILURES NAME LIST (SUBJECT-WISE)']);
+      aoa.push(['Subject', 'Failed Count', 'Failures Name List']);
+      reps.subjectFailures.forEach((sf) => {
+        aoa.push([sf.subject_name, sf.count, sf.names_text]);
+      });
+
+      aoa.push([], ['3. PERCENTAGE-WISE STUDENT COUNT']);
+      aoa.push(['Percentage Category', 'Grade', 'Student Count']);
+      reps.slabs.forEach((sl) => {
+        aoa.push([sl.label, sl.grade, sl.count]);
+      });
+
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = headerRow.map((h, idx) => ({ wch: idx === 1 ? 24 : (idx === 0 ? 10 : 15) }));
+      ws['!cols'] = headerRow.map((h, idx) => ({ wch: idx === 1 ? 24 : (idx === 0 ? 12 : 16) }));
       XLSX.utils.book_append_sheet(wb, ws, 'Class Marksheet');
       const safeName = `${data.class_section}_${data.exam.name}_${data.academic_year || ''}`.replace(/[^a-zA-Z0-9_-]+/g, '_');
       XLSX.writeFile(wb, `Class_Marksheet_${safeName}.xlsx`);
@@ -5221,11 +5692,38 @@
             ${subCells}
             <td style="text-align:center;font-weight:700;">${st.total_obtained !== '' ? `${st.total_obtained}/${st.total_max}` : '-'}</td>
             <td style="text-align:center;">${st.percentage !== '' ? `${st.percentage}%` : '-'}</td>
-            <td style="text-align:center;font-weight:700;">${escapeHtml(st.overall_grade)}</td>
-            <td style="text-align:center;font-weight:700;color:${st.result === 'PASS' ? '#047857' : '#b91c1c'};">${escapeHtml(st.result)}</td>
-            <td style="text-align:center;font-weight:700;">${escapeHtml(String(st.rank))}</td>
+            <td style="text-align:center;font-weight:700;${st.overall_grade === 'F' ? 'color:#b91c1c;' : ''}">${escapeHtml(st.overall_grade || '-')}</td>
+            <td style="text-align:center;font-weight:700;">${escapeHtml(st.exam_attendance || '-')}</td>
           </tr>`;
       }).join('');
+
+      const reps = computeClassSheetReports(data);
+      const posLabels = ['1st', '2nd', '3rd'];
+      const toppersRowsHtml = reps.toppers.length
+        ? reps.toppers.map((t, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700;">${posLabels[idx] || (idx + 1)}</td>
+              <td style="text-align:center;">${escapeHtml(t.roll_no)}</td>
+              <td><strong>${escapeHtml(t.name)}</strong></td>
+              <td style="text-align:center;font-weight:700;">${t.total_obtained}/${t.total_max}</td>
+              <td style="text-align:center;">${t.percentage}%</td>
+              <td style="text-align:center;font-weight:700;">${escapeHtml(t.overall_grade)}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="6" style="text-align:center;color:#64748b;">No passed toppers available yet.</td></tr>';
+
+      const failRowsHtml = reps.subjectFailures.map((sf) => `
+        <tr>
+          <td><strong>${escapeHtml(sf.subject_name)}</strong></td>
+          <td style="text-align:center;font-weight:700;${sf.count > 0 ? 'color:#b91c1c;' : 'color:#047857;'}">${sf.count}</td>
+          <td style="${sf.count > 0 ? 'color:#991b1b;' : 'color:#64748b;'}">${escapeHtml(sf.names_text)}</td>
+        </tr>`).join('');
+
+      const slabRowsHtml = reps.slabs.map((sl) => `
+        <tr>
+          <td><strong>${escapeHtml(sl.label)}</strong></td>
+          <td style="text-align:center;font-weight:700;${sl.grade === 'F' ? 'color:#b91c1c;' : ''}">${escapeHtml(sl.grade)}</td>
+          <td style="text-align:center;font-weight:700;">${sl.count}</td>
+        </tr>`).join('');
 
       const docHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Class Marksheet - ${escapeHtml(data.class_section)}</title>
         <style>
@@ -5238,7 +5736,11 @@
           table { width: 100%; border-collapse: collapse; }
           th, td { border: 1px solid #94a3b8; padding: 3px 4px; }
           th { background: #e0e7ff; color: #1e1b4b; font-size: 9px; text-transform: uppercase; }
-          .sign { display: flex; justify-content: space-between; margin-top: 24px; padding: 0 20px; font-weight: 700; font-size: 10px; }
+          .sign { display: flex; justify-content: space-between; margin-top: 22px; padding: 0 20px; font-weight: 700; font-size: 10px; }
+          .page-break { page-break-before: always; padding-top: 4px; }
+          .rep-grid { display: flex; gap: 14px; margin-bottom: 12px; align-items: flex-start; }
+          .rep-col { flex: 1; }
+          .rep-title { font-size: 11px; font-weight: 800; color: #1e1b4b; margin: 0 0 4px; text-transform: uppercase; }
         </style>
       </head><body>
         <div class="hdr">
@@ -5256,16 +5758,46 @@
             <tr>
               <th rowspan="2">Roll</th><th rowspan="2">Student Name</th>
               ${topSubThs}
-              <th rowspan="2">Grand Total<br>(/${grandMax})</th><th rowspan="2">%</th><th rowspan="2">Grade</th><th rowspan="2">Result</th><th rowspan="2">Rank</th>
+              <th rowspan="2">Grand Total<br>(/${grandMax})</th><th rowspan="2">%</th><th rowspan="2">Grade</th><th rowspan="2">Attendance</th>
             </tr>
             <tr>${subRowThs}</tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <div class="sign">
-          <span>Class Teacher Signature</span>
-          <span>Exam Controller</span>
-          <span>Principal Signature</span>
+
+        <div class="page-break">
+          <div class="hdr">
+            <h1>BRINDAVAN'S KIDS UNIVERSITY</h1>
+            <p>CLASS PERFORMANCE SUMMARY REPORT &bull; <strong>${escapeHtml(data.class_section)}</strong> &bull; ${escapeHtml(data.exam.name)} (${escapeHtml(data.academic_year || '-')})</p>
+          </div>
+          <div class="rep-grid">
+            <div class="rep-col">
+              <div class="rep-title">1. Class Toppers Name List (First 3 Students)</div>
+              <table>
+                <thead><tr><th>Pos</th><th>Roll</th><th>Student Name</th><th>Total</th><th>%</th><th>Grade</th></tr></thead>
+                <tbody>${toppersRowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="rep-col">
+              <div class="rep-title">3. Percentage-wise Student Count</div>
+              <table>
+                <thead><tr><th>Percentage Category</th><th>Grade</th><th>Student Count</th></tr></thead>
+                <tbody>${slabRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="rep-title">2. Failures Name List (Subject-wise)</div>
+            <table>
+              <thead><tr><th style="width:22%;">Subject</th><th style="width:12%;">Failed Count</th><th>Failures Name List</th></tr></thead>
+              <tbody>${failRowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="sign">
+            <span>Class Teacher Signature</span>
+            <span>Exam Controller</span>
+            <span>Principal Signature</span>
+          </div>
         </div>
       </body></html>`;
 
@@ -5285,6 +5817,17 @@
     document.getElementById('mk-cs-load-btn').addEventListener('click', loadClassMarksheet);
     document.getElementById('mk-cs-exam-select').addEventListener('change', loadClassMarksheet);
     document.getElementById('mk-cs-class-select').addEventListener('change', loadClassMarksheet);
+    document.getElementById('mk-adm-unlock-exam').addEventListener('change', () => {
+      const list = document.getElementById('mk-adm-unlock-list');
+      list.innerHTML = buildSubjectUnlockCardsHtml(document.getElementById('mk-adm-unlock-exam').value, document.getElementById('mk-adm-unlock-class').value, true);
+      wireUnlockButtons(list);
+    });
+    document.getElementById('mk-adm-unlock-class').addEventListener('change', () => {
+      const list = document.getElementById('mk-adm-unlock-list');
+      list.innerHTML = buildSubjectUnlockCardsHtml(document.getElementById('mk-adm-unlock-exam').value, document.getElementById('mk-adm-unlock-class').value, true);
+      wireUnlockButtons(list);
+    });
+    document.getElementById('mk-cs-save-att-btn').addEventListener('click', saveClassMarksheetAttendance);
     document.getElementById('mk-cs-excel-btn').addEventListener('click', exportClassMarksheetExcel);
     document.getElementById('mk-cs-pdf-btn').addEventListener('click', exportClassMarksheetPDF);
     document.getElementById('mk-cs-col-all-btn').addEventListener('click', () => {

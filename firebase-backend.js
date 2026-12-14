@@ -1,6 +1,6 @@
 /**
  * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
- * Firebase Firestore Cloud Backend (Version 33 — PWA Installable Android App + Full Old Data Importer)
+ * Firebase Firestore Cloud Backend (Version 35 — Optional Exam Deadline + Hierarchical Subject Unlock Control)
  *
  * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
  * Optimized Firestore Document Schema:
@@ -64,16 +64,17 @@
     const m = Number(s);
     const mx = Number(maxMarks) || 100;
     const pm = Number(passMarks);
-    const effPass = (!isNaN(pm) && pm >= 0) ? pm : Math.round(mx * 0.35);
+    const effPass = (!isNaN(pm) && pm >= 0) ? pm : Math.round(mx * 0.40);
     if (isNaN(m)) return '';
     if (m < effPass) return 'F';
     const pct = mx > 0 ? (m / mx) * 100 : 0;
-    if (pct >= 90) return 'A+';
-    if (pct >= 80) return 'A';
-    if (pct >= 70) return 'B+';
+    if (pct >= 90) return 'O';
+    if (pct >= 80) return 'E';
+    if (pct >= 70) return 'A';
     if (pct >= 60) return 'B';
     if (pct >= 50) return 'C';
-    return 'D';
+    if (pct >= 40) return 'D';
+    return 'F';
   }
 
   function sanitizeComponents(rawComps, fallbackMax) {
@@ -202,10 +203,11 @@
         subjects: Array.isArray(d.subjects) ? d.subjects : [],
         class_subjects: Array.isArray(d.class_subjects) ? d.class_subjects : [],
         teacher_subjects: Array.isArray(d.teacher_subjects) ? d.teacher_subjects : [],
-        class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers : []
+        class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers : [],
+        subject_unlocks: Array.isArray(d.subject_unlocks) ? d.subject_unlocks : []
       };
     }
-    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [] };
+    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [] };
     await ref.set(empty);
     return empty;
   }
@@ -369,6 +371,7 @@
       class_subjects: classSubjects,
       teacher_subjects: meta.teacher_subjects || [],
       class_teachers: meta.class_teachers || [],
+      subject_unlocks: meta.subject_unlocks || [],
       teachers: usersList,
       academic_years: settings.academic_years || [],
       current_year: curYear
@@ -389,6 +392,23 @@
   }
 
   // ===== ALL 45+ API HANDLERS =====
+  function evaluateDeadlineLock(user, examObj, meta, classId, subjectId) {
+    const dlRaw = String((examObj && examObj.deadline_at) || '').trim();
+    if (!dlRaw) return { deadline_at: '', deadline_passed: false, unlock_active: false, deadline_locked: false };
+    const dlMs = new Date(dlRaw).getTime();
+    if (isNaN(dlMs)) return { deadline_at: '', deadline_passed: false, unlock_active: false, deadline_locked: false };
+    const passed = Date.now() > dlMs;
+    const eid = String(examObj.id || '');
+    const cid = String(classId || '');
+    const sid = String(subjectId || '');
+    const unlockRec = (meta.subject_unlocks || []).find(
+      (u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid && u.enabled === true
+    );
+    const unlockActive = !!unlockRec;
+    const locked = (user && user.role === 'admin') ? false : (passed && !unlockActive);
+    return { deadline_at: dlRaw, deadline_passed: passed, unlock_active: unlockActive, deadline_locked: locked };
+  }
+
   const API = {
     async apiGetPublicStatus() {
       const s = await getSettingsDoc();
@@ -1024,7 +1044,7 @@
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
-    async apiMarksheetCreateExam(auth, examName, maxMarks, passMarks, classIds, subjectIds) {
+    async apiMarksheetCreateExam(auth, examName, maxMarks, passMarks, classIds, subjectIds, deadlineAt) {
       const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
       const name = String(examName || '').trim();
       if (!name) throw new Error('Exam Name is required.');
@@ -1033,10 +1053,16 @@
       if (meta.exams.some((e) => e.name.toLowerCase() === name.toLowerCase())) {
         throw new Error(`Exam "${name}" already exists.`);
       }
+      let cleanDl = '';
+      if (deadlineAt && String(deadlineAt).trim()) {
+        const dt = new Date(String(deadlineAt).trim());
+        if (!isNaN(dt.getTime())) cleanDl = dt.toISOString();
+      }
       const newEx = {
         id: uid('EXM'), name,
         max_marks: Number(maxMarks) || 100,
-        pass_marks: Number(passMarks) || 35,
+        pass_marks: (passMarks !== undefined && passMarks !== null && passMarks !== '') ? Number(passMarks) : 40,
+        deadline_at: cleanDl,
         class_ids: Array.isArray(classIds) ? classIds.map(String) : [],
         subject_ids: Array.isArray(subjectIds) ? subjectIds.map(String) : [],
         created_at: nowIso()
@@ -1044,6 +1070,62 @@
       meta.exams.push(newEx);
       await saveYearMeta(curYear.year_id, { exams: meta.exams });
       return { ok: true, id: newEx.id, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetUpdateExamDeadline(auth, examId, deadlineAt) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const eid = String(examId || '').trim();
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const ex = meta.exams.find((e) => e.id === eid);
+      if (!ex) throw new Error('Exam not found.');
+      let cleanDl = '';
+      if (deadlineAt && String(deadlineAt).trim()) {
+        const dt = new Date(String(deadlineAt).trim());
+        if (isNaN(dt.getTime())) throw new Error('Invalid deadline date & time.');
+        cleanDl = dt.toISOString();
+      }
+      ex.deadline_at = cleanDl;
+      await saveYearMeta(curYear.year_id, { exams: meta.exams });
+      return { ok: true, deadline_at: cleanDl, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetToggleSubjectUnlock(auth, examId, classId, subjectId, enabled) {
+      const { user, settings, uDoc } = await requireMkAuth(auth);
+      const eid = String(examId || '').trim();
+      const cid = String(classId || '').trim();
+      const sid = String(subjectId || '').trim();
+      if (!eid || !cid || !sid) throw new Error('Exam, Class, and Subject are required.');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+
+      if (user.role !== 'admin') {
+        const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
+        if (!ctRec || ctRec.teacher_id !== user.id) {
+          throw new Error('Only the assigned Class Teacher or Marksheet Admin can enable/disable subjects.');
+        }
+        const assigned = meta.teacher_subjects.find((ts) => ts.class_id === cid && ts.subject_id === sid);
+        if (!assigned || assigned.teacher_id === user.id) {
+          throw new Error('You handle this subject as Class Teacher. Please ask Marksheet Admin to enable/unlock it for you.');
+        }
+      }
+
+      const wantEnabled = !!enabled;
+      const unlocks = (meta.subject_unlocks || []).slice();
+      const idx = unlocks.findIndex((u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid);
+      const rec = {
+        exam_id: eid,
+        class_id: cid,
+        subject_id: sid,
+        enabled: wantEnabled,
+        updated_by: user.teacher_name,
+        updated_at: nowIso()
+      };
+      if (idx >= 0) unlocks[idx] = rec;
+      else unlocks.push(rec);
+
+      await saveYearMeta(curYear.year_id, { subject_unlocks: unlocks });
+      return { ok: true, enabled: wantEnabled, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetDeleteExam(auth, examId) {
@@ -1340,15 +1422,19 @@
     },
 
     async apiMarksheetGetMarks(auth, examId, classId, subjectId) {
-      const { settings } = await requireMkAuth(auth);
+      const { user, settings } = await requireMkAuth(auth);
       const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      const examObj = meta.exams.find((e) => e.id === String(examId || ''));
+      const dlInfo = evaluateDeadlineLock(user, examObj, meta, classId, subjectId);
       const docId = `${curYear.year_id}_${examId}_${classId}_${subjectId}`;
       const snap = await getDb().collection('bku_marks').doc(docId).get();
       if (!snap.exists) {
         return {
           ok: true, already_saved: false, entered_by: '',
           has_saved_split: false, internal_max: 0, external_max: 0,
-          components: null, pass_marks: null, convert_total_to: 0, marks_map: {}
+          components: null, pass_marks: null, convert_total_to: 0, marks_map: {},
+          ...dlInfo
         };
       }
       const d = snap.data() || {};
@@ -1358,7 +1444,8 @@
         components: d.components || null,
         pass_marks: d.pass_marks !== undefined ? d.pass_marks : null,
         convert_total_to: Number(d.convert_total_to) || 0,
-        marks_map: d.marks_map || {}
+        marks_map: d.marks_map || {},
+        ...dlInfo
       };
     },
 
@@ -1379,7 +1466,11 @@
         }
       }
 
-      const examObj = meta.exams.find((e) => e.id === eid) || { max_marks: 100, pass_marks: 35 };
+      const examObj = meta.exams.find((e) => e.id === eid) || { max_marks: 100, pass_marks: 40 };
+      const dlInfo = evaluateDeadlineLock(user, examObj, meta, cid, sid);
+      if (dlInfo.deadline_locked) {
+        throw new Error('Mark submission deadline has passed. Ask your Class Teacher (or Marksheet Admin if you are Class Teacher) to enable this subject.');
+      }
       const comps = sanitizeComponents(payload.components, examObj.max_marks);
       let rawTotalMax = comps.reduce((acc, c) => acc + (c.mode === 'convert' ? c.convert_to : c.max), 0);
       rawTotalMax = Math.round(rawTotalMax * 100) / 100;
@@ -1387,7 +1478,7 @@
       const effMax = convertTotalTo > 0 ? convertTotalTo : (rawTotalMax || examObj.max_marks);
       const rawPass = payload.pass_marks;
       const effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
-        ? Number(rawPass) : Math.round(effMax * 0.35);
+        ? Number(rawPass) : Math.round(effMax * 0.40);
       if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
 
       const marksMap = {};
@@ -1467,7 +1558,7 @@
       const subjects = finalSubIds.map((sid) => {
         const mDoc = docBySub[sid] || null;
         const totMax = mDoc ? (Number(mDoc.total_max) || examObj.max_marks) : examObj.max_marks;
-        const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.35);
+        const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.40);
         const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
         const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
         const showDetailCols = visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
@@ -1483,6 +1574,11 @@
       const clsStudents = (await getClassStudentsDoc(curYear.year_id, cid))
         .slice()
         .sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }));
+
+      // V34: Load Class Teacher entered Exam Attendance (e.g. "85/90")
+      const exAttDocId = `${curYear.year_id}_${eid}_${cid}`;
+      const exAttSnap = await getDb().collection('bku_exam_attendance').doc(exAttDocId).get();
+      const exAttMap = exAttSnap.exists ? ((exAttSnap.data() || {}).attendance_map || {}) : {};
 
       const rowsOut = clsStudents.map((st) => {
         const subjectMarks = {};
@@ -1506,7 +1602,7 @@
           }
         });
         const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
-        const overallGrade = anyEnt ? (anyFail ? 'F' : computeGrade(pct, 100, 35)) : '';
+        const overallGrade = anyEnt ? (anyFail ? 'F' : computeGrade(pct, 100, 40)) : '';
         return {
           id: st.id, roll_no: st.roll_no, name: st.name,
           subject_marks: subjectMarks,
@@ -1514,6 +1610,7 @@
           total_max: totMax,
           percentage: pct,
           overall_grade: overallGrade,
+          exam_attendance: String(exAttMap[st.id] || '').trim(),
           result: !anyEnt ? 'PENDING' : (anyFail ? 'FAIL' : 'PASS'),
           rank: '-'
         };
@@ -1549,6 +1646,36 @@
     },
 
     // ===== V31 BONUS: 1-CLICK GOOGLE SHEET (.xlsx) MIGRATION IMPORTER =====
+    async apiMarksheetSaveClassAttendance(auth, examId, classId, attendanceMap) {
+      const { user, settings } = await requireMkAuth(auth);
+      const curYear = resolveYear(settings, auth.year_id);
+      const eid = String(examId || '').trim();
+      const cid = String(classId || '').trim();
+      if (!eid || !cid) throw new Error('Select Exam and Class / Section.');
+      const meta = await getYearMeta(curYear.year_id);
+      const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
+      if (user.role !== 'admin' && (!ctRec || ctRec.teacher_id !== user.id)) {
+        throw new Error('Only the assigned Class Teacher (or Marksheet Admin) can save Class Attendance.');
+      }
+      const cleanMap = {};
+      if (attendanceMap && typeof attendanceMap === 'object') {
+        Object.keys(attendanceMap).forEach((sid) => {
+          const v = String(attendanceMap[sid] === null || attendanceMap[sid] === undefined ? '' : attendanceMap[sid]).trim().slice(0, 20);
+          if (v !== '') cleanMap[String(sid)] = v;
+        });
+      }
+      const docId = `${curYear.year_id}_${eid}_${cid}`;
+      await getDb().collection('bku_exam_attendance').doc(docId).set({
+        year_id: curYear.year_id,
+        exam_id: eid,
+        class_id: cid,
+        updated_by: user.teacher_name,
+        updated_at: nowIso(),
+        attendance_map: cleanMap
+      });
+      return { ok: true, saved_count: Object.keys(cleanMap).length };
+    },
+
     async apiFirebaseImportExcel(auth, workbookData) {
       const { settings } = await requireAttAuth(auth, 'admin');
       const curYear = resolveYear(settings, auth.year_id);
@@ -1955,7 +2082,7 @@
       const ensureBucket = (eid, cid, sid) => {
         const bk = `${eid}||${cid}||${sid}`;
         if (!marksBuckets[bk]) {
-          const ex = examMap[eid] || { max_marks: 100, pass_marks: 35 };
+          const ex = examMap[eid] || { max_marks: 100, pass_marks: 40 };
           marksBuckets[bk] = {
             year_id: String(curYear.year_id),
             exam_id: eid,
