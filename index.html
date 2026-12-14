@@ -47,6 +47,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-backend.js"></script>
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BKU School" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -182,6 +190,11 @@
           <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 shadow">Save Student</button>
         </div>
       </form>
+        <div id="pwa-install-wrap" class="hidden pt-2 text-center">
+          <button id="pwa-install-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition">
+            &#128242; Install BKU School App
+          </button>
+        </div>
     </div>
   </div>
 
@@ -665,7 +678,7 @@
         <div class="glass-card rounded-2xl border-2 border-orange-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-amber-50/90 to-orange-50/90">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v32) &bull; Full Old Data Importer</h2>
+              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v33 PWA) &bull; Full Old Data Importer</h2>
               <p class="text-xs sm:text-sm text-slate-700 mt-0.5">Upload your old <b>Attendance Google Sheet (.xlsx)</b> and/or <b>Marksheet Google Sheet (.xlsx)</b> to import Classes, Students, Daily Attendance, Teachers, Subjects, Exams, Assignments, Schemes &amp; Marks.</p>
             </div>
             <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">&#9989; Firebase Live</span>
@@ -5563,6 +5576,34 @@
           if (statusEl) statusEl.textContent = '';
           showToast(err.message, 'error');
         }
+      });
+    }
+  
+    // ===== V33: PWA Service Worker & Install App Prompt =====
+    let deferredPwaPrompt = null;
+    const pwaInstallWrap = document.getElementById('pwa-install-wrap');
+    const pwaInstallBtn = document.getElementById('pwa-install-btn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      if (pwaInstallWrap) pwaInstallWrap.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      if (pwaInstallWrap) pwaInstallWrap.classList.add('hidden');
+    });
+    if (pwaInstallBtn) {
+      pwaInstallBtn.addEventListener('click', async () => {
+        if (!deferredPwaPrompt) return;
+        deferredPwaPrompt.prompt();
+        try { await deferredPwaPrompt.userChoice; } catch (e) {}
+        deferredPwaPrompt = null;
+        if (pwaInstallWrap) pwaInstallWrap.classList.add('hidden');
+      });
+    }
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
   </script>

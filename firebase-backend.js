@@ -1,6 +1,6 @@
 /**
  * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
- * Firebase Firestore Cloud Backend (Version 32 — Spark Free Plan + Full Old Data Importer)
+ * Firebase Firestore Cloud Backend (Version 33 — PWA Installable Android App + Full Old Data Importer)
  *
  * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
  * Optimized Firestore Document Schema:
