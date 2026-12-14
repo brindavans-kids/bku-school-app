@@ -1,6 +1,6 @@
 /**
  * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
- * Firebase Firestore Cloud Backend (Version 35 — Optional Exam Deadline + Hierarchical Subject Unlock Control)
+ * Firebase Firestore Cloud Backend (Version 36 — Auto-Update + Teacher-Friendly Save Button)
  *
  * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
  * Optimized Firestore Document Schema:

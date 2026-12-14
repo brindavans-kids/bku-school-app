@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js"></script>
+  <script src="firebase-backend.js?v=36"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -442,7 +442,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v36</span>
             </p>
           </div>
         </div>
@@ -678,7 +678,7 @@
         <div class="glass-card rounded-2xl border-2 border-orange-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-amber-50/90 to-orange-50/90">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v35 PWA) &bull; Full Old Data Importer</h2>
+              <h2 class="text-base sm:text-lg font-extrabold text-orange-950">&#128293; Firebase Cloud Edition (v36 PWA) &bull; Full Old Data Importer</h2>
               <p class="text-xs sm:text-sm text-slate-700 mt-0.5">Upload your old <b>Attendance Google Sheet (.xlsx)</b> and/or <b>Marksheet Google Sheet (.xlsx)</b> to import Classes, Students, Daily Attendance, Teachers, Subjects, Exams, Assignments, Schemes &amp; Marks.</p>
             </div>
             <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">&#9989; Firebase Live</span>
@@ -872,7 +872,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v36</span>
             </p>
           </div>
         </div>
@@ -1038,7 +1038,7 @@
 
         <div class="sticky bottom-16 md:bottom-4 z-20">
           <button id="mk-save-marks-btn" type="button" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-700 hover:via-purple-700 hover:to-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-xl transition">
-            Save Marks to Firebase Cloud
+            Save / Send Marks to Class Teacher
           </button>
         </div>
       </section>
@@ -6144,11 +6144,54 @@
         if (pwaInstallWrap) pwaInstallWrap.classList.add('hidden');
       });
     }
+    // ===== V36: Zero-Effort Auto-Update for Teachers =====
+    const BKU_APP_VERSION = 36;
+    let bkuUpdateReloading = false;
+
+    async function checkBkuAppUpdate() {
+      if (bkuUpdateReloading) return;
+      try {
+        const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) return;
+        const info = await resp.json();
+        const remoteVer = Number(info && info.version);
+        if (!remoteVer || remoteVer <= BKU_APP_VERSION) return;
+        const guardKey = `bku_reloaded_v_${remoteVer}`;
+        if (sessionStorage.getItem(guardKey) === '1') return;
+        sessionStorage.setItem(guardKey, '1');
+        bkuUpdateReloading = true;
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        }
+        if (typeof showToast === 'function') {
+          showToast(`Updating to New Version (v${remoteVer})...`);
+        }
+        setTimeout(() => { window.location.reload(); }, 900);
+      } catch (e) {}
+    }
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
+        setTimeout(checkBkuAppUpdate, 1200);
       });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        checkBkuAppUpdate();
+      });
+    } else {
+      window.addEventListener('load', () => { setTimeout(checkBkuAppUpdate, 1200); });
     }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkBkuAppUpdate();
+    });
+    setInterval(checkBkuAppUpdate, 5 * 60 * 1000);
   </script>
 </body>
 </html>
