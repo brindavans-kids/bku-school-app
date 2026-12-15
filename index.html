@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=38"></script>
+  <script src="firebase-backend.js?v=39"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -442,7 +442,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v38</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v39</span>
             </p>
           </div>
         </div>
@@ -872,7 +872,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v38</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v39</span>
             </p>
           </div>
         </div>
@@ -4596,7 +4596,7 @@
           th.classList.remove('bg-violet-200');
           const toCol = Number(th.dataset.colIdx);
           if (isNaN(dragFromCol) || isNaN(toCol) || dragFromCol === toCol) return;
-          const map = captureMkGridValuesMap();
+          const map = collectCurrentMkGridMap();
           Object.keys(map).forEach((cid) => {
             const arr = map[cid].slice();
             while (arr.length < mkGridState.colCount) arr.push('');
@@ -4627,6 +4627,14 @@
       });
 
       tbody.querySelectorAll('.mk-grid-td').forEach((td) => {
+        const innerInp = td.querySelector('input.mk-grid-cell');
+        if (innerInp) {
+          innerInp.addEventListener('dragover', (e) => {
+            if (dragMode === 'cell' && td.dataset.cid === dragCid) {
+              e.preventDefault();
+            }
+          });
+        }
         td.addEventListener('dragover', (e) => {
           if (dragMode !== 'cell' || td.dataset.cid !== dragCid) return;
           e.preventDefault();
@@ -4642,7 +4650,7 @@
           td.classList.remove('ring-2', 'ring-violet-500', 'bg-violet-100');
           const toCol = Number(td.dataset.col);
           if (isNaN(dragFromCol) || isNaN(toCol) || dragFromCol === toCol) return;
-          const map = captureMkGridValuesMap();
+          const map = collectCurrentMkGridMap();
           const arr = (map[dragCid] || []).slice();
           while (arr.length < mkGridState.colCount) arr.push('');
           const [moved] = arr.splice(dragFromCol, 1);
