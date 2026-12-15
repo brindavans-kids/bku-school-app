@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=36"></script>
+  <script src="firebase-backend.js?v=37"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -282,58 +282,58 @@
     </div>
   </div>
 
-  <!-- Marksheet Forgot Password Modal (v23: 6-Digit Email OTP, 5-Min Expiry) -->
+  <!-- Marksheet Forgot Password & Admin Recovery Modal (v37) -->
   <div id="mk-forgot-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border-2 border-violet-200 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-lg font-extrabold text-violet-950">&#128272; Reset Password via Email OTP</h3>
-          <p class="text-xs text-slate-500">A 6-digit OTP (valid 5 minutes) will be emailed to your registered Mail ID</p>
+          <h3 class="text-lg font-extrabold text-violet-950">&#128272; Password Help &amp; Admin Recovery</h3>
+          <p class="text-xs text-slate-500">Teachers: Contact Marksheet Admin. Admin: Use your Secret Recovery PIN.</p>
         </div>
         <button id="mk-forgot-close" type="button" class="text-slate-400 hover:text-slate-700 text-2xl font-bold px-2">&times;</button>
       </div>
-
-      <div id="mk-forgot-step1" class="space-y-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Registered Mail ID *</label>
-          <input id="mk-forgot-email" type="email" placeholder="Enter your registered Mail ID" class="w-full rounded-xl border-2 border-violet-200 px-3.5 py-2.5 text-sm focus:border-violet-500 focus:outline-none" />
-        </div>
-        <p id="mk-forgot-error1" class="text-xs font-semibold text-rose-600 hidden"></p>
-        <div class="flex justify-end gap-2.5">
+      <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-950">
+        <strong>For Teachers:</strong> Ask your <strong>Marksheet Admin</strong> to reset your password in <em>Teachers Control &rarr; Edit Credentials</em>.
+      </div>
+      <div class="space-y-2.5 border-t border-slate-200 pt-3">
+        <h4 class="text-xs font-extrabold text-violet-900 uppercase">Marksheet Admin Password Recovery</h4>
+        <input id="mk-rec-username" type="text" value="markadmin" placeholder="Admin Username (e.g. markadmin)" class="w-full rounded-xl border-2 border-violet-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none" />
+        <input id="mk-rec-pin" type="password" placeholder="Secret Recovery PIN (4-12 chars)" class="w-full rounded-xl border-2 border-violet-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none" />
+        <input id="mk-rec-newpw" type="password" placeholder="New Admin Password (min 4 chars)" class="w-full rounded-xl border-2 border-violet-200 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none" />
+        <p id="mk-rec-error" class="text-xs font-semibold text-rose-600 hidden"></p>
+        <div class="flex justify-end gap-2 pt-1">
           <button id="mk-forgot-cancel1" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">Cancel</button>
-          <button id="mk-forgot-verify-btn" type="button" class="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-bold shadow">&#128231; Send 6-Digit OTP</button>
+          <button id="mk-rec-submit-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-bold shadow">Reset Admin Password</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <form id="mk-forgot-step2" class="hidden space-y-3">
-        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <p class="font-bold">&#128231; 6-Digit OTP Sent to Mail</p>
-            <span id="mk-forgot-timer" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono font-extrabold text-[11px]">05:00</span>
-          </div>
-          <p id="mk-forgot-account-info" class="font-semibold"></p>
+  <!-- Marksheet Admin Self Password & Recovery PIN Modal (v37) -->
+  <div id="mk-admin-self-sec-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border-2 border-amber-300 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold text-amber-950">&#128272; My Admin Password &amp; Recovery PIN</h3>
+          <p class="text-xs text-slate-500">Update your Marksheet Admin password and set a backup Recovery PIN.</p>
+        </div>
+        <button id="mk-admin-sec-close" type="button" class="text-slate-400 hover:text-slate-700 text-2xl font-bold px-2">&times;</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">New Admin Password (leave blank to keep current)</label>
+          <input id="mk-admin-sec-pw" type="password" placeholder="Enter new password (min 4 chars)" class="w-full rounded-xl border-2 border-amber-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
         </div>
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-slate-700 uppercase">Enter 6-Digit OTP *</label>
-            <button id="mk-forgot-resend-btn" type="button" disabled class="text-xs font-bold text-indigo-600 disabled:text-slate-400 underline">Resend OTP (30s)</button>
-          </div>
-          <input id="mk-forgot-otp" type="text" inputmode="numeric" maxlength="6" required placeholder="6-digit OTP" class="w-full rounded-xl border-2 border-violet-300 px-3.5 py-2.5 text-center text-lg font-mono font-extrabold tracking-[0.4em] text-violet-950 focus:border-violet-600 focus:outline-none" />
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Secret Recovery PIN (for Forgot Password)</label>
+          <input id="mk-admin-sec-pin" type="password" placeholder="e.g. 4-12 digit/char secret PIN" class="w-full rounded-xl border-2 border-amber-200 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none" />
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">New Password *</label>
-          <input id="mk-forgot-newpw" type="password" required minlength="4" placeholder="Enter new password (min 4 chars)" class="w-full rounded-xl border-2 border-violet-200 px-3.5 py-2.5 text-sm focus:border-violet-500 focus:outline-none" />
+        <p id="mk-admin-sec-err" class="text-xs font-semibold text-rose-600 hidden"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="mk-admin-sec-cancel" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">Cancel</button>
+          <button id="mk-admin-sec-save" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-sm font-bold shadow">Save Security Settings</button>
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Confirm New Password *</label>
-          <input id="mk-forgot-confirmpw" type="password" required minlength="4" placeholder="Re-enter new password" class="w-full rounded-xl border-2 border-violet-200 px-3.5 py-2.5 text-sm focus:border-violet-500 focus:outline-none" />
-        </div>
-        <p id="mk-forgot-error2" class="text-xs font-semibold text-rose-600 hidden"></p>
-        <div class="flex justify-end gap-2.5">
-          <button id="mk-forgot-cancel2" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow">Verify OTP &amp; Reset</button>
-        </div>
-      </form>
+      </div>
     </div>
   </div>
 
@@ -424,7 +424,7 @@
             &#128100; First time user? Create Account
           </button>
           <button type="button" id="btn-open-mk-forgot" class="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline py-1">
-            Forgot Password? Reset using Mail ID
+            Forgot Password? (Teachers / Admin Recovery)
           </button>
         </div>
       </div>
@@ -442,7 +442,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v36</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v37</span>
             </p>
           </div>
         </div>
@@ -872,7 +872,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v36</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v37</span>
             </p>
           </div>
         </div>
@@ -1012,6 +1012,10 @@
                 </label>
               </div>
 
+              <label class="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-full cursor-pointer">
+                <input id="mk-grade-only-chk" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
+                <span>Grade Only (No Grand Total)</span>
+              </label>
               <span id="mk-preset-formula-pill" class="ml-auto text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
             </div>
           </div>
@@ -1023,7 +1027,10 @@
               <span id="mk-exam-meta-pill" class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 font-bold">Out of 100 | Pass: 40</span>
               <span id="mk-saved-badge" class="hidden px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">Saved &#10003;</span>
             </div>
-            <input id="mk-entry-search" type="search" placeholder="Filter student..." class="w-40 sm:w-52 rounded-xl border border-violet-300 px-3 py-1.5 text-xs bg-white focus:border-violet-500 focus:outline-none" />
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="mk-fill-na-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition disabled:opacity-50" title="Mark all empty students as NA (Not Applicable for II/III Language)">Fill Empty as NA</button>
+              <input id="mk-entry-search" type="search" placeholder="Filter student..." class="w-40 sm:w-52 rounded-xl border border-violet-300 px-3 py-1.5 text-xs bg-white focus:border-violet-500 focus:outline-none" />
+            </div>
           </div>
         </div>
 
@@ -1376,6 +1383,9 @@
               </button>
               <button type="button" id="btn-mk-admin-assign-role" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-700 hover:to-purple-700 text-white text-xs sm:text-sm font-bold shadow transition">
                 &#128218; Assign Subject / Class Teacher
+              </button>
+              <button type="button" id="btn-mk-admin-my-password" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs sm:text-sm font-bold shadow transition">
+                &#128272; My Admin Password &amp; Recovery PIN
               </button>
             </div>
           </div>
@@ -1742,10 +1752,11 @@
       apiMarksheetLogin: 'Signing in to Marksheet Portal...',
       apiMarksheetGetBootstrap: 'Syncing Marksheet & Student data...',
       apiMarksheetRegister: 'Creating teacher account...',
-      apiMarksheetSendForgotOtp: 'Sending 6-digit OTP to your Mail ID...',
+      apiMarksheetAdminUpdateSelfSecurity: 'Updating Admin Password & Recovery PIN...',
+      apiMarksheetRecoverAdminPassword: 'Resetting Admin Password...',
       apiMarksheetResetPassword: 'Updating password...',
       apiMarksheetGetMarks: 'Loading class marks...',
-      apiMarksheetSaveMarks: 'Saving marks to Google Sheet...',
+      apiMarksheetSaveMarks: 'Saving / sending marks to Class Teacher...',
       apiMarksheetCreateExam: 'Creating exam...',
       apiMarksheetDeleteExam: 'Deleting exam...',
       apiMarksheetCreateSubject: 'Creating subject...',
@@ -1756,7 +1767,7 @@
       apiMarksheetAdminUpdateTeacher: 'Updating teacher credentials...',
       apiMarksheetAdminHandoverTeacher: 'Transferring subjects & class teacher...',
       apiMarksheetAdminAssignRole: 'Assigning role to teacher...',
-      apiCreateAcademicYear: 'Creating new Academic Year & Google Sheets...',
+      apiCreateAcademicYear: 'Creating new Academic Year...',
       apiSetActiveAcademicYear: 'Updating active Academic Year...',
       apiMarksheetAssignClassSubjects: 'Assigning subjects to classes...',
       apiMarksheetRemoveClassSubject: 'Removing class-subject assignment...',
@@ -3086,85 +3097,63 @@
     };
 
     document.getElementById('btn-open-mk-forgot').addEventListener('click', () => {
-      stopMkOtpTimers();
-      mkState.forgotVerifiedEmail = '';
-      document.getElementById('mk-forgot-email').value = '';
-      document.getElementById('mk-forgot-otp').value = '';
-      document.getElementById('mk-forgot-newpw').value = '';
-      document.getElementById('mk-forgot-confirmpw').value = '';
-      document.getElementById('mk-forgot-error1').classList.add('hidden');
-      document.getElementById('mk-forgot-error2').classList.add('hidden');
-      document.getElementById('mk-forgot-step1').classList.remove('hidden');
-      document.getElementById('mk-forgot-step2').classList.add('hidden');
+      const err = document.getElementById('mk-rec-error');
+      if (err) err.classList.add('hidden');
+      document.getElementById('mk-rec-pin').value = '';
+      document.getElementById('mk-rec-newpw').value = '';
       mkForgotModal.classList.remove('hidden'); mkForgotModal.classList.add('flex');
     });
     document.getElementById('mk-forgot-close').addEventListener('click', closeMkForgot);
     document.getElementById('mk-forgot-cancel1').addEventListener('click', closeMkForgot);
-    document.getElementById('mk-forgot-cancel2').addEventListener('click', closeMkForgot);
 
-    document.getElementById('mk-forgot-verify-btn').addEventListener('click', async () => {
-      const email = document.getElementById('mk-forgot-email').value.trim();
-      const err1 = document.getElementById('mk-forgot-error1');
-      err1.classList.add('hidden');
+    document.getElementById('mk-rec-submit-btn').addEventListener('click', async () => {
+      const uname = document.getElementById('mk-rec-username').value.trim();
+      const pin = document.getElementById('mk-rec-pin').value.trim();
+      const newpw = document.getElementById('mk-rec-newpw').value;
+      const err = document.getElementById('mk-rec-error');
+      err.classList.add('hidden');
       try {
-        const res = await runGas('apiMarksheetSendForgotOtp', email);
-        mkState.forgotVerifiedEmail = email;
-        document.getElementById('mk-forgot-account-info').textContent = `${res.teacher_name} (Username: ${res.username}) • ${email}`;
-        document.getElementById('mk-forgot-otp').value = '';
-        document.getElementById('mk-forgot-step1').classList.add('hidden');
-        document.getElementById('mk-forgot-step2').classList.remove('hidden');
-        startMkOtpTimers(res.expires_in || 300, res.cooldown || 30);
-        document.getElementById('mk-forgot-otp').focus();
-        showToast(res.message || '6-digit OTP sent to your Mail ID!');
-      } catch (err) {
-        err1.textContent = err.message;
-        err1.classList.remove('hidden');
-      }
-    });
-
-    document.getElementById('mk-forgot-resend-btn').addEventListener('click', async () => {
-      if (!mkState.forgotVerifiedEmail) return;
-      const err2 = document.getElementById('mk-forgot-error2');
-      err2.classList.add('hidden');
-      try {
-        const res = await runGas('apiMarksheetSendForgotOtp', mkState.forgotVerifiedEmail);
-        document.getElementById('mk-forgot-otp').value = '';
-        startMkOtpTimers(res.expires_in || 300, res.cooldown || 30);
-        document.getElementById('mk-forgot-otp').focus();
-        showToast('New 6-digit OTP sent to your Mail ID!');
-      } catch (err) {
-        err2.textContent = err.message;
-        err2.classList.remove('hidden');
-      }
-    });
-
-    document.getElementById('mk-forgot-step2').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const otp = document.getElementById('mk-forgot-otp').value.trim();
-      const pw1 = document.getElementById('mk-forgot-newpw').value;
-      const pw2 = document.getElementById('mk-forgot-confirmpw').value;
-      const err2 = document.getElementById('mk-forgot-error2');
-      err2.classList.add('hidden');
-      if (!/^\d{6}$/.test(otp)) {
-        err2.textContent = 'Please enter the exact 6-digit numeric OTP from your email.';
-        err2.classList.remove('hidden');
-        return;
-      }
-      if (pw1 !== pw2) {
-        err2.textContent = 'Passwords do not match.';
-        err2.classList.remove('hidden');
-        return;
-      }
-      try {
-        const res = await runGas('apiMarksheetResetPassword', mkState.forgotVerifiedEmail, otp, pw1);
+        const res = await runGas('apiMarksheetRecoverAdminPassword', uname, pin, newpw);
         closeMkForgot();
-        document.getElementById('mk-login-username').value = res.username || '';
+        document.getElementById('mk-login-username').value = uname;
         document.getElementById('mk-login-password').value = '';
         document.getElementById('mk-login-password').focus();
-        showToast(res.message);
-      } catch (err) {
-        err2.textContent = err.message;
-        err2.classList.remove('hidden');
+        showToast(res.message || 'Admin password reset! Please sign in.');
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove('hidden');
+      }
+    });
+
+    // Marksheet Admin Self Password & Recovery PIN Modal (v37)
+    const mkAdminSecModal = document.getElementById('mk-admin-self-sec-modal');
+    const closeMkAdminSec = () => {
+      if (mkAdminSecModal) { mkAdminSecModal.classList.add('hidden'); mkAdminSecModal.classList.remove('flex'); }
+    };
+    const btnAdminMyPw = document.getElementById('btn-mk-admin-my-password');
+    if (btnAdminMyPw) {
+      btnAdminMyPw.addEventListener('click', () => {
+        document.getElementById('mk-admin-sec-pw').value = '';
+        document.getElementById('mk-admin-sec-pin').value = '';
+        document.getElementById('mk-admin-sec-err').classList.add('hidden');
+        mkAdminSecModal.classList.remove('hidden'); mkAdminSecModal.classList.add('flex');
+      });
+    }
+    document.getElementById('mk-admin-sec-close').addEventListener('click', closeMkAdminSec);
+    document.getElementById('mk-admin-sec-cancel').addEventListener('click', closeMkAdminSec);
+    document.getElementById('mk-admin-sec-save').addEventListener('click', async () => {
+      const np = document.getElementById('mk-admin-sec-pw').value;
+      const pin = document.getElementById('mk-admin-sec-pin').value;
+      const err = document.getElementById('mk-admin-sec-err');
+      err.classList.add('hidden');
+      try {
+        const res = await runGas('apiMarksheetAdminUpdateSelfSecurity', mkState.auth, np, pin);
+        if (np && mkState.auth) mkState.auth.password = np.trim();
+        closeMkAdminSec();
+        showToast(res.message || 'Admin security settings updated!');
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove('hidden');
       }
     });
 
@@ -3542,6 +3531,8 @@
       const s = String(val ?? '').trim().toUpperCase();
       if (!s) return '';
       if (s === 'AB') return 'AB';
+      if (s === 'NA') return 'NA';
+      if (['O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(s)) return s;
       const n = Number(s);
       if (isNaN(n)) return '?';
       if (n < passM) return 'F';
@@ -3552,7 +3543,7 @@
       if (pct >= 60) return 'B';
       if (pct >= 50) return 'C';
       if (pct >= 40) return 'D';
-      return 'F';
+      return 'D';
     }
 
     function computeCompConverted(rawVal, comp) {
@@ -3577,14 +3568,17 @@
     function computeDynamicRawTotal(compValues, comps) {
       let anyEntered = false;
       let anyNumeric = false;
-      let allAbOrEmpty = true;
+      let anyAb = false;
+      let anyNa = false;
+      let letterGrade = '';
       let sum = 0;
       for (const c of comps) {
         const s = String((compValues && compValues[c.key] !== undefined && compValues[c.key] !== null) ? compValues[c.key] : '').trim().toUpperCase();
         if (s === '') continue;
         anyEntered = true;
-        if (s === 'AB') continue;
-        allAbOrEmpty = false;
+        if (s === 'AB') { anyAb = true; continue; }
+        if (s === 'NA') { anyNa = true; continue; }
+        if (['O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(s)) { letterGrade = s; continue; }
         const n = Number(s);
         if (isNaN(n)) return '?';
         anyNumeric = true;
@@ -3595,13 +3589,17 @@
         }
       }
       if (!anyEntered) return '';
-      if (!anyNumeric && allAbOrEmpty) return 'AB';
+      if (!anyNumeric && !letterGrade) {
+        if (anyNa && !anyAb) return 'NA';
+        if (anyAb) return 'AB';
+      }
+      if (!anyNumeric && letterGrade) return letterGrade;
       return String(Math.round(sum * 100) / 100);
     }
 
     function computeDynamicTotal(compValues, comps, convertToOverride) {
       const rawStr = computeDynamicRawTotal(compValues, comps);
-      if (rawStr === '' || rawStr === 'AB' || rawStr === '?') return rawStr;
+      if (rawStr === '' || rawStr === 'AB' || rawStr === 'NA' || rawStr === '?' || ['O','E','A','B','C','D','F'].includes(rawStr)) return rawStr;
       const convTo = convertToOverride !== undefined ? Number(convertToOverride) : getConvertTotalTo();
       const rawMax = getSchemeRawTotalMax(comps);
       if (convTo > 0 && rawMax > 0) {
@@ -3725,7 +3723,7 @@
     function getTeacherPassMark(totMax) {
       const inp = document.getElementById('mk-pass-mark-input');
       const v = inp ? Number(inp.value) : mkState.passMark;
-      if (isNaN(v) || v < 0) return Math.round((totMax || 100) * 0.40);
+      if (isNaN(v) || v < 0) return Math.round((totMax || 100) * 0.35);
       return v;
     }
 
@@ -3844,8 +3842,15 @@
 
         syncPresetUIFromLoadedScheme(mkState.components, res.convert_total_to || 0);
         const totM = getSchemeTotalMax(mkState.components) || 100;
-        const initPass = (res.pass_marks !== undefined && res.pass_marks !== null) ? Number(res.pass_marks) : Math.round(totM * 0.40);
+        const initPass = (res.pass_marks !== undefined && res.pass_marks !== null) ? Number(res.pass_marks) : Math.round(totM * 0.35);
         mkState.passMark = initPass;
+        const goChk = document.getElementById('mk-grade-only-chk');
+        if (goChk) {
+          goChk.checked = Boolean(res.grade_only);
+          goChk.disabled = Boolean(mkState.deadlineLocked);
+        }
+        const naBtn = document.getElementById('mk-fill-na-btn');
+        if (naBtn) naBtn.disabled = Boolean(mkState.deadlineLocked);
         const pmInp = document.getElementById('mk-pass-mark-input');
         if (pmInp) pmInp.value = initPass;
         syncMkSchemeSummary();
@@ -3928,7 +3933,7 @@
           const val = s.comp_values[c.key] !== undefined ? s.comp_values[c.key] : '';
           return `
             <td class="px-2 py-2 text-center border-r border-violet-100">
-              <input type="text" data-sid="${escapeHtml(s.id)}" data-ckey="${escapeHtml(c.key)}" value="${escapeHtml(val)}" placeholder="0-${c.max} / AB" ${mkState.deadlineLocked ? 'disabled' : ''} class="mk-comp-input w-20 sm:w-24 text-center rounded-lg border-2 border-violet-200 focus:border-violet-500 bg-white px-2 py-1.5 text-sm font-bold focus:outline-none disabled:bg-slate-100 disabled:text-slate-500" />
+              <input type="text" data-sid="${escapeHtml(s.id)}" data-ckey="${escapeHtml(c.key)}" value="${escapeHtml(val)}" placeholder="0-${c.max} / AB / NA" ${mkState.deadlineLocked ? 'disabled' : ''} class="mk-comp-input w-20 sm:w-24 text-center rounded-lg border-2 border-violet-200 focus:border-violet-500 bg-white px-2 py-1.5 text-sm font-bold focus:outline-none disabled:bg-slate-100 disabled:text-slate-500" />
             </td>`;
         }).join('');
         return `
@@ -3983,6 +3988,24 @@
       updateMkEntryCounts();
     }
 
+    document.getElementById('mk-fill-na-btn').addEventListener('click', () => {
+      if (mkState.deadlineLocked || !mkState.entryRows.length) return;
+      const comps = mkState.components || [];
+      let filled = 0;
+      mkState.entryRows.forEach((r) => {
+        if (!r.comp_values) r.comp_values = {};
+        const anyVal = comps.some((c) => String(r.comp_values[c.key] ?? '').trim() !== '');
+        if (!anyVal) {
+          comps.forEach((c) => { r.comp_values[c.key] = 'NA'; });
+          r.marks = 'NA';
+          r.grade = 'NA';
+          filled++;
+        }
+      });
+      renderMkEntryTable();
+      showToast(filled > 0 ? `Marked ${filled} empty student(s) as NA.` : 'No empty students to mark as NA.', 'info');
+    });
+
     document.getElementById('mk-save-marks-btn').addEventListener('click', async () => {
       const eid = document.getElementById('mk-exam-select').value;
       const cid = document.getElementById('mk-class-select').value;
@@ -4011,6 +4034,7 @@
           components: comps,
           pass_marks: passMarkVal,
           convert_total_to: getConvertTotalTo(),
+          grade_only: Boolean(document.getElementById('mk-grade-only-chk') && document.getElementById('mk-grade-only-chk').checked),
           records: mkState.entryRows.map((r) => ({
             student_id: r.id,
             roll_no: r.roll_no,
@@ -5286,23 +5310,25 @@
         filteredSubs.forEach((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
           const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
+          if (s.grade_only) return;
+          const mvUp = mv.toUpperCase();
+          if (mvUp === '' || mvUp === 'NA') return;
           const sMax = Number(s.total_max) || rawData.exam.max_marks;
-          const sPass = (s.pass_marks !== undefined && s.pass_marks !== null && s.pass_marks !== '') ? Number(s.pass_marks) : Math.round(sMax * 0.40);
+          const sPass = (s.pass_marks !== undefined && s.pass_marks !== null && s.pass_marks !== '') ? Number(s.pass_marks) : Math.round(sMax * 0.35);
           totMax += sMax;
-          if (mv !== '') {
-            anyEnt = true;
-            if (mv.toUpperCase() === 'AB') {
-              anyFail = true;
-            } else {
-              const num = Number(mv);
-              if (!isNaN(num)) {
-                totObt += num;
-                if (num < sPass) anyFail = true;
-              }
+          anyEnt = true;
+          if (mvUp === 'AB') {
+            anyFail = true;
+          } else {
+            const num = Number(mv);
+            if (!isNaN(num)) {
+              totObt += num;
+              if (num < sPass) anyFail = true;
             }
           }
         });
         const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
+        if (pct !== '' && Number(pct) < 40) anyFail = true;
         const grade = anyEnt ? (anyFail ? 'F' : calcClientGrade(pct, 100, 40)) : '';
         return {
           ...st,
@@ -5356,12 +5382,12 @@
         .slice(0, 3);
 
       // 2. Subject-wise Failures Name List
-      const subjectFailures = subs.map((s) => {
+      const subjectFailures = subs.filter((s) => !s.grade_only).map((s) => {
         const failedList = [];
         students.forEach((st) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
           const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
-          if (mv === '') return;
+          if (mv === '' || mv.toUpperCase() === 'NA') return;
           const isFail = (mv.toUpperCase() === 'AB' || (!isNaN(Number(mv)) && Number(mv) < Number(s.pass_marks)));
           if (isFail) {
             failedList.push(`${st.roll_no} - ${st.name} (${mv})`);
@@ -5452,10 +5478,11 @@
       body.innerHTML = data.students.map((st) => {
         const subTds = subs.map((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '', grade: '' };
-          const mv = cell.marks;
-          const isFail = (mv.toUpperCase() === 'AB' || (mv !== '' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
-          const totCls = mv === '' ? 'text-slate-400' : (isFail ? 'text-rose-700 font-extrabold bg-rose-50/70' : 'text-indigo-950 font-extrabold bg-indigo-50/30');
-          const comps = (s.components && s.components.length) ? s.components : [];
+          const mv = s.grade_only ? (cell.grade || cell.marks || '') : cell.marks;
+          const mvUp = String(mv || '').toUpperCase();
+          const isFail = !s.grade_only && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
+          const totCls = (mv === '' || mvUp === 'NA') ? 'text-slate-400 font-semibold' : (isFail ? 'text-rose-700 font-extrabold bg-rose-50/70' : 'text-indigo-950 font-extrabold bg-indigo-50/30');
+          const comps = (!s.grade_only && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             const cTds = comps.map((c) => {
               const cv = getCompCellVal(cell, c);
@@ -5595,15 +5622,16 @@
         const row = [st.roll_no, st.name];
         subs.forEach((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
-          const comps = (s.components && s.components.length) ? s.components : [];
+          const dispVal = s.grade_only ? (cell.grade || cell.marks || '') : (cell.marks !== undefined ? cell.marks : '');
+          const comps = (!s.grade_only && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             comps.forEach((c) => {
               const cv = getCompCellVal(cell, c);
               row.push(cv !== '' ? cv : '-');
             });
-            row.push(cell.marks !== '' && cell.marks !== undefined ? cell.marks : '-');
+            row.push(dispVal !== '' ? dispVal : '-');
           } else {
-            row.push(cell.marks !== '' && cell.marks !== undefined ? cell.marks : '-');
+            row.push(dispVal !== '' ? dispVal : '-');
           }
         });
         row.push(
@@ -5673,9 +5701,10 @@
       const rowsHtml = data.students.map((st) => {
         const subCells = subs.map((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '' };
-          const mv = cell.marks || '';
-          const isFail = (mv.toUpperCase() === 'AB' || (mv !== '' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
-          const comps = (s.components && s.components.length) ? s.components : [];
+          const mv = s.grade_only ? (cell.grade || cell.marks || '') : (cell.marks || '');
+          const mvUp = String(mv || '').toUpperCase();
+          const isFail = !s.grade_only && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
+          const comps = (!s.grade_only && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             const cTds = comps.map((c) => {
               const cv = getCompCellVal(cell, c);

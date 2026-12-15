@@ -61,10 +61,12 @@
     const s = String(marksVal === null || marksVal === undefined ? '' : marksVal).trim().toUpperCase();
     if (s === '') return '';
     if (s === 'AB') return 'AB';
+    if (s === 'NA') return 'NA';
+    if (['O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(s)) return s;
     const m = Number(s);
     const mx = Number(maxMarks) || 100;
     const pm = Number(passMarks);
-    const effPass = (!isNaN(pm) && pm >= 0) ? pm : Math.round(mx * 0.40);
+    const effPass = (!isNaN(pm) && pm >= 0) ? pm : Math.round(mx * 0.35);
     if (isNaN(m)) return '';
     if (m < effPass) return 'F';
     const pct = mx > 0 ? (m / mx) * 100 : 0;
@@ -74,7 +76,7 @@
     if (pct >= 60) return 'B';
     if (pct >= 50) return 'C';
     if (pct >= 40) return 'D';
-    return 'F';
+    return 'D';
   }
 
   function sanitizeComponents(rawComps, fallbackMax) {
@@ -105,15 +107,16 @@
   }
 
   function computeComponentTotal(compDefs, compVals, convertTotalTo) {
-    let anyEntered = false, anyNumeric = false, allAbOrEmpty = true;
+    let anyEntered = false, anyNumeric = false, anyAb = false, anyNa = false, letterGrade = '';
     let sum = 0, rawMax = 0;
     for (const cd of compDefs) {
       rawMax += (cd.mode === 'convert' ? Number(cd.convert_to || 0) : Number(cd.max || 0));
       const raw = String((compVals && compVals[cd.key] !== undefined && compVals[cd.key] !== null) ? compVals[cd.key] : '').trim().toUpperCase();
       if (raw === '') continue;
       anyEntered = true;
-      if (raw === 'AB') continue;
-      allAbOrEmpty = false;
+      if (raw === 'AB') { anyAb = true; continue; }
+      if (raw === 'NA') { anyNa = true; continue; }
+      if (['O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(raw)) { letterGrade = raw; continue; }
       const num = Number(raw);
       if (!isNaN(num)) {
         anyNumeric = true;
@@ -121,7 +124,11 @@
       }
     }
     if (!anyEntered) return '';
-    if (!anyNumeric && allAbOrEmpty) return 'AB';
+    if (!anyNumeric && !letterGrade) {
+      if (anyNa && !anyAb) return 'NA';
+      if (anyAb) return 'AB';
+    }
+    if (!anyNumeric && letterGrade) return letterGrade;
     const convTarget = Number(convertTotalTo) || 0;
     if (convTarget > 0 && rawMax > 0) sum = (sum / rawMax) * convTarget;
     return String(Math.round(sum * 100) / 100);
@@ -992,6 +999,51 @@
       throw new Error('Please ask Marksheet Admin to reset your password from Teachers Control → ✏️ Edit Credentials.');
     },
 
+    async apiMarksheetAdminUpdateSelfSecurity(auth, newPassword, recoveryPin) {
+      const { user, uDoc } = await requireMkAuth(auth, 'admin');
+      const idx = uDoc.mk_users.findIndex((u) => u.id === user.id || u.role === 'admin');
+      if (idx === -1) throw new Error('Marksheet Admin account not found.');
+      const target = uDoc.mk_users[idx];
+      const np = String(newPassword || '').trim();
+      const pin = String(recoveryPin || '').trim();
+      if (!np && !pin) throw new Error('Enter a New Password or a Secret Recovery PIN.');
+      if (np) {
+        if (np.length < 4) throw new Error('New Password must be at least 4 characters.');
+        target.password = np;
+      }
+      if (pin) {
+        if (pin.length < 4 || pin.length > 12) throw new Error('Recovery PIN must be 4 to 12 characters.');
+        target.recovery_pin = pin;
+      }
+      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      return {
+        ok: true,
+        has_recovery_pin: Boolean(target.recovery_pin),
+        message: 'Marksheet Admin password / recovery PIN updated successfully.'
+      };
+    },
+
+    async apiMarksheetRecoverAdminPassword(username, recoveryPin, newPassword) {
+      const uname = String(username || '').trim().toLowerCase();
+      const pin = String(recoveryPin || '').trim();
+      const np = String(newPassword || '').trim();
+      if (!uname || !pin || !np) throw new Error('Enter Admin Username, Secret Recovery PIN, and New Password.');
+      if (np.length < 4) throw new Error('New Password must be at least 4 characters.');
+      const uDoc = await getUsersDoc();
+      const idx = (uDoc.mk_users || []).findIndex((u) => u.role === 'admin' && String(u.username || '').trim().toLowerCase() === uname);
+      if (idx === -1) throw new Error('Marksheet Admin username not found.');
+      const target = uDoc.mk_users[idx];
+      if (!target.recovery_pin) {
+        throw new Error('Recovery PIN is not set yet. Reset password via Firebase Console (bku_global -> users -> mk_users).');
+      }
+      if (String(target.recovery_pin).trim() !== pin) {
+        throw new Error('Incorrect Secret Recovery PIN.');
+      }
+      target.password = np;
+      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      return { ok: true, message: 'Admin password reset successfully! You can now sign in with your new password.' };
+    },
+
     async apiMarksheetCreateSubject(auth, subjectName) {
       return API.apiMarksheetBulkCreateSubjects(auth, subjectName);
     },
@@ -1433,7 +1485,7 @@
         return {
           ok: true, already_saved: false, entered_by: '',
           has_saved_split: false, internal_max: 0, external_max: 0,
-          components: null, pass_marks: null, convert_total_to: 0, marks_map: {},
+          components: null, pass_marks: null, convert_total_to: 0, grade_only: false, marks_map: {},
           ...dlInfo
         };
       }
@@ -1444,6 +1496,7 @@
         components: d.components || null,
         pass_marks: d.pass_marks !== undefined ? d.pass_marks : null,
         convert_total_to: Number(d.convert_total_to) || 0,
+        grade_only: Boolean(d.grade_only),
         marks_map: d.marks_map || {},
         ...dlInfo
       };
@@ -1478,9 +1531,11 @@
       const effMax = convertTotalTo > 0 ? convertTotalTo : (rawTotalMax || examObj.max_marks);
       const rawPass = payload.pass_marks;
       const effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
-        ? Number(rawPass) : Math.round(effMax * 0.40);
+        ? Number(rawPass) : Math.round(effMax * 0.35);
       if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
 
+      const gradeOnly = Boolean(payload.grade_only);
+      const validGrades = ['O', 'E', 'A', 'B', 'C', 'D', 'F'];
       const marksMap = {};
       let savedCount = 0;
       for (const rec of records) {
@@ -1488,10 +1543,14 @@
         const cleanCv = {};
         for (const cd of comps) {
           const rawV = String((cvIn[cd.key] !== undefined && cvIn[cd.key] !== null) ? cvIn[cd.key] : '').trim().toUpperCase();
-          if (rawV !== '' && rawV !== 'AB') {
-            const numV = Number(rawV);
-            if (isNaN(numV) || numV < 0 || numV > cd.max) {
-              throw new Error(`Invalid "${cd.label}" marks "${rawV}" for ${rec.name}. Must be 0 to ${cd.max} or AB.`);
+          if (rawV !== '' && rawV !== 'AB' && rawV !== 'NA') {
+            if (gradeOnly && validGrades.includes(rawV)) {
+              // Valid direct letter grade for Grade-Only subject
+            } else {
+              const numV = Number(rawV);
+              if (isNaN(numV) || numV < 0 || numV > cd.max) {
+                throw new Error(`Invalid "${cd.label}" marks "${rawV}" for ${rec.name}. Must be 0 to ${cd.max}, AB, or NA.`);
+              }
             }
           }
           cleanCv[cd.key] = rawV;
@@ -1505,6 +1564,7 @@
       const docId = `${curYear.year_id}_${eid}_${cid}_${sid}`;
       await getDb().collection('bku_marks').doc(docId).set({
         year_id: curYear.year_id, exam_id: eid, class_id: cid, subject_id: sid,
+        grade_only: gradeOnly,
         components: comps, total_max: effMax, pass_marks: effPass, convert_total_to: convertTotalTo,
         entered_by: user.teacher_name, updated_at: nowIso(), marks_map: marksMap
       });
@@ -1558,15 +1618,17 @@
       const subjects = finalSubIds.map((sid) => {
         const mDoc = docBySub[sid] || null;
         const totMax = mDoc ? (Number(mDoc.total_max) || examObj.max_marks) : examObj.max_marks;
-        const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.40);
+        const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.35);
+        const gradeOnly = Boolean(mDoc && mDoc.grade_only);
         const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
         const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
-        const showDetailCols = visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
+        const showDetailCols = !gradeOnly && visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
         return {
           id: sid,
           name: (subMap[sid] && subMap[sid].name) || sid,
           total_max: totMax,
           pass_marks: passMarks,
+          grade_only: gradeOnly,
           components: showDetailCols ? visComps : []
         };
       });
@@ -1588,20 +1650,23 @@
           const cell = (mDoc && mDoc.marks_map && mDoc.marks_map[st.id]) || { comp_values: null, marks: '', grade: '' };
           const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
           subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: cell.grade || '' };
+          if (s.grade_only) return; // Grade-only subjects (e.g., Std 1-5 Computer) excluded from Grand Total
+          const mvUp = mv.toUpperCase();
+          if (mvUp === '' || mvUp === 'NA') return; // Optional/unassigned language excluded from student's Grand Total
           totMax += s.total_max;
-          if (mv !== '') {
-            anyEnt = true;
-            if (mv.toUpperCase() === 'AB') anyFail = true;
-            else {
-              const num = Number(mv);
-              if (!isNaN(num)) {
-                totObt += num;
-                if (num < s.pass_marks) anyFail = true;
-              }
+          anyEnt = true;
+          if (mvUp === 'AB') {
+            anyFail = true;
+          } else {
+            const num = Number(mv);
+            if (!isNaN(num)) {
+              totObt += num;
+              if (num < s.pass_marks) anyFail = true;
             }
           }
         });
         const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
+        if (pct !== '' && Number(pct) < 40) anyFail = true;
         const overallGrade = anyEnt ? (anyFail ? 'F' : computeGrade(pct, 100, 40)) : '';
         return {
           id: st.id, roll_no: st.roll_no, name: st.name,
