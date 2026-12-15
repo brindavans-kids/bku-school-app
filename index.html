@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=37"></script>
+  <script src="firebase-backend.js?v=38"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -442,7 +442,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v37</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v38</span>
             </p>
           </div>
         </div>
@@ -872,7 +872,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v37</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v38</span>
             </p>
           </div>
         </div>
@@ -1359,7 +1359,7 @@
           <!-- Bottom Save Bar -->
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p class="text-[11px] text-slate-600">
-              &#128161; <strong>Shortcuts:</strong> Type to filter &bull; <strong>&#8593;/&#8595;</strong> choose &bull; <strong>Enter / Tab</strong> select &amp; move next &bull; <strong>&#11015;</strong> button copies previous row.
+              &#128161; <strong>Shortcuts:</strong> Type to filter &bull; <strong>&#8593;/&#8595;</strong> choose &bull; <strong>Enter / Tab</strong> select &amp; move next &bull; <strong>&#11015;</strong> button copies previous row &bull; Drag <strong>Sub X</strong> header (all classes) or <strong>&#8942;&#8942;</strong> in a cell (that class only) to reorder.
             </p>
             <button id="mk-grid-save-btn-bottom" type="button" class="py-2.5 px-6 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm shadow-md transition">&#128190; Save Excel Grid</button>
           </div>
@@ -3602,10 +3602,11 @@
       if (rawStr === '' || rawStr === 'AB' || rawStr === 'NA' || rawStr === '?' || ['O','E','A','B','C','D','F'].includes(rawStr)) return rawStr;
       const convTo = convertToOverride !== undefined ? Number(convertToOverride) : getConvertTotalTo();
       const rawMax = getSchemeRawTotalMax(comps);
+      let finalVal = Number(rawStr);
       if (convTo > 0 && rawMax > 0) {
-        return String(Math.round(((Number(rawStr) / rawMax) * convTo) * 100) / 100);
+        finalVal = (finalVal / rawMax) * convTo;
       }
-      return rawStr;
+      return String(Math.round(Number((finalVal + 1e-9).toFixed(6))));
     }
 
     function getSchemeTotalMax(comps) {
@@ -4418,7 +4419,7 @@
 
       let colHeaders = '';
       for (let c = 1; c <= mkGridState.colCount; c++) {
-        colHeaders += `<th class="px-2 py-2 text-center font-extrabold text-[11px] text-slate-700 border border-slate-300 bg-slate-100 min-w-[130px]">Sub ${c}</th>`;
+        colHeaders += `<th draggable="true" data-col-idx="${c - 1}" title="Drag to reorder Sub ${c} for ALL classes" class="mk-grid-col-hdr cursor-grab active:cursor-grabbing select-none px-2 py-2 text-center font-extrabold text-[11px] text-slate-700 border border-slate-300 bg-slate-100 hover:bg-violet-100 transition min-w-[140px]"><span class="text-slate-400 mr-1">&#8942;&#8942;</span>Sub ${c}</th>`;
       }
       thead.innerHTML = `
         <tr class="bg-gradient-to-r from-emerald-700 via-teal-700 to-indigo-700 text-white">
@@ -4447,11 +4448,14 @@
           const cellCls = sid && sname
             ? 'bg-emerald-50/80 text-emerald-950 font-bold'
             : 'bg-white';
-          cellsHtml += `<td class="p-0 border border-slate-300">
-            <input type="text" autocomplete="off"
-              class="mk-grid-cell w-full px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-inset focus:ring-violet-500 transition ${cellCls}"
-              data-cid="${escapeHtml(cls.id)}" data-col="${c}" data-sub-id="${escapeHtml(sid)}"
-              value="${escapeHtml(sname)}" placeholder="${c === 0 ? 'Type subject...' : ''}" />
+          cellsHtml += `<td class="mk-grid-td p-0 border border-slate-300" data-cid="${escapeHtml(cls.id)}" data-col="${c}">
+            <div class="flex items-center">
+              <span draggable="true" data-cid="${escapeHtml(cls.id)}" data-col="${c}" title="Drag to move subject in this class only" class="mk-grid-cell-drag cursor-grab active:cursor-grabbing select-none px-1.5 py-2 text-slate-400 hover:text-violet-700 text-xs bg-slate-50/70 border-r border-slate-200">&#8942;&#8942;</span>
+              <input type="text" autocomplete="off"
+                class="mk-grid-cell w-full px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-inset focus:ring-violet-500 transition ${cellCls}"
+                data-cid="${escapeHtml(cls.id)}" data-col="${c}" data-sub-id="${escapeHtml(sid)}"
+                value="${escapeHtml(sname)}" placeholder="${c === 0 ? 'Type subject...' : ''}" />
+            </div>
           </td>`;
         }
         return `<tr data-cid="${escapeHtml(cls.id)}" data-ridx="${rIdx}" class="hover:bg-slate-50/70">
@@ -4557,6 +4561,100 @@
       });
 
       updateMkGridStatusBadge();
+
+      // V38: Drag & Drop Column Reordering (All Classes via Header, Single Class via Cell Grip)
+      let dragMode = ''; // 'col' | 'cell'
+      let dragFromCol = -1;
+      let dragCid = '';
+
+      thead.querySelectorAll('.mk-grid-col-hdr').forEach((th) => {
+        th.addEventListener('dragstart', (e) => {
+          dragMode = 'col';
+          dragFromCol = Number(th.dataset.colIdx);
+          dragCid = '';
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(dragFromCol));
+          th.classList.add('opacity-50');
+        });
+        th.addEventListener('dragend', () => {
+          th.classList.remove('opacity-50');
+          thead.querySelectorAll('.mk-grid-col-hdr').forEach((x) => x.classList.remove('bg-violet-200'));
+          dragMode = '';
+        });
+        th.addEventListener('dragover', (e) => {
+          if (dragMode !== 'col') return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          th.classList.add('bg-violet-200');
+        });
+        th.addEventListener('dragleave', () => {
+          th.classList.remove('bg-violet-200');
+        });
+        th.addEventListener('drop', (e) => {
+          if (dragMode !== 'col') return;
+          e.preventDefault();
+          th.classList.remove('bg-violet-200');
+          const toCol = Number(th.dataset.colIdx);
+          if (isNaN(dragFromCol) || isNaN(toCol) || dragFromCol === toCol) return;
+          const map = captureMkGridValuesMap();
+          Object.keys(map).forEach((cid) => {
+            const arr = map[cid].slice();
+            while (arr.length < mkGridState.colCount) arr.push('');
+            const [moved] = arr.splice(dragFromCol, 1);
+            arr.splice(toCol, 0, moved || '');
+            map[cid] = arr;
+          });
+          mkGridState.dirty = true;
+          renderMkExcelGrid(map);
+          showToast(`Moved Sub ${dragFromCol + 1} → Sub ${toCol + 1} for ALL classes. Click Save Excel Grid.`, 'info');
+        });
+      });
+
+      tbody.querySelectorAll('.mk-grid-cell-drag').forEach((grip) => {
+        grip.addEventListener('dragstart', (e) => {
+          dragMode = 'cell';
+          dragFromCol = Number(grip.dataset.col);
+          dragCid = grip.dataset.cid || '';
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', `${dragCid}:${dragFromCol}`);
+          grip.classList.add('text-violet-700');
+        });
+        grip.addEventListener('dragend', () => {
+          grip.classList.remove('text-violet-700');
+          tbody.querySelectorAll('.mk-grid-td').forEach((td) => td.classList.remove('ring-2', 'ring-violet-500', 'bg-violet-100'));
+          dragMode = '';
+        });
+      });
+
+      tbody.querySelectorAll('.mk-grid-td').forEach((td) => {
+        td.addEventListener('dragover', (e) => {
+          if (dragMode !== 'cell' || td.dataset.cid !== dragCid) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          td.classList.add('ring-2', 'ring-violet-500', 'bg-violet-100');
+        });
+        td.addEventListener('dragleave', () => {
+          td.classList.remove('ring-2', 'ring-violet-500', 'bg-violet-100');
+        });
+        td.addEventListener('drop', (e) => {
+          if (dragMode !== 'cell' || td.dataset.cid !== dragCid) return;
+          e.preventDefault();
+          td.classList.remove('ring-2', 'ring-violet-500', 'bg-violet-100');
+          const toCol = Number(td.dataset.col);
+          if (isNaN(dragFromCol) || isNaN(toCol) || dragFromCol === toCol) return;
+          const map = captureMkGridValuesMap();
+          const arr = (map[dragCid] || []).slice();
+          while (arr.length < mkGridState.colCount) arr.push('');
+          const [moved] = arr.splice(dragFromCol, 1);
+          arr.splice(toCol, 0, moved || '');
+          map[dragCid] = arr;
+          mkGridState.dirty = true;
+          renderMkExcelGrid(map);
+          const cObj = mkState.classes.find((c) => c.id === dragCid);
+          const lbl = cObj ? `${cObj.class_name} - ${cObj.section_name}` : dragCid;
+          showToast(`Moved subject in ${lbl} (Sub ${dragFromCol + 1} → Sub ${toCol + 1}). Click Save Excel Grid.`, 'info');
+        });
+      });
     }
 
     function collectCurrentMkGridMap() {

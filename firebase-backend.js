@@ -131,7 +131,7 @@
     if (!anyNumeric && letterGrade) return letterGrade;
     const convTarget = Number(convertTotalTo) || 0;
     if (convTarget > 0 && rawMax > 0) sum = (sum / rawMax) * convTarget;
-    return String(Math.round(sum * 100) / 100);
+    return String(Math.round(Number((sum + 1e-9).toFixed(6))));
   }
 
   // ===== Global Settings & Users Seeding (1st-run auto-init) =====
