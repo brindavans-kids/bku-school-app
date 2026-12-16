@@ -323,7 +323,9 @@
     return {
       user: {
         id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
-        username: u.username, role: u.role, status: u.status || 'Active'
+        username: u.username, role: u.role, role_label: u.role_label || '',
+        allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+        status: u.status || 'Active'
       },
       settings,
       uDoc
@@ -1745,7 +1747,8 @@
       if (!eid || !cid) throw new Error('Select Exam and Class / Section.');
       const meta = await getYearMeta(curYear.year_id);
       const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
-      if (user.role !== 'admin' && (!ctRec || ctRec.teacher_id !== user.id)) {
+      const hasCustomClassSheet = Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('classsheet');
+      if (user.role !== 'admin' && !hasCustomClassSheet && (!ctRec || ctRec.teacher_id !== user.id)) {
         throw new Error('Only the assigned Class Teacher (or Marksheet Admin) can save Class Attendance.');
       }
       const cleanMap = {};
