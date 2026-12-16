@@ -1163,7 +1163,8 @@
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
 
-      if (user.role !== 'admin') {
+      const hasUnlockPerm = Array.isArray(user.allowed_tabs) && (user.allowed_tabs.includes('classsheet') || user.allowed_tabs.includes('teachers'));
+      if (user.role !== 'admin' && !hasUnlockPerm) {
         const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
         if (!ctRec || ctRec.teacher_id !== user.id) {
           throw new Error('Only the assigned Class Teacher or Marksheet Admin can enable/disable subjects.');

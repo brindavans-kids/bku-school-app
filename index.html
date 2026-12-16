@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=41"></script>
+  <script src="firebase-backend.js?v=42"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -443,7 +443,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v41</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v42</span>
             </p>
           </div>
         </div>
@@ -873,7 +873,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v41</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v42</span>
             </p>
           </div>
         </div>
@@ -3369,7 +3369,8 @@
       const clsSel = document.getElementById('mk-adm-unlock-class');
       const list = document.getElementById('mk-adm-unlock-list');
       if (!card || !exSel || !clsSel || !list) return;
-      if (!mkState.user || mkState.user.role !== 'admin') {
+      const hasTeachersTab = mkState.user && (mkState.user.role === 'admin' || (Array.isArray(mkState.user.allowed_tabs) && mkState.user.allowed_tabs.includes('teachers')));
+      if (!hasTeachersTab) {
         card.classList.add('hidden');
         return;
       }
@@ -5424,7 +5425,7 @@
       const tblCard = document.getElementById('mk-cs-table-card');
       if (!exSel || !clsSel) return;
 
-      const isAdmin = mkState.user && mkState.user.role === 'admin';
+      const isAdmin = mkState.user && (mkState.user.role === 'admin' || (Array.isArray(mkState.user.allowed_tabs) && mkState.user.allowed_tabs.includes('classsheet')));
       const uid = mkState.user ? mkState.user.id : '';
       const myCtClassIds = new Set(mkState.classTeachers.filter((ct) => ct.teacher_id === uid).map((ct) => ct.class_id));
       const allowedClasses = isAdmin
@@ -6443,7 +6444,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 41;
+    const BKU_APP_VERSION = 42;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
