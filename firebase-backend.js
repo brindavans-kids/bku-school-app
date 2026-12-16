@@ -1681,7 +1681,7 @@
           if (mv !== '' && !['AB', 'NA', 'O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(mv.toUpperCase()) && !isNaN(Number(mv))) {
             const roundedMv = Math.round(Number((Number(mv) + 1e-9).toFixed(6)));
             mv = String(roundedMv);
-            mvGrade = calcGrade(mv, s.total_max, s.pass_marks);
+            mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
           }
           subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade };
           if (s.grade_only) return; // Grade-only subjects (e.g., Std 1-5 Computer) excluded from Grand Total
