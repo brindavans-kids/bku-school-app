@@ -369,7 +369,7 @@
       return (a.sort_order || 0) - (b.sort_order || 0);
     });
 
-    const usersList = (user.role === 'admin')
+    const usersList = (user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('teachers')))
       ? (uDoc.mk_users || []).map((u) => ({
           id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
           username: u.username, role: u.role, role_label: u.role_label || '',
@@ -968,7 +968,9 @@
       const curYear = resolveYear(settings, yearId);
       const safeUser = {
         id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
-        username: u.username, role: u.role, status: u.status || 'Active'
+        username: u.username, role: u.role, role_label: u.role_label || '',
+        allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+        status: u.status || 'Active'
       };
       const boot = await buildMkBootstrap(safeUser, curYear.year_id, settings, uDoc);
       return { ok: true, user: safeUser, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
@@ -1059,7 +1061,7 @@
     },
 
     async apiMarksheetBulkCreateSubjects(auth, rawText) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const parts = Array.isArray(rawText)
         ? rawText.map((x) => String(x || '').trim())
         : String(rawText || '').split(/[\n,;]+/).map((x) => x.trim());
@@ -1082,7 +1084,7 @@
     },
 
     async apiMarksheetSaveSubjectOrder(auth, orderedIds) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
       const rankMap = {};
@@ -1095,7 +1097,7 @@
     },
 
     async apiMarksheetDeleteSubject(auth, subjectId) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const sid = String(subjectId || '');
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
@@ -1107,7 +1109,7 @@
     },
 
     async apiMarksheetCreateExam(auth, examName, maxMarks, passMarks, classIds, subjectIds, deadlineAt) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const name = String(examName || '').trim();
       if (!name) throw new Error('Exam Name is required.');
       const curYear = resolveYear(settings, auth.year_id);
@@ -1135,7 +1137,7 @@
     },
 
     async apiMarksheetUpdateExamDeadline(auth, examId, deadlineAt) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const eid = String(examId || '').trim();
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
@@ -1191,7 +1193,7 @@
     },
 
     async apiMarksheetDeleteExam(auth, examId) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const eid = String(examId || '');
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
@@ -1202,7 +1204,7 @@
     },
 
     async apiMarksheetSaveClassSubjectGrid(auth, examId, gridRows) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const targetEx = String(examId || 'ALL').trim() || 'ALL';
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
@@ -1243,7 +1245,7 @@
     },
 
     async apiMarksheetAssignClassSubjects(auth, classIds, subjectIds) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
       const clsMap = {}; meta.classes.forEach((c) => { clsMap[c.id] = `${c.class_name} - ${c.section_name}`; });
@@ -1268,7 +1270,7 @@
     },
 
     async apiMarksheetRemoveClassSubject(auth, mappingId) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
       meta.class_subjects = meta.class_subjects.filter((x) => x.id !== String(mappingId));
@@ -1339,7 +1341,7 @@
     },
 
     async apiMarksheetAdminManageUser(auth, targetId, action, newPassword) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const idx = uDoc.mk_users.findIndex((u) => u.id === String(targetId));
       if (idx === -1) throw new Error('Teacher account not found.');
@@ -1371,7 +1373,7 @@
     },
 
     async apiMarksheetAdminCreateTeacher(auth, payload) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const name = String(payload && payload.teacher_name || '').trim();
       const uname = String(payload && payload.username || '').trim();
@@ -1395,7 +1397,7 @@
     },
 
     async apiMarksheetAdminUpdateTeacher(auth, payload) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const tid = String(payload && payload.id || '');
       const target = uDoc.mk_users.find((u) => u.id === tid);
@@ -1429,7 +1431,7 @@
     },
 
     async apiMarksheetAdminHandoverTeacher(auth, fromTeacherId, toTeacherId, opts) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const fromU = uDoc.mk_users.find((u) => u.id === String(fromTeacherId));
       const toU = uDoc.mk_users.find((u) => u.id === String(toTeacherId));
@@ -1462,7 +1464,7 @@
     },
 
     async apiMarksheetAdminAssignRole(auth, payload) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'admin');
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const tid = String(payload && payload.teacher_id || '');
       const cid = String(payload && payload.class_id || '');
