@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=39"></script>
+  <script src="firebase-backend.js?v=40"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -190,11 +190,7 @@
           <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-indigo-700 shadow">Save Student</button>
         </div>
       </form>
-        <div id="pwa-install-wrap" class="hidden pt-2 text-center">
-          <button id="pwa-install-btn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition">
-            &#128242; Install BKU School App
-          </button>
-        </div>
+
     </div>
   </div>
 
@@ -338,7 +334,12 @@
   </div>
 
   <!-- LOGIN VIEW -->
-  <main id="login-view" class="login-bg flex-1 flex items-center justify-center p-4">
+  <main id="login-view" class="login-bg flex-1 flex flex-col items-center justify-center p-4 gap-3">
+    <div id="pwa-install-wrap" class="w-full max-w-md flex justify-center">
+      <button id="pwa-install-btn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold shadow-lg border border-white/50 transition">
+        &#128242; Install App
+      </button>
+    </div>
     <div class="w-full max-w-md glass-card rounded-3xl shadow-2xl p-6 sm:p-8 border-2 border-white/70">
       <div class="text-center mb-6">
         <div class="inline-flex items-center justify-center p-1.5 rounded-full bg-gradient-to-tr from-sky-400 via-blue-500 to-rose-500 shadow-lg mb-3">
@@ -442,7 +443,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v39</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v40</span>
             </p>
           </div>
         </div>
@@ -872,7 +873,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v39</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v40</span>
             </p>
           </div>
         </div>
@@ -1343,6 +1344,7 @@
               </div>
             </div>
             <div class="md:col-span-4 flex flex-wrap items-center justify-end gap-2">
+              <span id="mk-grid-clip-pill" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-300 text-xs font-bold">Clipboard: Empty</span>
               <button id="mk-grid-add-col-btn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-violet-50 text-violet-900 border-2 border-violet-300 text-xs font-extrabold">+ Add Column</button>
               <button id="mk-grid-reload-btn" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold" title="Discard unsaved edits and reload saved grid">&#8635; Reset</button>
             </div>
@@ -1473,8 +1475,8 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Mail ID *</label>
-            <input id="mk-add-t-email" type="email" required placeholder="teacher@gmail.com" class="w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mail ID (Optional)</label>
+            <input id="mk-add-t-email" type="email" placeholder="teacher@gmail.com" class="w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
@@ -1492,6 +1494,21 @@
               <input id="mk-add-t-pw" type="text" required placeholder="Min 4 chars" class="w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-sm font-mono focus:border-emerald-500 focus:outline-none" />
               <button type="button" id="mk-add-t-genpw" title="Generate Password" class="px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold">&#127922;</button>
             </div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-violet-50 border border-violet-200 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-violet-950">Role Label &amp; Visible Tabs (Access Control)</label>
+            <input id="mk-add-t-rolelabel" type="text" placeholder="e.g. Teacher / Principal" class="w-40 rounded-lg border border-violet-300 bg-white px-2 py-1 text-xs font-semibold" />
+          </div>
+          <p class="text-[11px] text-slate-600">Leave all unchecked for default Teacher tabs, or check exact tabs to show (e.g. Principal):</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold text-slate-800">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="entry" /> Mark Entry</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="classsheet" /> Class Marksheet (All)</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="myprofile" /> My Subjects &amp; Class</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="students" /> Students (Live Sync)</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="setup" /> Exams &amp; Subjects</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-add-tab-chk rounded text-violet-600" value="teachers" /> Teachers Control</label>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1520,8 +1537,8 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Mail ID *</label>
-            <input id="mk-edit-t-email" type="email" required class="w-full rounded-xl border-2 border-sky-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mail ID (Optional)</label>
+            <input id="mk-edit-t-email" type="email" class="w-full rounded-xl border-2 border-sky-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
@@ -1539,6 +1556,21 @@
               <input id="mk-edit-t-pw" type="text" placeholder="Leave blank to keep" class="w-full rounded-xl border-2 border-sky-200 px-3 py-2 text-sm font-mono focus:border-sky-500 focus:outline-none" />
               <button type="button" id="mk-edit-t-genpw" title="Generate New Password" class="px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold">&#127922;</button>
             </div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-sky-950">Role Label &amp; Visible Tabs (Access Control)</label>
+            <input id="mk-edit-t-rolelabel" type="text" placeholder="e.g. Teacher / Principal" class="w-40 rounded-lg border border-sky-300 bg-white px-2 py-1 text-xs font-semibold" />
+          </div>
+          <p class="text-[11px] text-slate-600">Leave all unchecked for default Teacher tabs, or check exact tabs to show:</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold text-slate-800">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="entry" /> Mark Entry</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="classsheet" /> Class Marksheet (All)</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="myprofile" /> My Subjects &amp; Class</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="students" /> Students (Live Sync)</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="setup" /> Exams &amp; Subjects</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" class="mk-edit-tab-chk rounded text-sky-600" value="teachers" /> Teachers Control</label>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -3365,7 +3397,7 @@
         return;
       }
       card.classList.remove('hidden');
-      const isAdmin = mkState.user && mkState.user.role === 'admin';
+      const isAdmin = mkState.user && (mkState.user.role === 'admin' || (Array.isArray(mkState.user.allowed_tabs) && mkState.user.allowed_tabs.includes('classsheet')));
       if (dlPill) {
         const passed = Date.now() > new Date(exObj.deadline_at).getTime();
         dlPill.textContent = `${passed ? 'Deadline Passed' : 'Deadline'}: ${formatDeadlineDisplay(exObj.deadline_at)}`;
@@ -3495,15 +3527,34 @@
       document.getElementById('marksheet-view').classList.remove('hidden');
       document.getElementById('marksheet-view').classList.add('flex');
       const isAdmin = user.role === 'admin';
-      document.getElementById('mk-header-role-label').textContent = `${user.teacher_name} (${isAdmin ? 'Admin' : 'Teacher'})`;
-      document.querySelectorAll('.mk-admin-only').forEach((el) => el.classList.toggle('hidden', !isAdmin));
+      const customTabs = (!isAdmin && Array.isArray(user.allowed_tabs) && user.allowed_tabs.length) ? user.allowed_tabs : null;
+      const roleDisp = isAdmin ? 'Admin' : (user.role_label || 'Teacher');
+      document.getElementById('mk-header-role-label').textContent = `${user.teacher_name} (${roleDisp})`;
+      document.querySelectorAll('.mk-nav-tab, .mk-mob-tab').forEach((el) => {
+        const t = el.dataset.mktab;
+        if (isAdmin) {
+          el.classList.remove('hidden');
+        } else if (customTabs) {
+          el.classList.toggle('hidden', !customTabs.includes(t));
+        } else {
+          el.classList.toggle('hidden', el.classList.contains('mk-admin-only'));
+        }
+      });
       if (years) syncMarksheetYearsUI(years, currentYear);
       applyMarksheetBootstrap(boot);
-      switchMarksheetTab('entry');
+      switchMarksheetTab(customTabs ? customTabs[0] : 'entry');
     }
 
     function switchMarksheetTab(tab) {
-      if ((tab === 'setup' || tab === 'teachers') && mkState.user?.role !== 'admin') tab = 'entry';
+      const isAdm = mkState.user?.role === 'admin';
+      const customTabs = (!isAdm && Array.isArray(mkState.user?.allowed_tabs) && mkState.user.allowed_tabs.length) ? mkState.user.allowed_tabs : null;
+      if (!isAdm) {
+        if (customTabs) {
+          if (!customTabs.includes(tab)) tab = customTabs[0];
+        } else if (tab === 'setup' || tab === 'teachers') {
+          tab = 'entry';
+        }
+      }
       mkState.activeTab = tab;
       document.querySelectorAll('.mk-tab-panel').forEach((p) => p.classList.add('hidden'));
       document.getElementById(`mktab-${tab}`).classList.remove('hidden');
@@ -4419,7 +4470,15 @@
 
       let colHeaders = '';
       for (let c = 1; c <= mkGridState.colCount; c++) {
-        colHeaders += `<th draggable="true" data-col-idx="${c - 1}" title="Drag to reorder Sub ${c} for ALL classes" class="mk-grid-col-hdr cursor-grab active:cursor-grabbing select-none px-2 py-2 text-center font-extrabold text-[11px] text-slate-700 border border-slate-300 bg-slate-100 hover:bg-violet-100 transition min-w-[140px]"><span class="text-slate-400 mr-1">&#8942;&#8942;</span>Sub ${c}</th>`;
+        colHeaders += `<th draggable="true" data-col-idx="${c - 1}" title="Drag to reorder Sub ${c} for ALL classes" class="mk-grid-col-hdr cursor-grab active:cursor-grabbing select-none px-1.5 py-1.5 text-center font-extrabold text-[11px] text-slate-700 border border-slate-300 bg-slate-100 hover:bg-violet-100 transition min-w-[148px]">
+          <div class="flex items-center justify-between gap-1">
+            <span><span class="text-slate-400 mr-0.5">&#8942;&#8942;</span>Sub ${c}</span>
+            <span class="inline-flex gap-0.5">
+              <button type="button" data-col-idx="${c - 1}" class="mk-grid-copy-col px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-[10px] font-bold" title="Copy Column Sub ${c}">Copy</button>
+              <button type="button" data-col-idx="${c - 1}" class="mk-grid-paste-col px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-bold" title="Paste into Column Sub ${c}">Paste</button>
+            </span>
+          </div>
+        </th>`;
       }
       thead.innerHTML = `
         <tr class="bg-gradient-to-r from-emerald-700 via-teal-700 to-indigo-700 text-white">
@@ -4464,7 +4523,9 @@
           </td>
           ${cellsHtml}
           <td class="px-1.5 py-1 border border-slate-300 text-center whitespace-nowrap bg-slate-50/60">
-            ${rIdx > 0 ? '<button type="button" class="mk-grid-copy-above px-1.5 py-1 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[11px] font-extrabold mr-1" title="Copy subjects from row above">&#11015;</button>' : ''}
+            <button type="button" class="mk-grid-copy-row px-1.5 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-[10px] font-extrabold mr-0.5" title="Copy this class row">Copy</button>
+            <button type="button" class="mk-grid-paste-row px-1.5 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-extrabold mr-0.5" title="Paste copied row here">Paste</button>
+            ${rIdx > 0 ? '<button type="button" class="mk-grid-copy-above px-1.5 py-1 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[10px] font-extrabold mr-0.5" title="Copy from row above">&#11015;</button>' : ''}
             <button type="button" class="mk-grid-clear-row px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold" title="Clear this row">&times;</button>
           </td>
         </tr>`;
@@ -4561,6 +4622,95 @@
       });
 
       updateMkGridStatusBadge();
+
+      // V40: Row & Column Copy/Paste
+      if (!window._mkGridClip) window._mkGridClip = { type: '', label: '', data: null };
+      const updateClipPill = () => {
+        const cp = document.getElementById('mk-grid-clip-pill');
+        if (!cp) return;
+        if (!window._mkGridClip.type) {
+          cp.className = 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-300 text-xs font-bold';
+          cp.textContent = 'Clipboard: Empty';
+        } else {
+          cp.className = 'px-3 py-1.5 rounded-xl bg-sky-100 text-sky-950 border border-sky-300 text-xs font-extrabold';
+          cp.textContent = `Copied ${window._mkGridClip.type === 'row' ? 'Row' : 'Col'}: ${window._mkGridClip.label}`;
+        }
+      };
+      updateClipPill();
+
+      thead.querySelectorAll('.mk-grid-copy-col').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cIdx = Number(btn.dataset.colIdx);
+          const map = collectCurrentMkGridMap();
+          const colData = {};
+          Object.keys(map).forEach((cid) => { colData[cid] = (map[cid] && map[cid][cIdx]) || ''; });
+          window._mkGridClip = { type: 'col', label: `Sub ${cIdx + 1}`, data: colData };
+          updateClipPill();
+          showToast(`Copied Column Sub ${cIdx + 1}! Click Paste on any Sub column.`, 'info');
+        });
+      });
+
+      thead.querySelectorAll('.mk-grid-paste-col').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.stopPropagation());
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!window._mkGridClip || window._mkGridClip.type !== 'col') {
+            showToast('Copy a column first (click Copy on any Sub header).', 'error');
+            return;
+          }
+          const toCol = Number(btn.dataset.colIdx);
+          const map = collectCurrentMkGridMap();
+          const colData = window._mkGridClip.data || {};
+          let pasted = 0;
+          Object.keys(map).forEach((cid) => {
+            const arr = (map[cid] || []).slice();
+            while (arr.length < mkGridState.colCount) arr.push('');
+            const val = colData[cid] || '';
+            if (val && arr.some((x, idx) => idx !== toCol && x === val)) return;
+            arr[toCol] = val;
+            map[cid] = arr;
+            pasted++;
+          });
+          mkGridState.dirty = true;
+          renderMkExcelGrid(map);
+          showToast(`Pasted ${window._mkGridClip.label} into Sub ${toCol + 1} (${pasted} classes). Click Save Excel Grid!`, 'info');
+        });
+      });
+
+      tbody.querySelectorAll('.mk-grid-copy-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tr = btn.closest('tr[data-cid]');
+          if (!tr) return;
+          const cid = tr.dataset.cid;
+          const map = collectCurrentMkGridMap();
+          const cObj = mkState.classes.find((c) => c.id === cid);
+          const lbl = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+          window._mkGridClip = { type: 'row', label: lbl, data: (map[cid] || []).slice() };
+          updateClipPill();
+          showToast(`Copied subjects from ${lbl}! Click Paste on target class.`, 'info');
+        });
+      });
+
+      tbody.querySelectorAll('.mk-grid-paste-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!window._mkGridClip || window._mkGridClip.type !== 'row') {
+            showToast('Copy a class row first (click Copy on any class).', 'error');
+            return;
+          }
+          const tr = btn.closest('tr[data-cid]');
+          if (!tr) return;
+          const cid = tr.dataset.cid;
+          const map = collectCurrentMkGridMap();
+          map[cid] = (window._mkGridClip.data || []).slice();
+          mkGridState.dirty = true;
+          renderMkExcelGrid(map);
+          const cObj = mkState.classes.find((c) => c.id === cid);
+          const lbl = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+          showToast(`Pasted ${window._mkGridClip.label} subjects into ${lbl}. Click Save Excel Grid!`, 'info');
+        });
+      });
 
       // V38: Drag & Drop Column Reordering (All Classes via Header, Single Class via Cell Grip)
       let dragMode = ''; // 'col' | 'cell'
@@ -4972,6 +5122,9 @@
           document.getElementById('mk-edit-t-phone').value = t.phone || '';
           document.getElementById('mk-edit-t-user').value = t.username || '';
           document.getElementById('mk-edit-t-pw').value = '';
+          document.getElementById('mk-edit-t-rolelabel').value = t.role_label || '';
+          const tTabs = Array.isArray(t.allowed_tabs) ? t.allowed_tabs : [];
+          document.querySelectorAll('.mk-edit-tab-chk').forEach((chk) => { chk.checked = tTabs.includes(chk.value); });
           const m = document.getElementById('mk-edit-teacher-modal');
           m.classList.remove('hidden'); m.classList.add('flex');
         });
@@ -5060,6 +5213,8 @@
           phone: document.getElementById('mk-add-t-phone').value.trim(),
           username: document.getElementById('mk-add-t-user').value.trim(),
           password: document.getElementById('mk-add-t-pw').value.trim(),
+          role_label: document.getElementById('mk-add-t-rolelabel').value.trim(),
+          allowed_tabs: Array.from(document.querySelectorAll('.mk-add-tab-chk:checked')).map((c) => c.value),
         });
         closeMkAddT();
         if (res && res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
@@ -5085,6 +5240,8 @@
           phone: document.getElementById('mk-edit-t-phone').value.trim(),
           username: document.getElementById('mk-edit-t-user').value.trim(),
           new_password: document.getElementById('mk-edit-t-pw').value.trim(),
+          role_label: document.getElementById('mk-edit-t-rolelabel').value.trim(),
+          allowed_tabs: Array.from(document.querySelectorAll('.mk-edit-tab-chk:checked')).map((c) => c.value),
         });
         closeMkEditT();
         if (res && res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
@@ -6261,6 +6418,9 @@
     let deferredPwaPrompt = null;
     const pwaInstallWrap = document.getElementById('pwa-install-wrap');
     const pwaInstallBtn = document.getElementById('pwa-install-btn');
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches && pwaInstallWrap) {
+      pwaInstallWrap.classList.add('hidden');
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPwaPrompt = e;
@@ -6272,15 +6432,18 @@
     });
     if (pwaInstallBtn) {
       pwaInstallBtn.addEventListener('click', async () => {
-        if (!deferredPwaPrompt) return;
-        deferredPwaPrompt.prompt();
-        try { await deferredPwaPrompt.userChoice; } catch (e) {}
-        deferredPwaPrompt = null;
-        if (pwaInstallWrap) pwaInstallWrap.classList.add('hidden');
+        if (deferredPwaPrompt) {
+          deferredPwaPrompt.prompt();
+          try { await deferredPwaPrompt.userChoice; } catch (e) {}
+          deferredPwaPrompt = null;
+          if (pwaInstallWrap) pwaInstallWrap.classList.add('hidden');
+        } else {
+          showToast('To install: Open browser menu (⋮ or Share) and tap "Install App" or "Add to Home Screen".', 'info');
+        }
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 36;
+    const BKU_APP_VERSION = 40;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {

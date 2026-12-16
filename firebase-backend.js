@@ -307,7 +307,15 @@
     if (String(u.status || 'Active').toLowerCase() !== 'active' && u.role !== 'admin') {
       throw new Error('Your account is currently Inactive. Contact Marksheet Admin.');
     }
-    if (requiredRole && u.role !== requiredRole) throw new Error('Marksheet Admin access required.');
+    if (requiredRole) {
+      if (requiredRole === 'admin' && u.role !== 'admin') {
+        throw new Error('Marksheet Admin access required.');
+      }
+      if ((requiredRole === 'setup' || requiredRole === 'teachers') && u.role !== 'admin') {
+        const tabs = Array.isArray(u.allowed_tabs) ? u.allowed_tabs : [];
+        if (!tabs.includes(requiredRole)) throw new Error('Access denied for this section.');
+      }
+    }
     const settings = await getSettingsDoc();
     if (settings.marksheet_maintenance && settings.marksheet_maintenance.enabled && u.role !== 'admin') {
       throw new Error(settings.marksheet_maintenance.message || 'Marksheet Portal is under maintenance.');
@@ -364,7 +372,9 @@
     const usersList = (user.role === 'admin')
       ? (uDoc.mk_users || []).map((u) => ({
           id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
-          username: u.username, role: u.role, status: u.status || 'Active', created_at: u.created_at || ''
+          username: u.username, role: u.role, role_label: u.role_label || '',
+          allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+          status: u.status || 'Active', created_at: u.created_at || ''
         }))
       : [];
 
@@ -1370,11 +1380,15 @@
       if (uDoc.mk_users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
         throw new Error(`Username "${uname}" already exists.`);
       }
+      const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
       uDoc.mk_users.push({
         id: uid('MKU'), teacher_name: name,
         email: String(payload.email || '').trim().toLowerCase(),
         phone: String(payload.phone || '').trim(),
-        username: uname, password: pwd, role: 'teacher', status: 'Active', created_at: nowIso()
+        username: uname, password: pwd, role: 'teacher',
+        role_label: String(payload.role_label || '').trim(),
+        allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
+        status: 'Active', created_at: nowIso()
       });
       await saveUsersDoc({ mk_users: uDoc.mk_users });
       return { ok: true, message: `Teacher "${name}" created.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
@@ -1394,8 +1408,16 @@
       target.email = String(payload.email !== undefined ? payload.email : target.email).trim().toLowerCase();
       target.phone = String(payload.phone !== undefined ? payload.phone : target.phone).trim();
       target.username = newUname;
-      if (payload.password && String(payload.password).trim().length >= 4) {
-        target.password = String(payload.password).trim();
+      const newPw = String(payload.new_password || payload.password || '').trim();
+      if (newPw.length >= 4) {
+        target.password = newPw;
+      }
+      if (payload.role_label !== undefined) {
+        target.role_label = String(payload.role_label || '').trim();
+      }
+      if (payload.allowed_tabs !== undefined) {
+        const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+        target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
       }
       await saveUsersDoc({ mk_users: uDoc.mk_users });
       // Sync updated name/username in current year mappings
@@ -1581,7 +1603,8 @@
 
       const meta = await getYearMeta(curYear.year_id);
       const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
-      if (user.role !== 'admin' && (!ctRec || ctRec.teacher_id !== user.id)) {
+      const hasCustomClassSheet = Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('classsheet');
+      if (user.role !== 'admin' && !hasCustomClassSheet && (!ctRec || ctRec.teacher_id !== user.id)) {
         throw new Error('Only the assigned Class Teacher (or Marksheet Admin) can view the full Class Marksheet.');
       }
 
