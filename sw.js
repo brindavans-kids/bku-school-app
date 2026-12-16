@@ -1,9 +1,9 @@
 /**
- * BRINDAVAN'S KIDS UNIVERSITY — Service Worker (v48 PWA Edition)
+ * BRINDAVAN'S KIDS UNIVERSITY — Service Worker (v50 PWA Edition)
  * Network-First strategy: Teachers always get the latest GitHub update immediately,
  * while enabling Android/iOS Home Screen installation ("Install App").
  */
-const CACHE_NAME = 'bku-school-app-v48';
+const CACHE_NAME = 'bku-school-app-v50';
 const SHELL_ASSETS = [
   './',
   './index.html',

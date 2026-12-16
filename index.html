@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=48"></script>
+  <script src="firebase-backend.js?v=50"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -443,7 +443,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v48</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v50</span>
             </p>
           </div>
         </div>
@@ -890,7 +890,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v48</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v50</span>
             </p>
           </div>
         </div>
@@ -918,6 +918,19 @@
     </header>
 
     <main class="max-w-6xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 flex-1 pb-20 md:pb-6">
+      <!-- Pending Approval Banner (Shown when status === 'Pending') -->
+      <div id="mk-pending-banner" class="hidden mb-4 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 p-4 sm:p-5 shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="text-2xl sm:text-3xl leading-none">&#9203;</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-amber-950">Approval Pending</h2>
+              <p class="text-xs sm:text-sm font-bold text-amber-900 mt-0.5">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
+            </div>
+          </div>
+          <button id="mk-pending-refresh-btn" type="button" class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow">&#128260; Check Approval Status</button>
+        </div>
+      </div>
       <!-- MK TAB 1: MARK ENTRY -->
       <section id="mktab-entry" class="mk-tab-panel space-y-4">
         <div id="mk-teacher-quickbar" class="glass-card rounded-2xl border-2 border-indigo-200 bg-gradient-to-r from-indigo-50/90 to-violet-50/90 shadow-sm p-3.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -1390,6 +1403,17 @@
 
       <!-- MK TAB 4: TEACHERS CONTROL (MARKSHEET ADMIN ONLY - v22) -->
       <section id="mktab-teachers" class="mk-tab-panel hidden space-y-4">
+        <!-- Separate Pending Approval Requests Card -->
+        <div id="mk-pending-approvals-card" class="hidden glass-card rounded-2xl border-2 border-rose-300 bg-gradient-to-br from-rose-50/95 to-amber-50/95 shadow-md p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-rose-950">&#9203; Pending User Approvals (<span id="mk-pending-count-badge">0</span>)</h2>
+              <p class="text-xs text-rose-800 font-semibold mt-0.5">New users who registered themselves are waiting here. Click <b>Approve</b> to grant them database access.</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">Action Required</span>
+          </div>
+          <div id="mk-pending-approvals-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
         <div class="glass-card rounded-2xl border-2 border-violet-200 shadow-md p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -3076,18 +3100,25 @@
       const errEl = document.getElementById('mk-reg-error');
       errEl.classList.add('hidden');
       try {
+        const regUname = document.getElementById('mk-reg-username').value.trim();
+        const regPwd = document.getElementById('mk-reg-password').value;
         const res = await runGas('apiMarksheetRegister', {
           teacher_name: document.getElementById('mk-reg-name').value.trim(),
           email: document.getElementById('mk-reg-email').value.trim(),
           phone: document.getElementById('mk-reg-phone').value.trim(),
-          username: document.getElementById('mk-reg-username').value.trim(),
-          password: document.getElementById('mk-reg-password').value,
+          username: regUname,
+          password: regPwd,
         });
         closeMkReg();
-        document.getElementById('mk-login-username').value = res.username;
-        document.getElementById('mk-login-password').value = '';
-        document.getElementById('mk-login-password').focus();
-        showToast(`Account created for ${res.teacher_name}! Please sign in.`);
+        document.getElementById('mk-login-username').value = regUname;
+        document.getElementById('mk-login-password').value = regPwd;
+        showToast(res.message || 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan');
+        const auth = { username: regUname, password: regPwd, year_id: '' };
+        const loginRes = await runGas('apiMarksheetLogin', auth.username, auth.password, auth.year_id);
+        if (loginRes && loginRes.ok) {
+          auth.year_id = (loginRes.current_year && loginRes.current_year.year_id) || '';
+          enterMarksheetApp(loginRes.user, auth, loginRes.bootstrap, loginRes.academic_years, loginRes.current_year);
+        }
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
@@ -3258,6 +3289,7 @@
       renderMkStudents();
       renderMkSetup();
       renderMkTeachers();
+      checkAdminPendingPopup();
     }
 
     function formatDeadlineDisplay(isoStr) {
@@ -3544,10 +3576,13 @@
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('marksheet-view').classList.remove('hidden');
       document.getElementById('marksheet-view').classList.add('flex');
+      const isPending = !!(user && String(user.status || '').toLowerCase() === 'pending' && user.role !== 'admin');
       const isAdmin = user.role === 'admin';
       const customTabs = (!isAdmin && Array.isArray(user.allowed_tabs) && user.allowed_tabs.length) ? user.allowed_tabs : null;
-      const roleDisp = isAdmin ? 'Admin' : (user.role_label || 'Teacher');
+      const roleDisp = isPending ? 'Pending Approval' : (isAdmin ? 'Admin' : (user.role_label || 'Teacher'));
       document.getElementById('mk-header-role-label').textContent = `${user.teacher_name} (${roleDisp})`;
+      const pendBanner = document.getElementById('mk-pending-banner');
+      if (pendBanner) pendBanner.classList.toggle('hidden', !isPending);
       document.querySelectorAll('.mk-nav-tab, .mk-mob-tab').forEach((el) => {
         const t = el.dataset.mktab;
         if (isAdmin) {
@@ -5054,8 +5089,64 @@
 
     function renderMkTeachers() {
       const tbody = document.getElementById('mk-teachers-tbody');
-      const all = mkState.teachers || [];
+      const allRaw = mkState.teachers || [];
+      const pendingList = allRaw.filter((t) => t.role !== 'admin' && String(t.status || '').toLowerCase() === 'pending');
+      const all = allRaw.filter((t) => String(t.status || '').toLowerCase() !== 'pending');
       const nonAdmin = all.filter((t) => t.role !== 'admin');
+
+      // Render Separate Pending Approval Requests Card
+      const pCard = document.getElementById('mk-pending-approvals-card');
+      const pBadge = document.getElementById('mk-pending-count-badge');
+      const pList = document.getElementById('mk-pending-approvals-list');
+      if (pCard && pList) {
+        if (pBadge) pBadge.textContent = pendingList.length;
+        pCard.classList.toggle('hidden', pendingList.length === 0);
+        if (pendingList.length) {
+          pList.innerHTML = pendingList.map((t) => `
+            <div class="rounded-xl bg-white border-2 border-amber-300 p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="font-extrabold text-slate-900 text-sm truncate">${escapeHtml(t.teacher_name)}</div>
+                <div class="font-mono text-xs text-indigo-700 font-bold">@${escapeHtml(t.username)}</div>
+                <div class="text-xs text-slate-600 mt-0.5">${t.phone ? escapeHtml(t.phone) : ''}${t.email ? ' • ' + escapeHtml(t.email) : ''}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" class="mk-approve-pending-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow" data-id="${escapeHtml(t.id)}">&#9989; Approve</button>
+                <button type="button" class="mk-reject-pending-btn px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-extrabold border border-rose-300" data-id="${escapeHtml(t.id)}">&#10005; Reject</button>
+              </div>
+            </div>`).join('');
+          pList.querySelectorAll('.mk-approve-pending-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                const res = await runGas('apiMarksheetAdminManageUser', mkState.auth, btn.dataset.id, 'approve', '');
+                if (res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
+                showToast(res.message || 'Teacher approved!');
+              } catch (err) { showToast(err.message, 'error'); }
+            });
+          });
+          pList.querySelectorAll('.mk-reject-pending-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!confirm('Reject and remove this pending registration request?')) return;
+              try {
+                const res = await runGas('apiMarksheetAdminManageUser', mkState.auth, btn.dataset.id, 'delete', '');
+                if (res.bootstrap) applyMarksheetBootstrap(res.bootstrap);
+                showToast('Pending request rejected & removed.');
+              } catch (err) { showToast(err.message, 'error'); }
+            });
+          });
+        }
+      }
+      // Update Teachers Control nav tab badge
+      document.querySelectorAll('.mk-nav-tab[data-mktab="teachers"], .mk-mob-tab[data-mktab="teachers"]').forEach((tb) => {
+        const isMob = tb.classList.contains('mk-mob-tab');
+        if (isMob) {
+          const sp = tb.querySelector('span:last-child');
+          if (sp) sp.textContent = pendingList.length ? `Teachers (${pendingList.length})` : 'Teachers';
+        } else {
+          tb.innerHTML = pendingList.length
+            ? `&#128105;&#8205;&#127979; Teachers Control <span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">${pendingList.length}</span>`
+            : '&#128105;&#8205;&#127979; Teachers Control';
+        }
+      });
       const activeCnt = nonAdmin.filter((t) => String(t.status || 'Active').toLowerCase() === 'active').length;
       const inactiveCnt = nonAdmin.length - activeCnt;
       const kpiTot = document.getElementById('mk-kpi-total-teachers');
@@ -6109,7 +6200,37 @@
             <span>Principal Signature</span>
           </div>
         </div>
-      </body></html>`;
+      
+  <!-- Pending Approval Block Modal (For unapproved users clicking anything) -->
+  <div id="mk-pending-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 space-y-4 text-center">
+      <div class="text-4xl">&#9203;</div>
+      <h3 class="text-lg font-extrabold text-amber-950">Admin Approval Required</h3>
+      <p class="text-sm font-bold text-slate-700 leading-relaxed">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
+      <div class="flex justify-center gap-2 pt-1">
+        <button type="button" id="mk-pending-alert-ok" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold shadow">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Popup: New user waiting for approve -->
+  <div id="mk-admin-pending-popup" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-400 space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl">&#128276;</span>
+        <div>
+          <h3 class="text-lg font-extrabold text-rose-950">New user waiting for approve</h3>
+          <p class="text-xs font-semibold text-slate-600">New registration request(s) need your approval in Teachers Control.</p>
+        </div>
+      </div>
+      <div id="mk-admin-pending-popup-list" class="max-h-48 overflow-y-auto space-y-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" id="mk-admin-pending-later" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Later</button>
+        <button type="button" id="mk-admin-pending-goto" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-extrabold shadow">Go to Teachers Control &amp; Approve</button>
+      </div>
+    </div>
+  </div>
+</body></html>`;
 
       const frame = document.getElementById('mk-pdf-print-frame');
       frame.srcdoc = docHtml;
@@ -6187,6 +6308,11 @@
       try {
         mkState.marksCache = {}; mkState.classSheetCache = {};
         const res = await runGas('apiMarksheetGetBootstrap', mkState.auth);
+        if (res && res.user && String(res.user.status || '').toLowerCase() !== 'pending' && mkState.user && String(mkState.user.status || '').toLowerCase() === 'pending') {
+          enterMarksheetApp(res.user, mkState.auth, res.bootstrap, res.academic_years, res.current_year);
+          showToast('Your account has been approved by Admin! Welcome!');
+          return;
+        }
         if (res.academic_years) syncMarksheetYearsUI(res.academic_years, res.current_year);
         applyMarksheetBootstrap(res.bootstrap);
         if (mkState.activeTab === 'entry') loadMarkEntry(true);
@@ -6285,6 +6411,7 @@
 
     document.getElementById('mk-logout-btn').addEventListener('click', () => {
       clearStoredSession();
+      mkLastPopupPendingKey = '';
       mkState.user = null;
       mkState.auth = null;
       document.getElementById('marksheet-view').classList.add('hidden');
@@ -6510,7 +6637,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 48;
+    const BKU_APP_VERSION = 50;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -6557,6 +6684,78 @@
       if (document.visibilityState === 'visible') checkBkuAppUpdate();
     });
     setInterval(checkBkuAppUpdate, 5 * 60 * 1000);
-  </script>
+  
+    let mkLastPopupPendingKey = '';
+    function checkAdminPendingPopup() {
+      const hasTeachersAccess = mkState.user && (mkState.user.role === 'admin' || (Array.isArray(mkState.user.allowed_tabs) && mkState.user.allowed_tabs.includes('teachers')));
+      if (!hasTeachersAccess) return;
+      const pending = (mkState.teachers || []).filter((t) => t.role !== 'admin' && String(t.status || '').toLowerCase() === 'pending');
+      if (!pending.length) { mkLastPopupPendingKey = ''; return; }
+      const key = pending.map((p) => p.id).sort().join(',');
+      if (key === mkLastPopupPendingKey) return;
+      mkLastPopupPendingKey = key;
+      const listEl = document.getElementById('mk-admin-pending-popup-list');
+      if (listEl) {
+        listEl.innerHTML = pending.map((p) => `<div class="p-2 rounded-lg bg-white border border-rose-200 flex items-center justify-between gap-2"><span class="font-bold text-slate-900">${escapeHtml(p.teacher_name)} (@${escapeHtml(p.username)})</span><span class="text-slate-500">${escapeHtml(p.phone || '')}</span></div>`).join('');
+      }
+      const pop = document.getElementById('mk-admin-pending-popup');
+      if (pop) pop.classList.remove('hidden');
+    }
+
+    function showMkPendingAlert() {
+      const m = document.getElementById('mk-pending-alert-modal');
+      if (m) m.classList.remove('hidden');
+      showToast('Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan', 'error');
+    }
+
+    document.getElementById('mk-pending-alert-ok')?.addEventListener('click', () => {
+      document.getElementById('mk-pending-alert-modal')?.classList.add('hidden');
+    });
+    document.getElementById('mk-admin-pending-later')?.addEventListener('click', () => {
+      document.getElementById('mk-admin-pending-popup')?.classList.add('hidden');
+    });
+    document.getElementById('mk-admin-pending-goto')?.addEventListener('click', () => {
+      document.getElementById('mk-admin-pending-popup')?.classList.add('hidden');
+      switchMarksheetTab('teachers');
+    });
+
+    const checkPendingRefresh = async () => {
+      if (!mkState.auth) return;
+      try {
+        const res = await runGas('apiMarksheetGetBootstrap', mkState.auth);
+        if (res && res.user && String(res.user.status || '').toLowerCase() !== 'pending') {
+          enterMarksheetApp(res.user, mkState.auth, res.bootstrap, res.academic_years, res.current_year);
+          showToast('Your account has been approved by Admin! Welcome!');
+        } else {
+          showMkPendingAlert();
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+    document.getElementById('mk-pending-refresh-btn')?.addEventListener('click', checkPendingRefresh);
+
+    // Capture-phase click guard inside marksheet-view for Pending users
+    document.getElementById('marksheet-view')?.addEventListener('click', (e) => {
+      const isPending = mkState.user && String(mkState.user.status || '').toLowerCase() === 'pending' && mkState.user.role !== 'admin';
+      if (!isPending) return;
+      const target = e.target.closest('button, a, select, input, textarea, [data-mktab]');
+      if (!target) return;
+      const allowIds = ['mk-logout-btn', 'mk-sync-btn', 'mk-pending-refresh-btn', 'mk-pending-alert-ok'];
+      if (allowIds.includes(target.id)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      showMkPendingAlert();
+    }, true);
+    document.getElementById('marksheet-view')?.addEventListener('submit', (e) => {
+      const isPending = mkState.user && String(mkState.user.status || '').toLowerCase() === 'pending' && mkState.user.role !== 'admin';
+      if (!isPending) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      showMkPendingAlert();
+    }, true);
+</script>
 </body>
 </html>

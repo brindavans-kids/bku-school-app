@@ -304,7 +304,11 @@
       (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
     );
     if (!u) throw new Error('Invalid Marksheet Username or Password.');
-    if (String(u.status || 'Active').toLowerCase() !== 'active' && u.role !== 'admin') {
+    const stLower = String(u.status || 'Active').toLowerCase();
+    if (stLower === 'pending' && u.role !== 'admin') {
+      throw new Error('Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan');
+    }
+    if (stLower !== 'active' && u.role !== 'admin') {
       throw new Error('Your account is currently Inactive. Contact Marksheet Admin.');
     }
     if (requiredRole) {
@@ -960,7 +964,8 @@
         (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
       );
       if (!u) return { ok: false, error: 'Invalid Marksheet Username or Password.' };
-      if (String(u.status || 'Active').toLowerCase() !== 'active' && u.role !== 'admin') {
+      const stLower = String(u.status || 'Active').toLowerCase();
+      if (stLower !== 'active' && stLower !== 'pending' && u.role !== 'admin') {
         return { ok: false, error: 'Your account is Inactive. Contact Marksheet Admin.' };
       }
       const settings = await getSettingsDoc();
@@ -974,15 +979,46 @@
         allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
         status: u.status || 'Active'
       };
+      if (stLower === 'pending' && u.role !== 'admin') {
+        const emptyBoot = {
+          user: safeUser, classes: [], students: [], exams: [], subjects: [],
+          class_subjects: [], teacher_subjects: [], class_teachers: [],
+          subject_unlocks: [], teachers: [], academic_years: settings.academic_years || [],
+          pending_approval: true
+        };
+        return { ok: true, pending_approval: true, user: safeUser, bootstrap: emptyBoot, academic_years: settings.academic_years || [], current_year: curYear };
+      }
       const boot = await buildMkBootstrap(safeUser, curYear.year_id, settings, uDoc);
       return { ok: true, user: safeUser, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
     },
 
     async apiMarksheetGetBootstrap(auth) {
-      const { user, settings, uDoc } = await requireMkAuth(auth);
+      if (!auth || !auth.username || !auth.password) throw new Error('Marksheet login required. Please sign in again.');
+      const uDoc = await getUsersDoc();
+      const u = (uDoc.mk_users || []).find(
+        (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
+      );
+      if (!u) throw new Error('Invalid Marksheet Username or Password.');
+      const settings = await getSettingsDoc();
       const curYear = resolveYear(settings, auth.year_id);
+      if (String(u.status || 'Active').toLowerCase() === 'pending' && u.role !== 'admin') {
+        const safePending = {
+          id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
+          username: u.username, role: u.role, role_label: u.role_label || '',
+          allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+          status: 'Pending'
+        };
+        const emptyBoot = {
+          user: safePending, classes: [], students: [], exams: [], subjects: [],
+          class_subjects: [], teacher_subjects: [], class_teachers: [],
+          subject_unlocks: [], teachers: [], academic_years: settings.academic_years || [],
+          pending_approval: true
+        };
+        return { ok: true, pending_approval: true, user: safePending, bootstrap: emptyBoot, academic_years: settings.academic_years || [], current_year: curYear };
+      }
+      const { user } = await requireMkAuth(auth);
       const boot = await buildMkBootstrap(user, curYear.year_id, settings, uDoc);
-      return { ok: true, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
+      return { ok: true, user, bootstrap: boot, academic_years: settings.academic_years || [], current_year: curYear };
     },
 
     async apiMarksheetRegister(payload) {
@@ -998,11 +1034,17 @@
       }
       const newU = {
         id: uid('MKU'), teacher_name: name, email, phone,
-        username: uname, password: pwd, role: 'teacher', status: 'Active', created_at: nowIso()
+        username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
       };
       uDoc.mk_users.push(newU);
       await saveUsersDoc({ mk_users: uDoc.mk_users });
-      return { ok: true, message: 'Registration successful! You can now sign in.' };
+      return {
+        ok: true,
+        pending_approval: true,
+        username: uname,
+        teacher_name: name,
+        message: 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan'
+      };
     },
 
     async apiMarksheetSendForgotOtp(email) {
@@ -1358,6 +1400,11 @@
         meta.class_teachers = meta.class_teachers.filter((ct) => ct.teacher_id !== target.id);
         await saveYearMeta(curYear.year_id, meta);
         return { ok: true, message: 'Teacher account deleted.', bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      }
+      if (action === 'approve') {
+        target.status = 'Active';
+        await saveUsersDoc({ mk_users: uDoc.mk_users });
+        return { ok: true, message: `${target.teacher_name} approved & activated!`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
       }
       if (action === 'toggle_status') {
         if (target.role === 'admin') throw new Error('Cannot deactivate Marksheet Admin account.');
