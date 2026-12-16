@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=46"></script>
+  <script src="firebase-backend.js?v=48"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -443,7 +443,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v46</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v48</span>
             </p>
           </div>
         </div>
@@ -701,6 +701,23 @@
             <span id="fb-import-status" class="text-xs font-bold text-emerald-800"></span>
           </div>
         </div>
+        <!-- Firebase Full Data Exporter / Backup Card -->
+        <div class="glass-card rounded-2xl border-2 border-emerald-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-emerald-50/90 to-teal-50/90">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-emerald-950">&#128229; Full Data Exporter &amp; Backup (.xlsx / .json)</h2>
+              <p class="text-xs sm:text-sm text-slate-700 mt-0.5">Download a complete <b>Attendance (.xlsx)</b>, <b>Marksheet (.xlsx)</b>, or <b>Full JSON Backup</b> of the selected academic year. Exported Excel files are 100% compatible with the Importer above.</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">&#128190; Admin Backup</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button id="fb-export-att-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128202; Export Attendance (.xlsx)</button>
+            <button id="fb-export-mk-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128221; Export Marksheet (.xlsx)</button>
+            <button id="fb-export-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128230; Export Full JSON Backup</button>
+          </div>
+          <p id="fb-export-status" class="text-xs font-bold text-emerald-900 hidden"></p>
+        </div>
+
 <div class="glass-card rounded-2xl border-2 border-amber-300 shadow-md p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -873,7 +890,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v46</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v48</span>
             </p>
           </div>
         </div>
@@ -6337,6 +6354,55 @@
     })();
 
     // V31: 1-Click Google Sheet (.xlsx) Importer into Firebase Firestore
+    const runFirebaseExport = async (scope) => {
+      const stEl = document.getElementById('fb-export-status');
+      try {
+        if (typeof XLSX === 'undefined') throw new Error('Excel library still loading. Please try again in 2 seconds.');
+        if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Fetching live data from Firebase...'; }
+        const data = await runGas('apiFirebaseExportData', state.auth, scope);
+        const safeYr = String(data.year_label || data.year_id || 'Year').replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const dTag = new Date().toISOString().slice(0, 10);
+
+        if (scope === 'attendance') {
+          const wb = XLSX.utils.book_new();
+          ['Users', 'Classes', 'Students', 'Attendance'].forEach((sName) => {
+            const rows = (data.attSheets && data.attSheets[sName]) || [];
+            const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]);
+            XLSX.utils.book_append_sheet(wb, ws, sName);
+          });
+          XLSX.writeFile(wb, `BKU_Attendance_Backup_${safeYr}_${dTag}.xlsx`);
+          if (stEl) stEl.textContent = `Attendance backup downloaded (${(data.attSheets.Students || []).length} students, ${(data.attSheets.Attendance || []).length} attendance records).`;
+        } else if (scope === 'marksheet') {
+          const wb = XLSX.utils.book_new();
+          ['Marksheet_Users', 'Subjects', 'Exams', 'ClassSubjects', 'TeacherSubjects', 'ClassTeachers', 'SubjectSchemes', 'Marks'].forEach((sName) => {
+            const rows = (data.mkSheets && data.mkSheets[sName]) || [];
+            const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{}]);
+            XLSX.utils.book_append_sheet(wb, ws, sName);
+          });
+          XLSX.writeFile(wb, `BKU_Marksheet_Backup_${safeYr}_${dTag}.xlsx`);
+          if (stEl) stEl.textContent = `Marksheet backup downloaded (${(data.mkSheets.SubjectSchemes || []).length} schemes, ${(data.mkSheets.Marks || []).length} mark entries).`;
+        } else {
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `BKU_Full_Firebase_Backup_${safeYr}_${dTag}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          if (stEl) stEl.textContent = `Full JSON backup downloaded for ${data.year_label || data.year_id}!`;
+        }
+        showToast('Backup exported successfully!');
+      } catch (err) {
+        if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Export failed: ' + err.message; }
+        showToast(err.message, 'error');
+      }
+    };
+    document.getElementById('fb-export-att-btn').addEventListener('click', () => runFirebaseExport('attendance'));
+    document.getElementById('fb-export-mk-btn').addEventListener('click', () => runFirebaseExport('marksheet'));
+    document.getElementById('fb-export-json-btn').addEventListener('click', () => runFirebaseExport('all'));
+
     const fbImpBtn = document.getElementById('fb-import-xlsx-btn');
     if (fbImpBtn) {
       fbImpBtn.addEventListener('click', async () => {
@@ -6444,7 +6510,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 46;
+    const BKU_APP_VERSION = 48;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {

@@ -2288,6 +2288,183 @@
       if (markOps.length) await commitBatches(markOps);
 
       return { ok: true, summary };
+    },
+
+    async apiFirebaseExportData(auth, scope = 'all') {
+      const { user, settings } = await requireAttAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const yrId = String(curYear.year_id);
+      const wantAtt = scope === 'all' || scope === 'attendance';
+      const wantMk = scope === 'all' || scope === 'marksheet';
+
+      const uDoc = await getUsersDoc();
+      const meta = await getYearMeta(yrId);
+      const out = { year_id: yrId, year_label: curYear.year_label || yrId, exported_at: nowIso(), attSheets: {}, mkSheets: {}, examAttendance: [] };
+
+      if (wantAtt) {
+        out.attSheets.Users = (uDoc.att_users || []).map((u) => ({
+          Username: u.username || '',
+          Password: u.password || '',
+          Role: u.role || 'teacher',
+          DisplayName: u.display_name || ''
+        }));
+
+        out.attSheets.Classes = (meta.classes || []).map((c) => ({
+          ClassID: c.id || '',
+          ClassName: c.class_name || '',
+          SectionName: c.section_name || '',
+          CreatedAt: c.created_at || ''
+        }));
+
+        const allStu = await getAllStudentsForYear(yrId, meta.classes || []);
+        const clsById = {};
+        (meta.classes || []).forEach((c) => { clsById[c.id] = c; });
+        out.attSheets.Students = allStu.map((s) => {
+          const c = clsById[s.class_id] || {};
+          return {
+            StudentID: s.id || '',
+            RollNo: s.roll_no || '',
+            StudentName: s.name || '',
+            ClassID: s.class_id || '',
+            ClassName: c.class_name || '',
+            SectionName: c.section_name || '',
+            Gender: s.gender || '',
+            ParentPhone: s.parent_phone || ''
+          };
+        });
+
+        const attSnap = await getDb().collection('bku_attendance').where('year_id', '==', yrId).get();
+        const attRows = [];
+        attSnap.forEach((doc) => {
+          const d = doc.data() || {};
+          const c = clsById[d.class_id] || {};
+          const csLabel = c.class_name ? `${c.class_name} - ${c.section_name || ''}` : (d.class_id || '');
+          const rMap = d.records || {};
+          Object.keys(rMap).forEach((sid) => {
+            attRows.push({
+              Date: d.date || '',
+              ClassID: d.class_id || '',
+              ClassSection: csLabel,
+              StudentID: sid,
+              Status: rMap[sid] || '',
+              MarkedBy: d.marked_by || '',
+              UpdatedAt: d.updated_at || ''
+            });
+          });
+        });
+        out.attSheets.Attendance = attRows;
+      }
+
+      if (wantMk) {
+        out.mkSheets.Marksheet_Users = (uDoc.mk_users || []).map((u) => ({
+          ID: u.id || '',
+          TeacherName: u.teacher_name || '',
+          Email: u.email || '',
+          Phone: u.phone || '',
+          Username: u.username || '',
+          Password: u.password || '',
+          Role: u.role || 'teacher',
+          RoleLabel: u.role_label || '',
+          AllowedTabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs.join(',') : '',
+          Status: u.status || 'Active',
+          CreatedAt: u.created_at || ''
+        }));
+
+        out.mkSheets.Subjects = (meta.subjects || []).map((s) => ({
+          ID: s.id || '',
+          SubjectName: s.name || '',
+          SortOrder: s.sort_order ?? 999,
+          CreatedAt: s.created_at || ''
+        }));
+
+        out.mkSheets.Exams = (meta.exams || []).map((e) => ({
+          ID: e.id || '',
+          ExamName: e.name || '',
+          MaxMarks: e.max_marks ?? 100,
+          PassMarks: e.pass_marks ?? 35,
+          DeadlineAt: e.deadline_at || '',
+          CreatedAt: e.created_at || ''
+        }));
+
+        out.mkSheets.ClassSubjects = (meta.class_subjects || []).map((cs) => ({
+          ID: cs.id || '',
+          ClassID: cs.class_id || '',
+          ClassSection: cs.class_section || '',
+          SubjectID: cs.subject_id || '',
+          SubjectName: cs.subject_name || '',
+          ExamID: cs.exam_id || 'ALL',
+          SortOrder: cs.sort_order ?? 999,
+          CreatedAt: cs.created_at || ''
+        }));
+
+        out.mkSheets.TeacherSubjects = (meta.teacher_subjects || []).map((ts) => ({
+          ID: ts.id || '',
+          TeacherID: ts.teacher_id || '',
+          TeacherUsername: ts.teacher_username || '',
+          TeacherName: ts.teacher_name || '',
+          ClassID: ts.class_id || '',
+          ClassSection: ts.class_section || '',
+          SubjectID: ts.subject_id || '',
+          SubjectName: ts.subject_name || '',
+          CreatedAt: ts.created_at || ''
+        }));
+
+        out.mkSheets.ClassTeachers = (meta.class_teachers || []).map((ct) => ({
+          ClassID: ct.class_id || '',
+          ClassSection: ct.class_section || '',
+          TeacherID: ct.teacher_id || '',
+          TeacherUsername: ct.teacher_username || '',
+          TeacherName: ct.teacher_name || '',
+          UpdatedAt: ct.updated_at || ''
+        }));
+
+        const mkSnap = await getDb().collection('bku_marks').where('year_id', '==', yrId).get();
+        const schemeRows = [];
+        const markRows = [];
+        mkSnap.forEach((doc) => {
+          const d = doc.data() || {};
+          schemeRows.push({
+            ExamID: d.exam_id || '',
+            ClassID: d.class_id || '',
+            SubjectID: d.subject_id || '',
+            TotalMax: d.total_max ?? 100,
+            PassMarks: d.pass_marks ?? 35,
+            ConvertTotalTo: d.convert_total_to ?? 0,
+            GradeOnly: d.grade_only ? 'TRUE' : 'FALSE',
+            ComponentsJSON: JSON.stringify({
+              components: d.components || [],
+              convert_total_to: d.convert_total_to || 0,
+              grade_only: !!d.grade_only
+            }),
+            UpdatedBy: d.entered_by || '',
+            UpdatedAt: d.updated_at || ''
+          });
+          const mMap = d.marks_map || {};
+          Object.keys(mMap).forEach((sid) => {
+            const cell = mMap[sid] || {};
+            markRows.push({
+              ExamID: d.exam_id || '',
+              ClassID: d.class_id || '',
+              SubjectID: d.subject_id || '',
+              StudentID: sid,
+              MarksObtained: cell.marks !== undefined && cell.marks !== null ? cell.marks : '',
+              Grade: cell.grade || '',
+              ComponentsJSON: cell.comp_values ? JSON.stringify(cell.comp_values) : '',
+              UpdatedBy: d.entered_by || '',
+              UpdatedAt: d.updated_at || ''
+            });
+          });
+        });
+        out.mkSheets.SubjectSchemes = schemeRows;
+        out.mkSheets.Marks = markRows;
+
+        if (scope === 'all') {
+          const exAttSnap = await getDb().collection('bku_exam_attendance').where('year_id', '==', yrId).get();
+          exAttSnap.forEach((doc) => { out.examAttendance.push(doc.data()); });
+        }
+      }
+
+      return out;
     }
   };
 
