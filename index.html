@@ -46,7 +46,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=44"></script>
+  <script src="firebase-backend.js?v=45"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -443,7 +443,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v44</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v45</span>
             </p>
           </div>
         </div>
@@ -873,7 +873,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v44</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v45</span>
             </p>
           </div>
         </div>
@@ -5596,7 +5596,7 @@
         const grade = anyEnt ? (anyFail ? 'F' : calcClientGrade(pct, 100, 40)) : '';
         return {
           ...st,
-          total_obtained: anyEnt ? (Math.round(totObt * 100) / 100) : '',
+          total_obtained: anyEnt ? Math.round(Number((totObt + 1e-9).toFixed(6))) : '',
           total_max: totMax,
           percentage: pct,
           overall_grade: grade,
@@ -6444,7 +6444,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 44;
+    const BKU_APP_VERSION = 45;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {

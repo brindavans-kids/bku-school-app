@@ -1676,8 +1676,14 @@
         subjects.forEach((s) => {
           const mDoc = docBySub[s.id];
           const cell = (mDoc && mDoc.marks_map && mDoc.marks_map[st.id]) || { comp_values: null, marks: '', grade: '' };
-          const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
-          subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: cell.grade || '' };
+          let mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
+          let mvGrade = cell.grade || '';
+          if (mv !== '' && !['AB', 'NA', 'O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(mv.toUpperCase()) && !isNaN(Number(mv))) {
+            const roundedMv = Math.round(Number((Number(mv) + 1e-9).toFixed(6)));
+            mv = String(roundedMv);
+            mvGrade = calcGrade(mv, s.total_max, s.pass_marks);
+          }
+          subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade };
           if (s.grade_only) return; // Grade-only subjects (e.g., Std 1-5 Computer) excluded from Grand Total
           const mvUp = mv.toUpperCase();
           if (mvUp === '' || mvUp === 'NA') return; // Optional/unassigned language excluded from student's Grand Total
@@ -1699,7 +1705,7 @@
         return {
           id: st.id, roll_no: st.roll_no, name: st.name,
           subject_marks: subjectMarks,
-          total_obtained: anyEnt ? (Math.round(totObt * 100) / 100) : '',
+          total_obtained: anyEnt ? Math.round(Number((totObt + 1e-9).toFixed(6))) : '',
           total_max: totMax,
           percentage: pct,
           overall_grade: overallGrade,
