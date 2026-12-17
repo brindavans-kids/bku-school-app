@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=60"></script>
+  <script src="firebase-backend.js?v=62"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
             </p>
           </div>
         </div>
@@ -6861,7 +6861,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 60;
+    const BKU_APP_VERSION = 62;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -7151,10 +7151,38 @@
         document.getElementById('mk-save-marks-btn')?.click();
         return;
       }
-      const mMk = cmd.match(/^(?:roll\s*)?(\d+)\s+(.+)$/);
+      let mMk = cmd.match(/^(?:roll\s*)?(\d+)\s+(.+)$/);
+      // Smart fallback for Google Speech merging Roll + Mark (e.g. "roll 1 25" -> "roll 125")
+      if (!mMk) {
+        const mMerged = cmd.match(/^(?:roll\s*)?(\d{2,5})(?:\s*\.(\d+))?$/);
+        if (mMerged && (mkState.entryRows || []).length && (mkState.components || []).length) {
+          const digits = mMerged[1];
+          const decPart = mMerged[2] ? ('.' + mMerged[2]) : '';
+          const maxM = Number(mkState.components[0]?.max || mkState.components[0]?.max_marks || 100);
+          const rollsSet = new Set((mkState.entryRows || []).map((s) => String(Number(s.roll_no))));
+          const validSplits = [];
+          for (let split = 1; split < digits.length; split++) {
+            const rCand = String(Number(digits.slice(0, split)));
+            const mCandStr = digits.slice(split) + decPart;
+            const mCand = Number(mCandStr);
+            if (rollsSet.has(rCand) && !isNaN(mCand) && mCand >= 0 && mCand <= maxM) {
+              validSplits.push({ rCand, mCandStr, rLen: rCand.length, mLen: digits.slice(split).length });
+            }
+          }
+          if (validSplits.length) {
+            // Prefer 2-digit marks (e.g. "125" -> Roll 1, Mark 25; "1235" -> Roll 12, Mark 35)
+            validSplits.sort((a, b) => {
+              const aScore = (a.mLen === 2 ? 0 : 1) * 10 + a.rLen;
+              const bScore = (b.mLen === 2 ? 0 : 1) * 10 + b.rLen;
+              return aScore - bScore;
+            });
+            mMk = [cmd, validSplits[0].rCand, validSplits[0].mCandStr];
+          }
+        }
+      }
       if (mMk) {
         const rollNo = mMk[1];
-        const rest = mMk[2].trim();
+        const rest = mMk[2].replace(/\b(marks?|score|got|dash|is|to)\b/g, ' ').replace(/\s+/g, ' ').trim();
         const stu = (mkState.entryRows || []).find((s) => String(s.roll_no).trim() === rollNo || Number(s.roll_no) === Number(rollNo));
         if (!stu) {
           setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} not found in this class.`, true);
@@ -7301,7 +7329,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v60) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v62) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7311,7 +7339,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
             </p>
           </div>
         </div>
@@ -7963,7 +7991,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v60) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v62) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
