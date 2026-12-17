@@ -1617,6 +1617,7 @@
       if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
 
       const gradeOnly = Boolean(payload.grade_only);
+      const isReadingOnly = Boolean(gradeOnly && comps.length === 1 && Number(comps[0].max) === 5 && String(comps[0].label || '').toUpperCase() === 'RD');
       const validGrades = ['O', 'E', 'A', 'B', 'C', 'D', 'F'];
       const marksMap = {};
       let savedCount = 0;
@@ -1626,7 +1627,7 @@
         for (const cd of comps) {
           const rawV = String((cvIn[cd.key] !== undefined && cvIn[cd.key] !== null) ? cvIn[cd.key] : '').trim().toUpperCase();
           if (rawV !== '' && rawV !== 'AB' && rawV !== 'NA') {
-            if (gradeOnly && validGrades.includes(rawV)) {
+            if (gradeOnly && !isReadingOnly && validGrades.includes(rawV)) {
               // Valid direct letter grade for Grade-Only subject
             } else {
               const numV = Number(rawV);
@@ -1704,6 +1705,7 @@
         const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.35);
         const gradeOnly = Boolean(mDoc && mDoc.grade_only);
         const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
+        const isReadingOnly = Boolean(gradeOnly && rawComps.length === 1 && Number(rawComps[0].max) === 5 && String(rawComps[0].label || '').toUpperCase() === 'RD');
         const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
         const showDetailCols = !gradeOnly && visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
         return {
@@ -1712,6 +1714,7 @@
           total_max: totMax,
           pass_marks: passMarks,
           grade_only: gradeOnly,
+          is_reading_only: isReadingOnly,
           components: showDetailCols ? visComps : []
         };
       });
@@ -2247,6 +2250,7 @@
             total_max: Number(ex.max_marks) || 100,
             pass_marks: Number(ex.pass_marks) || 35,
             convert_total_to: 0,
+            grade_only: false,
             entered_by: 'Excel Import',
             updated_at: nowIso(),
             marks_map: {}
@@ -2275,8 +2279,14 @@
                 if (Number(parsed.convert_total_to) > 0) {
                   b.convert_total_to = Number(parsed.convert_total_to);
                 }
+                if (parsed.grade_only !== undefined) {
+                  b.grade_only = Boolean(parsed.grade_only);
+                }
               }
             } catch (e) {}
+          }
+          if (r.GradeOnly !== undefined && String(r.GradeOnly).trim() !== '') {
+            b.grade_only = String(r.GradeOnly).trim().toUpperCase() === 'TRUE';
           }
           if (Number(r.TotalMax) > 0) b.total_max = Number(r.TotalMax);
           if (r.PassMarks !== '' && r.PassMarks !== undefined && !isNaN(Number(r.PassMarks))) {
