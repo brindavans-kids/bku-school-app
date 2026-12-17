@@ -2512,6 +2512,625 @@
       }
 
       return out;
+    },
+
+    // ===== STOCK MANAGEMENT MODULE (v53 Phase 1) =====
+    async _ensureStkUsers(uDoc) {
+      if (!Array.isArray(uDoc.stk_users) || !uDoc.stk_users.length) {
+        uDoc.stk_users = [{
+          id: 'STKU_ADMIN',
+          full_name: 'Stock Admin',
+          email: '',
+          phone: '',
+          username: 'stockadmin',
+          password: 'admin123',
+          role: 'admin',
+          role_label: 'Stock Admin',
+          allowed_tabs: null,
+          status: 'Active',
+          created_at: nowIso()
+        }];
+        await saveUsersDoc({ stk_users: uDoc.stk_users });
+      }
+      return uDoc.stk_users;
+    },
+
+    async _requireStkAuth(auth, requiredTab) {
+      if (!auth || !auth.username || !auth.password) throw new Error('Stock login required. Please sign in again.');
+      const uDoc = await getUsersDoc();
+      const users = await this._ensureStkUsers(uDoc);
+      const u = users.find(
+        (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
+      );
+      if (!u) throw new Error('Invalid Stock Username or Password.');
+      const stLower = String(u.status || 'Active').toLowerCase();
+      if (stLower === 'pending' && u.role !== 'admin') {
+        throw new Error('Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan');
+      }
+      if (stLower !== 'active' && u.role !== 'admin') {
+        throw new Error('Your Stock account is Inactive. Contact Stock Admin.');
+      }
+      if (requiredTab && u.role !== 'admin') {
+        if (requiredTab === 'admin') throw new Error('Stock Admin access required.');
+        const tabs = Array.isArray(u.allowed_tabs) && u.allowed_tabs.length ? u.allowed_tabs : ['dashboard', 'items', 'stockin', 'stockout', 'reports', 'requests', 'assets'];
+        if (!tabs.includes(requiredTab)) throw new Error('Access denied for this Stock section.');
+      }
+      return {
+        user: {
+          id: u.id, full_name: u.full_name, email: u.email || '', phone: u.phone || '',
+          username: u.username, role: u.role, role_label: u.role_label || (u.role === 'admin' ? 'Stock Admin' : 'Stock User'),
+          allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+          status: u.status || 'Active'
+        },
+        uDoc,
+        users
+      };
+    },
+
+    async _getStockMeta() {
+      const ref = getDb().collection('bku_stock').doc('meta');
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        return {
+          categories: Array.isArray(d.categories) && d.categories.length ? d.categories : ['Stationery', 'Books', 'Uniform', 'Lab Equipment', 'Sports', 'Cleaning', 'Electrical', 'Furniture'],
+          items: Array.isArray(d.items) ? d.items : [],
+          updated_at: d.updated_at || nowIso()
+        };
+      }
+      const def = {
+        categories: ['Stationery', 'Books', 'Uniform', 'Lab Equipment', 'Sports', 'Cleaning', 'Electrical', 'Furniture'],
+        items: [],
+        updated_at: nowIso()
+      };
+      await ref.set(def);
+      return def;
+    },
+
+    async _saveStockMeta(patch) {
+      await getDb().collection('bku_stock').doc('meta').set({ ...patch, updated_at: nowIso() }, { merge: true });
+    },
+
+    async _getStockTxns() {
+      const snap = await getDb().collection('bku_stock_txns').orderBy('created_at', 'desc').limit(500).get().catch(async () => {
+        return await getDb().collection('bku_stock_txns').limit(500).get();
+      });
+      const rows = [];
+      snap.forEach((doc) => rows.push({ id: doc.id, ...(doc.data() || {}) }));
+      rows.sort((a, b) => String(b.date || b.created_at || '').localeCompare(String(a.date || a.created_at || '')));
+      return rows;
+    },
+
+    async _getStockPhase2() {
+      const ref = getDb().collection('bku_stock').doc('phase2');
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        return {
+          requisitions: Array.isArray(d.requisitions) ? d.requisitions : [],
+          assets: Array.isArray(d.assets) ? d.assets : [],
+          updated_at: d.updated_at || nowIso()
+        };
+      }
+      const def = { requisitions: [], assets: [], updated_at: nowIso() };
+      await ref.set(def);
+      return def;
+    },
+
+    async _saveStockPhase2(patch) {
+      await getDb().collection('bku_stock').doc('phase2').set({ ...patch, updated_at: nowIso() }, { merge: true });
+    },
+
+    _localTodayStr() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    },
+
+    async _buildStkBootstrap(user, usersList) {
+      const meta = await this._getStockMeta();
+      const txns = await this._getStockTxns();
+      const p2 = await this._getStockPhase2();
+      const canUsers = user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('users'));
+      const safeUsers = canUsers
+        ? (usersList || []).map((u) => ({
+            id: u.id, full_name: u.full_name, email: u.email || '', phone: u.phone || '',
+            username: u.username, role: u.role, role_label: u.role_label || '',
+            allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+            status: u.status || 'Active', created_at: u.created_at || ''
+          }))
+        : [];
+      return {
+        user,
+        categories: meta.categories,
+        items: meta.items,
+        txns,
+        requisitions: p2.requisitions,
+        assets: p2.assets,
+        users: safeUsers
+      };
+    },
+
+    async apiStockLogin(username, password) {
+      const uDoc = await getUsersDoc();
+      const users = await this._ensureStkUsers(uDoc);
+      const u = users.find(
+        (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
+      );
+      if (!u) return { ok: false, error: 'Invalid Stock Username or Password.' };
+      const stLower = String(u.status || 'Active').toLowerCase();
+      if (stLower !== 'active' && stLower !== 'pending' && u.role !== 'admin') {
+        return { ok: false, error: 'Your Stock account is Inactive. Contact Stock Admin.' };
+      }
+      const safeUser = {
+        id: u.id, full_name: u.full_name, email: u.email || '', phone: u.phone || '',
+        username: u.username, role: u.role, role_label: u.role_label || (u.role === 'admin' ? 'Stock Admin' : 'Stock User'),
+        allowed_tabs: Array.isArray(u.allowed_tabs) ? u.allowed_tabs : null,
+        status: u.status || 'Active'
+      };
+      if (stLower === 'pending' && u.role !== 'admin') {
+        return {
+          ok: true,
+          pending_approval: true,
+          user: safeUser,
+          bootstrap: { user: safeUser, categories: [], items: [], txns: [], requisitions: [], assets: [], users: [], pending_approval: true }
+        };
+      }
+      const boot = await this._buildStkBootstrap(safeUser, users);
+      return { ok: true, user: safeUser, bootstrap: boot };
+    },
+
+    async apiStockRegister(payload) {
+      const name = String(payload && payload.full_name || '').trim();
+      const email = String(payload && payload.email || '').trim().toLowerCase();
+      const phone = String(payload && payload.phone || '').trim();
+      const uname = String(payload && payload.username || '').trim();
+      const pwd = String(payload && payload.password || '').trim();
+      if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
+      const uDoc = await getUsersDoc();
+      const users = await this._ensureStkUsers(uDoc);
+      if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+        throw new Error(`Username "${uname}" is already taken.`);
+      }
+      const newU = {
+        id: uid('STKU'), full_name: name, email, phone,
+        username: uname, password: pwd, role: 'user', role_label: 'Stock User',
+        allowed_tabs: null, status: 'Pending', created_at: nowIso()
+      };
+      users.push(newU);
+      await saveUsersDoc({ stk_users: users });
+      return {
+        ok: true, pending_approval: true, username: uname, full_name: name,
+        message: 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan'
+      };
+    },
+
+    async apiStockGetBootstrap(auth) {
+      if (!auth || !auth.username || !auth.password) throw new Error('Stock login required. Please sign in again.');
+      const uDoc = await getUsersDoc();
+      const users = await this._ensureStkUsers(uDoc);
+      const u = users.find(
+        (x) => String(x.username).toLowerCase() === String(auth.username).trim().toLowerCase() && String(x.password) === String(auth.password)
+      );
+      if (!u) throw new Error('Invalid Stock Username or Password.');
+      if (String(u.status || 'Active').toLowerCase() === 'pending' && u.role !== 'admin') {
+        const safePending = {
+          id: u.id, full_name: u.full_name, email: u.email || '', phone: u.phone || '',
+          username: u.username, role: u.role, role_label: u.role_label || 'Stock User',
+          allowed_tabs: null, status: 'Pending'
+        };
+        return {
+          ok: true, pending_approval: true, user: safePending,
+          bootstrap: { user: safePending, categories: [], items: [], txns: [], requisitions: [], assets: [], users: [], pending_approval: true }
+        };
+      }
+      const { user } = await this._requireStkAuth(auth);
+      const boot = await this._buildStkBootstrap(user, users);
+      return { ok: true, user, bootstrap: boot };
+    },
+
+    async apiStockAddCategory(auth, name) {
+      const { user, users } = await this._requireStkAuth(auth, 'items');
+      const cat = String(name || '').trim();
+      if (!cat) throw new Error('Category name is required.');
+      const meta = await this._getStockMeta();
+      if (meta.categories.some((c) => c.toLowerCase() === cat.toLowerCase())) {
+        throw new Error(`Category "${cat}" already exists.`);
+      }
+      meta.categories.push(cat);
+      await this._saveStockMeta({ categories: meta.categories });
+      return { ok: true, message: `Category "${cat}" added.`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockSaveItem(auth, payload) {
+      const { user, users } = await this._requireStkAuth(auth, 'items');
+      const name = String(payload && payload.name || '').trim();
+      const category = String(payload && payload.category || 'Stationery').trim();
+      const unit = String(payload && payload.unit || 'pcs').trim();
+      const minStock = Math.max(0, Number(payload && payload.min_stock) || 0);
+      const unitPrice = Math.max(0, Number(payload && payload.unit_price) || 0);
+      const location = String(payload && payload.location || '').trim();
+      if (!name) throw new Error('Item Name is required.');
+
+      const meta = await this._getStockMeta();
+      if (!meta.categories.includes(category)) meta.categories.push(category);
+
+      const editId = String(payload && payload.id || '').trim();
+      if (editId) {
+        const idx = meta.items.findIndex((x) => x.id === editId);
+        if (idx === -1) throw new Error('Item not found.');
+        meta.items[idx] = {
+          ...meta.items[idx],
+          name, category, unit, min_stock: minStock, unit_price: unitPrice, location,
+          updated_at: nowIso()
+        };
+        await this._saveStockMeta({ categories: meta.categories, items: meta.items });
+        return { ok: true, message: `Item "${name}" updated.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      const openStock = Math.max(0, Number(payload && payload.opening_stock) || 0);
+      const item = {
+        id: uid('ITM'),
+        name, category, unit,
+        current_stock: openStock,
+        min_stock: minStock,
+        unit_price: unitPrice,
+        location,
+        created_by: user.full_name,
+        created_at: nowIso(),
+        updated_at: nowIso()
+      };
+      meta.items.push(item);
+      await this._saveStockMeta({ categories: meta.categories, items: meta.items });
+      return { ok: true, message: `Item "${name}" added.`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockDeleteItem(auth, itemId) {
+      const { user, users } = await this._requireStkAuth(auth, 'items');
+      const meta = await this._getStockMeta();
+      const next = meta.items.filter((x) => x.id !== String(itemId));
+      if (next.length === meta.items.length) throw new Error('Item not found.');
+      await this._saveStockMeta({ items: next });
+      return { ok: true, message: 'Item deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockRecordTxn(auth, payload) {
+      const type = String(payload && payload.type || 'IN').toUpperCase();
+      if (!['IN', 'OUT', 'DAMAGED'].includes(type)) throw new Error('Invalid transaction type.');
+      const { user, users } = await this._requireStkAuth(auth, type === 'IN' ? 'stockin' : 'stockout');
+      const itemId = String(payload && payload.item_id || '').trim();
+      const qty = Number(payload && payload.qty);
+      const _nowD = new Date();
+      const _localToday = _nowD.getFullYear() + '-' + String(_nowD.getMonth() + 1).padStart(2, '0') + '-' + String(_nowD.getDate()).padStart(2, '0');
+      const dateStr = String((payload && payload.date) || _localToday).trim();
+      if (!itemId || isNaN(qty) || qty <= 0) throw new Error('Select an Item and enter a valid Quantity > 0.');
+
+      const meta = await this._getStockMeta();
+      const idx = meta.items.findIndex((x) => x.id === itemId);
+      if (idx === -1) throw new Error('Selected item not found.');
+      const item = meta.items[idx];
+      const cur = Number(item.current_stock) || 0;
+      if (type !== 'IN' && qty > cur) {
+        throw new Error(`Insufficient stock! Available: ${cur} ${item.unit}, Requested: ${qty} ${item.unit}`);
+      }
+      const nextQty = type === 'IN' ? Math.round((cur + qty) * 100) / 100 : Math.round((cur - qty) * 100) / 100;
+      item.current_stock = nextQty;
+      const unitPrice = payload.unit_price !== '' && payload.unit_price !== undefined ? Math.max(0, Number(payload.unit_price) || 0) : (Number(item.unit_price) || 0);
+      if (type === 'IN' && unitPrice > 0) item.unit_price = unitPrice;
+      item.updated_at = nowIso();
+      await this._saveStockMeta({ items: meta.items });
+
+      const txnId = uid('STX');
+      const txn = {
+        id: txnId,
+        type,
+        date: dateStr,
+        item_id: item.id,
+        item_name: item.name,
+        category: item.category,
+        unit: item.unit,
+        qty,
+        unit_price: unitPrice,
+        total_amount: Math.round(qty * unitPrice * 100) / 100,
+        party: String(payload && payload.party || '').trim(),
+        bill_no: String(payload && payload.bill_no || '').trim(),
+        purpose: String(payload && payload.purpose || '').trim(),
+        entered_by: user.full_name,
+        created_at: nowIso()
+      };
+      await getDb().collection('bku_stock_txns').doc(txnId).set(txn);
+      return { ok: true, message: `Stock ${type} recorded (${qty} ${item.unit} of ${item.name}).`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockDeleteTxn(auth, txnId) {
+      const { user, users } = await this._requireStkAuth(auth, 'reports');
+      const ref = getDb().collection('bku_stock_txns').doc(String(txnId));
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error('Transaction not found.');
+      const t = snap.data() || {};
+      const meta = await this._getStockMeta();
+      const idx = meta.items.findIndex((x) => x.id === t.item_id);
+      if (idx !== -1) {
+        const cur = Number(meta.items[idx].current_stock) || 0;
+        const rev = t.type === 'IN' ? Math.max(0, cur - Number(t.qty || 0)) : (cur + Number(t.qty || 0));
+        meta.items[idx].current_stock = Math.round(rev * 100) / 100;
+        meta.items[idx].updated_at = nowIso();
+        await this._saveStockMeta({ items: meta.items });
+      }
+      await ref.delete();
+      return { ok: true, message: 'Transaction deleted & stock adjusted.', bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockManageUser(auth, action, payload) {
+      const isSelfPwd = (action === 'change_own_password');
+      const { user, uDoc, users } = await this._requireStkAuth(auth, isSelfPwd ? null : 'users');
+      if (isSelfPwd) {
+        const np = String(payload && payload.new_password || '').trim();
+        if (np.length < 4) throw new Error('New password must be at least 4 characters.');
+        const idx = users.findIndex((u) => u.id === user.id);
+        if (idx === -1) throw new Error('Account not found.');
+        users[idx].password = np;
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: 'Password updated successfully!', new_password: np };
+      }
+      if (action === 'add') {
+        const name = String(payload && payload.full_name || '').trim();
+        const uname = String(payload && payload.username || '').trim();
+        const pwd = String(payload && payload.password || '').trim();
+        if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
+        if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+          throw new Error(`Username "${uname}" already exists.`);
+        }
+        const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+        users.push({
+          id: uid('STKU'),
+          full_name: name,
+          email: String(payload.email || '').trim().toLowerCase(),
+          phone: String(payload.phone || '').trim(),
+          username: uname,
+          password: pwd,
+          role: 'user',
+          role_label: String(payload.role_label || 'Stock User').trim(),
+          allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
+          status: 'Active',
+          created_at: nowIso()
+        });
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: `Stock User "${name}" created!`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+      const targetId = String(payload && payload.id || '');
+      const idx = users.findIndex((u) => u.id === targetId);
+      if (idx === -1) throw new Error('Stock user not found.');
+      const target = users[idx];
+      if (action === 'edit') {
+        if (target.role === 'admin' && user.role !== 'admin') throw new Error('Only Stock Admin can edit the Admin account.');
+        if (payload.full_name !== undefined) target.full_name = String(payload.full_name).trim() || target.full_name;
+        if (payload.email !== undefined) target.email = String(payload.email).trim().toLowerCase();
+        if (payload.phone !== undefined) target.phone = String(payload.phone).trim();
+        if (payload.role_label !== undefined) target.role_label = String(payload.role_label).trim() || 'Stock User';
+        if (payload.allowed_tabs !== undefined) {
+          const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+          target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
+        }
+        if (payload.password && String(payload.password).trim().length >= 4) {
+          target.password = String(payload.password).trim();
+        }
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: `Updated "${target.full_name}".`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+      if (action === 'approve') {
+        target.status = 'Active';
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: `${target.full_name} approved!`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+      if (action === 'toggle_status') {
+        if (target.role === 'admin') throw new Error('Cannot deactivate Stock Admin.');
+        target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: `Status set to ${target.status}.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+      if (action === 'delete') {
+        if (target.role === 'admin') throw new Error('Cannot delete Stock Admin.');
+        users.splice(idx, 1);
+        await saveUsersDoc({ stk_users: users });
+        return { ok: true, message: 'Stock user deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+      throw new Error('Unknown Stock user action.');
+    },
+
+    async apiStockSaveRequisition(auth, payload) {
+      const { user, users } = await this._requireStkAuth(auth, 'requests');
+      const itemId = String((payload && payload.item_id) || '').trim();
+      const itemNameInput = String((payload && payload.item_name) || '').trim();
+      const qty = Number(payload && payload.qty);
+      const dept = String((payload && payload.dept) || '').trim();
+      const purpose = String((payload && payload.purpose) || '').trim();
+      const urgency = String((payload && payload.urgency) || 'Normal').trim();
+      const reqDate = String((payload && payload.date) || this._localTodayStr()).trim();
+      if (isNaN(qty) || qty <= 0) throw new Error('Enter a valid quantity > 0.');
+      const meta = await this._getStockMeta();
+      const it = itemId ? meta.items.find((x) => x.id === itemId) : null;
+      const finalName = it ? it.name : itemNameInput;
+      if (!finalName) throw new Error('Select an item or enter item name.');
+      const p2 = await this._getStockPhase2();
+      const rec = {
+        id: uid('REQ'),
+        date: reqDate,
+        item_id: it ? it.id : '',
+        item_name: finalName,
+        unit: it ? it.unit : String((payload && payload.unit) || 'pcs').trim(),
+        qty,
+        dept: dept || 'General',
+        urgency,
+        purpose,
+        requested_by: String((payload && payload.requested_by) || user.full_name).trim(),
+        status: 'Pending',
+        remarks: '',
+        created_at: nowIso(),
+        updated_at: nowIso()
+      };
+      p2.requisitions.unshift(rec);
+      if (p2.requisitions.length > 500) p2.requisitions = p2.requisitions.slice(0, 500);
+      await this._saveStockPhase2({ requisitions: p2.requisitions });
+      return { ok: true, message: `Requisition submitted for ${finalName} (${qty} ${rec.unit}).`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockProcessRequisition(auth, reqId, decision, remarks) {
+      const { user, users } = await this._requireStkAuth(auth, 'requests');
+      const p2 = await this._getStockPhase2();
+      const idx = p2.requisitions.findIndex((r) => r.id === String(reqId));
+      if (idx === -1) throw new Error('Requisition not found.');
+      const rec = p2.requisitions[idx];
+      const act = String(decision || '').toLowerCase();
+
+      if (act === 'delete') {
+        if (rec.status === 'Issued') throw new Error('Issued requisition cannot be deleted (audit record). Undo the transaction in Reports instead.');
+        p2.requisitions.splice(idx, 1);
+        await this._saveStockPhase2({ requisitions: p2.requisitions });
+        return { ok: true, message: 'Requisition deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      if (act === 'approve') {
+        rec.status = 'Approved';
+        rec.remarks = String(remarks || '').trim();
+        rec.processed_by = user.full_name;
+        rec.updated_at = nowIso();
+        await this._saveStockPhase2({ requisitions: p2.requisitions });
+        return { ok: true, message: `Requisition approved for ${rec.item_name}.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      if (act === 'reject') {
+        rec.status = 'Rejected';
+        rec.remarks = String(remarks || '').trim();
+        rec.processed_by = user.full_name;
+        rec.updated_at = nowIso();
+        await this._saveStockPhase2({ requisitions: p2.requisitions });
+        return { ok: true, message: `Requisition rejected.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      if (act === 'issue') {
+        if (rec.status === 'Issued') throw new Error('Already issued.');
+        if (rec.status === 'Rejected') throw new Error('Cannot issue a rejected requisition.');
+        if (!rec.item_id) throw new Error('Link this request to a Stock Item before issuing.');
+        const meta = await this._getStockMeta();
+        const itIdx = meta.items.findIndex((x) => x.id === rec.item_id);
+        if (itIdx === -1) throw new Error('Linked stock item no longer exists.');
+        const it = meta.items[itIdx];
+        const cur = Number(it.current_stock) || 0;
+        const qty = Number(rec.qty) || 0;
+        if (qty > cur) {
+          throw new Error(`Insufficient stock! Available: ${cur} ${it.unit}, Requested: ${qty} ${it.unit}`);
+        }
+        it.current_stock = Math.round((cur - qty) * 100) / 100;
+        it.updated_at = nowIso();
+        await this._saveStockMeta({ items: meta.items });
+
+        const txnId = uid('STX');
+        const unitPrice = Number(it.unit_price) || 0;
+        await getDb().collection('bku_stock_txns').doc(txnId).set({
+          id: txnId,
+          type: 'OUT',
+          date: this._localTodayStr(),
+          item_id: it.id,
+          item_name: it.name,
+          category: it.category,
+          unit: it.unit,
+          qty,
+          unit_price: unitPrice,
+          total_amount: Math.round(qty * unitPrice * 100) / 100,
+          party: `${rec.requested_by} (${rec.dept || 'General'})`,
+          bill_no: rec.id,
+          purpose: rec.purpose || 'Staff Requisition Issued',
+          entered_by: user.full_name,
+          created_at: nowIso()
+        });
+
+        rec.status = 'Issued';
+        rec.remarks = String(remarks || '').trim();
+        rec.processed_by = user.full_name;
+        rec.updated_at = nowIso();
+        await this._saveStockPhase2({ requisitions: p2.requisitions });
+        return { ok: true, message: `Issued ${qty} ${it.unit} of ${it.name} & updated stock!`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      throw new Error('Unknown requisition action.');
+    },
+
+    async apiStockSaveAsset(auth, payload) {
+      const { user, users } = await this._requireStkAuth(auth, 'assets');
+      const name = String((payload && payload.name) || '').trim();
+      if (!name) throw new Error('Asset name is required.');
+      const p2 = await this._getStockPhase2();
+      const editId = String((payload && payload.id) || '').trim();
+      const issuedTo = String((payload && payload.issued_to) || '').trim();
+      const status = issuedTo ? 'Issued' : String((payload && payload.status) || 'Available').trim();
+
+      if (editId) {
+        const idx = p2.assets.findIndex((a) => a.id === editId);
+        if (idx === -1) throw new Error('Asset not found.');
+        p2.assets[idx] = {
+          ...p2.assets[idx],
+          name,
+          tag_code: String((payload && payload.tag_code) || p2.assets[idx].tag_code || '').trim(),
+          category: String((payload && payload.category) || 'Equipment').trim(),
+          issued_to: issuedTo,
+          issue_date: issuedTo ? String((payload && payload.issue_date) || this._localTodayStr()).trim() : '',
+          due_date: issuedTo ? String((payload && payload.due_date) || '').trim() : '',
+          condition: String((payload && payload.condition) || 'Good').trim(),
+          notes: String((payload && payload.notes) || '').trim(),
+          status,
+          updated_at: nowIso()
+        };
+        await this._saveStockPhase2({ assets: p2.assets });
+        return { ok: true, message: `Asset "${name}" updated.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      }
+
+      const asset = {
+        id: uid('AST'),
+        name,
+        tag_code: String((payload && payload.tag_code) || '').trim() || ('BKU-' + String(p2.assets.reduce((mx, a) => { const m = String(a.tag_code || '').match(/^BKU-(\d+)$/i); return m ? Math.max(mx, Number(m[1])) : mx; }, 100) + 1)),
+        category: String((payload && payload.category) || 'Equipment').trim(),
+        issued_to: issuedTo,
+        issue_date: issuedTo ? String((payload && payload.issue_date) || this._localTodayStr()).trim() : '',
+        due_date: issuedTo ? String((payload && payload.due_date) || '').trim() : '',
+        condition: String((payload && payload.condition) || 'Good').trim(),
+        notes: String((payload && payload.notes) || '').trim(),
+        status,
+        last_returned_date: '',
+        created_by: user.full_name,
+        created_at: nowIso(),
+        updated_at: nowIso()
+      };
+      p2.assets.unshift(asset);
+      await this._saveStockPhase2({ assets: p2.assets });
+      return { ok: true, message: `Asset "${name}" added (${asset.tag_code}).`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockReturnAsset(auth, assetId, condition, notes) {
+      const { user, users } = await this._requireStkAuth(auth, 'assets');
+      const p2 = await this._getStockPhase2();
+      const idx = p2.assets.findIndex((a) => a.id === String(assetId));
+      if (idx === -1) throw new Error('Asset not found.');
+      const a = p2.assets[idx];
+      a.last_returned_from = a.issued_to || '';
+      a.last_returned_date = this._localTodayStr();
+      a.issued_to = '';
+      a.issue_date = '';
+      a.due_date = '';
+      a.status = 'Available';
+      if (condition) a.condition = String(condition).trim();
+      if (notes !== undefined && String(notes).trim()) a.notes = String(notes).trim();
+      a.updated_at = nowIso();
+      await this._saveStockPhase2({ assets: p2.assets });
+      return { ok: true, message: `Asset "${a.name}" marked as Returned!`, bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    async apiStockDeleteAsset(auth, assetId) {
+      const { user, users } = await this._requireStkAuth(auth, 'assets');
+      const p2 = await this._getStockPhase2();
+      const next = p2.assets.filter((a) => a.id !== String(assetId));
+      if (next.length === p2.assets.length) throw new Error('Asset not found.');
+      await this._saveStockPhase2({ assets: next });
+      return { ok: true, message: 'Asset deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
     }
   };
 
@@ -2520,6 +3139,6 @@
     if (typeof fn !== 'function') {
       throw new Error(`Firebase API "${fnName}" is not implemented.`);
     }
-    return await fn(...args);
+    return await fn.apply(API, args);
   };
 })();

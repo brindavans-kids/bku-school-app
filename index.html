@@ -39,14 +39,30 @@
     }
     #app-view tbody tr:nth-child(even) { background-color: rgba(224, 242, 254, 0.42); }
     #marksheet-view tbody tr:nth-child(even) { background-color: rgba(250, 232, 255, 0.38); }
+    #stock-view tbody tr:nth-child(even) { background-color: rgba(209, 250, 229, 0.35); }
     .att-checkbox { width: 1.55rem; height: 1.55rem; accent-color: #10b981; cursor: pointer; }
     .student-checkbox { width: 1.15rem; height: 1.15rem; accent-color: #2563eb; cursor: pointer; }
     @media (max-width: 767px) { body { padding-bottom: 5.5rem; } }
+  
+    @keyframes bkuVoicePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .bku-voice-active-btn {
+      animation: bkuVoicePulse 1.4s infinite;
+      background: linear-gradient(135deg, #dc2626, #e11d48) !important;
+      color: #fff !important;
+    }
+    .bku-voice-row-flash {
+      background-color: #d1fae5 !important;
+      outline: 2px solid #10b981;
+      transition: background-color 0.4s ease;
+    }
   </style>
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=50"></script>
+  <script src="firebase-backend.js?v=56"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -349,12 +365,15 @@
           BRINDAVAN'S KIDS UNIVERSITY
         </h1>
         <p class="text-xs font-bold uppercase tracking-widest text-rose-600 mt-0.5">Aim. Act.. Achieve...</p>
-        <div class="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-sky-100/90 border border-sky-200">
-          <button type="button" id="portal-tab-attendance" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow transition">
+        <div class="mt-3 grid grid-cols-3 gap-1 p-1 rounded-2xl bg-sky-100/90 border border-sky-200">
+          <button type="button" id="portal-tab-attendance" class="py-2 px-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow transition">
             &#9989; Attendance
           </button>
-          <button type="button" id="portal-tab-marksheet" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-700 hover:text-violet-800 transition">
+          <button type="button" id="portal-tab-marksheet" class="py-2 px-2 rounded-xl text-xs font-extrabold text-slate-700 hover:text-violet-800 transition">
             &#128221; Marksheet
+          </button>
+          <button type="button" id="portal-tab-stock" class="py-2 px-2 rounded-xl text-xs font-extrabold text-slate-700 hover:text-emerald-800 transition">
+            &#128230; Stock
           </button>
         </div>
       </div>
@@ -429,6 +448,37 @@
           </button>
         </div>
       </div>
+
+      <!-- STOCK LOGIN PANE -->
+      <div id="stk-login-pane" class="hidden">
+        <form id="stk-login-form" class="space-y-3.5" autocomplete="off">
+          <div class="text-center pb-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wide">
+              &#128230; Stock Management Portal
+            </span>
+          </div>
+          <div>
+            <label for="stk-login-username" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">Username</label>
+            <input id="stk-login-username" type="text" required placeholder="e.g. stockadmin" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-semibold bg-white" />
+          </div>
+          <div>
+            <label for="stk-login-password" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1">Password</label>
+            <div class="relative">
+              <input id="stk-login-password" type="password" required placeholder="Enter password" class="w-full px-3.5 py-2.5 pr-12 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-semibold bg-white" />
+              <button type="button" id="stk-toggle-pwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-700 hover:text-emerald-900">Show</button>
+            </div>
+          </div>
+          <div id="stk-login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700"></div>
+          <button type="submit" id="stk-login-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-extrabold text-sm shadow-lg transition">
+            Sign In to Stock Portal
+          </button>
+        </form>
+        <div class="mt-4 pt-3.5 border-t border-slate-200 flex flex-col gap-2 text-center">
+          <button type="button" id="btn-open-stk-register" class="w-full py-2.5 px-3 rounded-xl border-2 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs sm:text-sm font-extrabold transition">
+            &#128100; First time user? Create Stock Account
+          </button>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -443,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v50</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
             </p>
           </div>
         </div>
@@ -506,6 +556,7 @@
               <span id="att-saved-badge" class="hidden px-3 py-1 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300">Saved &#10003;</span>
             </div>
             <div class="flex items-center gap-2">
+              <button id="att-voice-btn" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-700 hover:to-pink-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-1" title="Voice Command for Attendance">&#127908; Voice</button>
               <button id="att-all-present" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-bold shadow-sm hover:from-emerald-600 hover:to-teal-600">All Present</button>
               <button id="att-all-absent" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-500 text-white text-xs font-bold shadow-sm hover:from-rose-600 hover:to-red-600">All Absent</button>
             </div>
@@ -890,7 +941,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v50</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
             </p>
           </div>
         </div>
@@ -1059,6 +1110,7 @@
               <span id="mk-saved-badge" class="hidden px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">Saved &#10003;</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="mk-voice-btn" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-pink-600 hover:from-fuchsia-700 hover:to-pink-700 text-white text-xs font-extrabold shadow-sm flex items-center gap-1" title="Voice Command for Mark Entry">&#127908; Voice</button>
               <button id="mk-fill-na-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition disabled:opacity-50" title="Mark all empty students as NA (Not Applicable for II/III Language)">Fill Empty as NA</button>
               <input id="mk-entry-search" type="search" placeholder="Filter student..." class="w-40 sm:w-52 rounded-xl border border-violet-300 px-3 py-1.5 text-xs bg-white focus:border-violet-500 focus:outline-none" />
             </div>
@@ -3036,21 +3088,23 @@
 
     function setLoginPortal(portal) {
       const isMk = (portal === 'marksheet');
+      const isStk = (portal === 'stock');
+      const isAtt = (!isMk && !isStk);
       const attBtn = document.getElementById('portal-tab-attendance');
       const mkBtn = document.getElementById('portal-tab-marksheet');
-      document.getElementById('att-login-pane').classList.toggle('hidden', isMk);
-      document.getElementById('mk-login-pane').classList.toggle('hidden', !isMk);
-      if (isMk) {
-        mkBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow transition';
-        attBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-700 hover:text-blue-800 transition';
-      } else {
-        attBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow transition';
-        mkBtn.className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-700 hover:text-violet-800 transition';
-      }
+      const stkBtn = document.getElementById('portal-tab-stock');
+      document.getElementById('att-login-pane')?.classList.toggle('hidden', !isAtt);
+      document.getElementById('mk-login-pane')?.classList.toggle('hidden', !isMk);
+      document.getElementById('stk-login-pane')?.classList.toggle('hidden', !isStk);
+      const base = 'py-2 px-2 rounded-xl text-xs font-extrabold transition ';
+      attBtn.className = base + (isAtt ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-blue-800');
+      mkBtn.className = base + (isMk ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-violet-800');
+      if (stkBtn) stkBtn.className = base + (isStk ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow' : 'text-slate-700 hover:text-emerald-800');
     }
 
     document.getElementById('portal-tab-attendance').addEventListener('click', () => setLoginPortal('attendance'));
     document.getElementById('portal-tab-marksheet').addEventListener('click', () => setLoginPortal('marksheet'));
+    document.getElementById('portal-tab-stock')?.addEventListener('click', () => setLoginPortal('stock'));
 
     async function loadMarksheetLinkStatus() {
       if (state.user?.role !== 'admin') return;
@@ -6230,6 +6284,79 @@
       </div>
     </div>
   </div>
+
+  <!-- Voice Command Guide Modal (Shown when clicking Mic; closing it starts Voice Command!) -->
+  <div id="bku-voice-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-2 border-fuchsia-300 overflow-hidden">
+      <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white px-5 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">&#127908;</span>
+          <div>
+            <h3 class="text-base font-extrabold leading-tight">Voice Command Guide</h3>
+            <p class="text-[11px] text-fuchsia-100 font-semibold">How to speak commands &bull; Close to start Mic</p>
+          </div>
+        </div>
+        <button id="bku-vg-close-start" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-lg font-extrabold flex items-center justify-center" title="Close &amp; Start Mic">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 px-3 py-2">
+          <span class="font-bold text-fuchsia-950">Language:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-vlang="en-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm">English (IN)</button>
+            <button type="button" data-vlang="ta-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300">&#2980;&#2990;&#3007;&#2996;&#3021; (Tamil)</button>
+          </div>
+        </div>
+
+        <div id="bku-vg-att-box" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-emerald-950 text-xs uppercase">&#9989; Attendance Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 5 Absent"</b> &mdash; Roll 5-&#2960; Absent &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 12 Present"</b> &mdash; Roll 12-&#2960; Present &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"All Present"</b> / <b>"All Absent"</b></li>
+            <li>&#128483;&#65039; <b>"Save Attendance"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
+            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
+            <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
+          <p class="font-extrabold text-sky-950 text-xs uppercase">&#129517; Navigation &amp; Control</p>
+          <p class="text-slate-700 font-semibold text-xs"><b>"Open Class Marksheet"</b> &bull; <b>"Open Mark Entry"</b> &bull; <b>"Open Students"</b> &bull; <b>"Stop Mic"</b></p>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950">
+          &#128161; பாதுகாப்பு: குரல் மூலம் மாற்றப்படும் வரிசை உடனே பச்சை நிறத்தில் காட்டும். சரிபார்த்த பின்பே <b>"Save"</b> சொல்லுங்கள் (அல்லது Save பொத்தானை அழுத்துங்கள்). Chrome (Android / PC)-இல் சிறப்பாக வேலை செய்யும்.
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button id="bku-vg-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Cancel</button>
+        <button id="bku-vg-start-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-1.5">&#127908; Close &amp; Start Voice Command</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Live Voice Status Bar (Active when listening) -->
+  <div id="bku-voice-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl rounded-2xl bg-slate-900/95 text-white shadow-2xl border-2 border-fuchsia-400 px-4 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+      <div class="min-w-0">
+        <div id="bku-voice-heard" class="text-xs font-extrabold text-fuchsia-200 truncate">Listening... Speak a command (e.g. "Roll 5 Absent")</div>
+        <div id="bku-voice-action" class="text-[11px] font-semibold text-emerald-300 truncate">Ready &bull; Say "Stop Mic" to finish</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="bku-voice-help-btn" type="button" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold" title="Show Commands">?</button>
+      <button id="bku-voice-stop-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow">&#9209; Stop</button>
+    </div>
+  </div>
 </body></html>`;
 
       const frame = document.getElementById('mk-pdf-print-frame');
@@ -6637,7 +6764,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 50;
+    const BKU_APP_VERSION = 56;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -6756,6 +6883,2009 @@
       e.stopImmediatePropagation();
       showMkPendingAlert();
     }, true);
+
+    // =========================================================================
+    // VOICE COMMAND ENGINE (v51 - Web Speech API, Free, Attendance & Mark Entry)
+    // =========================================================================
+    const bkuVoice = {
+      rec: null,
+      active: false,
+      lang: 'en-IN',
+      portal: 'attendance', // 'attendance' | 'marksheet'
+      wantRestart: false,
+    };
+
+    function getSpeechRecCtor() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function updateVoiceButtonsUI() {
+      ['att-voice-btn', 'mk-voice-btn'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.classList.toggle('bku-voice-active-btn', bkuVoice.active);
+        b.innerHTML = bkuVoice.active ? '&#128308; Listening...' : '&#127908; Voice';
+      });
+      const bar = document.getElementById('bku-voice-bar');
+      if (bar) bar.classList.toggle('hidden', !bkuVoice.active);
+    }
+
+    function setVoiceBarStatus(heard, action, isErr = false) {
+      const h = document.getElementById('bku-voice-heard');
+      const a = document.getElementById('bku-voice-action');
+      if (h && heard !== null) h.textContent = heard;
+      if (a && action !== null) {
+        a.textContent = action;
+        a.className = 'text-[11px] font-semibold truncate ' + (isErr ? 'text-rose-300' : 'text-emerald-300');
+      }
+    }
+
+    function flashVoiceRow(el) {
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('bku-voice-row-flash');
+      setTimeout(() => el.classList.remove('bku-voice-row-flash'), 2200);
+    }
+
+    function openVoiceGuide(portal) {
+      bkuVoice.portal = portal || (document.getElementById('marksheet-view').classList.contains('hidden') ? 'attendance' : 'marksheet');
+      const m = document.getElementById('bku-voice-guide-modal');
+      if (!m) return;
+      const attBox = document.getElementById('bku-vg-att-box');
+      const mkBox = document.getElementById('bku-vg-mk-box');
+      if (attBox) attBox.classList.toggle('ring-2', bkuVoice.portal === 'attendance');
+      if (attBox) attBox.classList.toggle('ring-emerald-500', bkuVoice.portal === 'attendance');
+      if (mkBox) mkBox.classList.toggle('ring-2', bkuVoice.portal === 'marksheet');
+      if (mkBox) mkBox.classList.toggle('ring-indigo-500', bkuVoice.portal === 'marksheet');
+      document.querySelectorAll('.bku-vlang-btn').forEach((btn) => {
+        const sel = btn.dataset.vlang === bkuVoice.lang;
+        btn.className = sel
+          ? 'bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm'
+          : 'bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300';
+      });
+      m.classList.remove('hidden');
+    }
+
+    function normalizeSpokenCommand(raw) {
+      let s = String(raw || '').toLowerCase().trim();
+      const numWords = {
+        'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4',
+        'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10'
+      };
+      s = s.replace(/roll number|roll no/g, 'roll');
+      s = s.replace(/ரோல்/g, 'roll').replace(/நம்பர்/g, '').replace(/ஆப்சென்ட்/g, 'absent').replace(/இல்லை/g, 'absent').replace(/பிரசன்ட்/g, 'present').replace(/இருக்கிறான்|இருக்கிறாள்/g, 'present').replace(/சேவ்/g, 'save').replace(/நிறுத்து/g, 'stop').replace(/என்\s?ஏ/g, 'na');
+      s = s.replace(/(\d+)\s+point\s+(\d+)/g, '$1.$2');
+      s = s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (m) => numWords[m] || m);
+      s = s.replace(/(\d+)\s*\.\s*(\d+)/g, '$1.$2');
+      s = s.replace(/\b(?:n\.?a\.?|not applicable)(?=\s|$)/g, 'na');
+      s = s.replace(/\b(?:a\.?b\.?|abscent|option|absence)(?=\s|$)/g, 'absent');
+      s = s.replace(/\b(?:president|pressent)\b/g, 'present');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function processVoiceCommand(rawText) {
+      const cmd = normalizeSpokenCommand(rawText);
+      setVoiceBarStatus(`Heard: "${rawText}"`, 'Processing...');
+
+      if (/\b(stop mic|stop listening|stop voice|stop)\b/.test(cmd)) {
+        stopVoiceRecognition();
+        showToast('Voice Command stopped.');
+        return;
+      }
+
+      const inMk = !document.getElementById('marksheet-view').classList.contains('hidden');
+
+      // Navigation commands
+      if (inMk) {
+        if (/open\s+class\s*marksheet|open\s+sheet/.test(cmd)) { switchMarksheetTab('classsheet'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Class Marksheet'); return; }
+        if (/open\s+mark\s*entry|open\s+marks/.test(cmd)) { switchMarksheetTab('entry'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Mark Entry'); return; }
+        if (/open\s+students?/.test(cmd)) { switchMarksheetTab('students'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Students'); return; }
+      } else {
+        if (/open\s+reports?/.test(cmd)) { switchTab('reports'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Reports'); return; }
+        if (/open\s+students?/.test(cmd)) { switchTab('students'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Students'); return; }
+        if (/open\s+attendance/.test(cmd)) { switchTab('attendance'); setVoiceBarStatus(`Heard: "${rawText}"`, 'Opened Attendance'); return; }
+      }
+
+      // === ATTENDANCE PORTAL ===
+      if (!inMk) {
+        if (state.attendanceLocked) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Attendance is locked (already saved).', true);
+          showToast('Attendance is locked for this class/date.', 'error');
+          return;
+        }
+        if (/\bsave\b/.test(cmd)) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Opening Save Confirmation...');
+          document.getElementById('att-save-btn')?.click();
+          return;
+        }
+        if (/all\s+present/.test(cmd)) {
+          document.getElementById('att-all-present')?.click();
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Marked ALL students Present');
+          showToast('Voice: All Present');
+          return;
+        }
+        if (/all\s+absent/.test(cmd)) {
+          document.getElementById('att-all-absent')?.click();
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Marked ALL students Absent');
+          showToast('Voice: All Absent');
+          return;
+        }
+        const mAtt = cmd.match(/^(?:roll\s*)?(\d+)\s+(present|absent|p|a)$/);
+        if (mAtt) {
+          const rollNo = mAtt[1];
+          const isPresent = (mAtt[2] === 'present' || mAtt[2] === 'p');
+          const stu = (state.attendanceRows || []).find((s) => String(s.roll_no).trim() === rollNo || Number(s.roll_no) === Number(rollNo));
+          if (!stu) {
+            setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} not found in this class.`, true);
+            showToast(`Roll ${rollNo} not found`, 'error');
+            return;
+          }
+          stu.present = isPresent;
+          const chk = document.querySelector(`.att-checkbox[data-student-id="${CSS.escape(stu.id)}"]`);
+          if (chk) {
+            chk.checked = isPresent;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
+            flashVoiceRow(chk.closest('label'));
+          } else {
+            renderAttendanceList();
+          }
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} (${stu.name}) -> ${isPresent ? 'Present' : 'Absent'}`);
+          showToast(`Roll ${rollNo} (${stu.name}): ${isPresent ? 'Present' : 'Absent'}`);
+          return;
+        }
+        setVoiceBarStatus(`Heard: "${rawText}"`, 'Try: "Roll 5 Absent", "Roll 12 Present", or "Save Attendance"', true);
+        return;
+      }
+
+      // === MARKSHEET PORTAL ===
+      const isPending = mkState.user && String(mkState.user.status || '').toLowerCase() === 'pending' && mkState.user.role !== 'admin';
+      if (isPending) {
+        stopVoiceRecognition();
+        showMkPendingAlert();
+        return;
+      }
+      if (mkState.deadlineLocked) {
+        setVoiceBarStatus(`Heard: "${rawText}"`, 'Submission deadline passed (locked).', true);
+        showToast('Marks are locked after deadline.', 'error');
+        return;
+      }
+      if (/\bsave\b/.test(cmd)) {
+        setVoiceBarStatus(`Heard: "${rawText}"`, 'Opening Save Marks Confirmation...');
+        document.getElementById('mk-save-marks-btn')?.click();
+        return;
+      }
+      const mMk = cmd.match(/^(?:roll\s*)?(\d+)\s+(.+)$/);
+      if (mMk) {
+        const rollNo = mMk[1];
+        const rest = mMk[2].trim();
+        const stu = (mkState.entryRows || []).find((s) => String(s.roll_no).trim() === rollNo || Number(s.roll_no) === Number(rollNo));
+        if (!stu) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} not found in this class.`, true);
+          showToast(`Roll ${rollNo} not found`, 'error');
+          return;
+        }
+        const comps = mkState.components || [];
+        if (!comps.length) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Select Exam, Class & Subject first.', true);
+          return;
+        }
+        let tokens = [];
+        if (/^(absent|na)$/.test(rest)) {
+          tokens = comps.map(() => (rest === 'absent' ? 'AB' : 'NA'));
+        } else {
+          tokens = rest.split(/[\s,]+/).filter((t) => /^(absent|ab|na|\d+(?:\.\d+)?)$/.test(t)).map((t) => {
+            if (t === 'absent' || t === 'ab') return 'AB';
+            if (t === 'na') return 'NA';
+            return t;
+          });
+        }
+        if (!tokens.length) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, 'Try: "Roll 1 85" or "Roll 2 18 36.5" or "Roll 3 Absent"', true);
+          return;
+        }
+        let rowEl = null;
+        const applied = [];
+        tokens.forEach((val, idx) => {
+          const c = comps[idx];
+          if (!c) return;
+          const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(stu.id)}"][data-ckey="${CSS.escape(c.key)}"]`);
+          if (inp && !inp.disabled) {
+            inp.value = val;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            rowEl = inp.closest('tr');
+            applied.push(`${c.label || c.key}=${val}`);
+          }
+        });
+        if (applied.length) {
+          flashVoiceRow(rowEl);
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} (${stu.name}): ${applied.join(', ')}`);
+          showToast(`Roll ${rollNo}: ${applied.join(', ')}`);
+        } else {
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Could not update Roll ${rollNo}.`, true);
+        }
+        return;
+      }
+      setVoiceBarStatus(`Heard: "${rawText}"`, 'Try: "Roll 1 85", "Roll 3 Absent", "Roll 4 NA", or "Save Marks"', true);
+    }
+
+    function startVoiceRecognition() {
+      const Ctor = getSpeechRecCtor();
+      if (!Ctor) {
+        showToast('Voice Command is best supported in Google Chrome (Android / Desktop).', 'error');
+        return;
+      }
+      if (bkuVoice.active) return;
+      try {
+        const rec = new Ctor();
+        rec.lang = bkuVoice.lang;
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        bkuVoice.rec = rec;
+        bkuVoice.active = true;
+        bkuVoice.wantRestart = true;
+        updateVoiceButtonsUI();
+        setVoiceBarStatus(`Listening (${bkuVoice.lang})...`, 'Speak a command now! Say "Stop Mic" to finish.');
+
+        rec.onresult = (event) => {
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) {
+              const txt = event.results[i][0].transcript;
+              if (txt && txt.trim()) processVoiceCommand(txt);
+            }
+          }
+        };
+        rec.onerror = (e) => {
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            bkuVoice.wantRestart = false;
+            stopVoiceRecognition();
+            showToast('Microphone permission denied. Please allow Mic access in browser settings.', 'error');
+          } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+            setVoiceBarStatus('Mic warning', String(e.error), true);
+          }
+        };
+        rec.onend = () => {
+          if (bkuVoice.wantRestart && bkuVoice.active) {
+            try { rec.start(); } catch (_) {}
+          } else {
+            bkuVoice.active = false;
+            updateVoiceButtonsUI();
+          }
+        };
+        rec.start();
+      } catch (err) {
+        bkuVoice.active = false;
+        bkuVoice.wantRestart = false;
+        updateVoiceButtonsUI();
+        showToast('Could not start Voice Command: ' + err.message, 'error');
+      }
+    }
+
+    function stopVoiceRecognition() {
+      bkuVoice.wantRestart = false;
+      bkuVoice.active = false;
+      try { if (bkuVoice.rec) bkuVoice.rec.stop(); } catch (_) {}
+      bkuVoice.rec = null;
+      updateVoiceButtonsUI();
+    }
+
+    document.getElementById('att-voice-btn')?.addEventListener('click', () => {
+      if (bkuVoice.active) { stopVoiceRecognition(); return; }
+      openVoiceGuide('attendance');
+    });
+    document.getElementById('mk-voice-btn')?.addEventListener('click', () => {
+      if (bkuVoice.active) { stopVoiceRecognition(); return; }
+      openVoiceGuide('marksheet');
+    });
+    document.querySelectorAll('.bku-vlang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        bkuVoice.lang = btn.dataset.vlang;
+        document.querySelectorAll('.bku-vlang-btn').forEach((b) => {
+          const sel = b.dataset.vlang === bkuVoice.lang;
+          b.className = sel
+            ? 'bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm'
+            : 'bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300';
+        });
+      });
+    });
+    const closeGuideAndStartMic = () => {
+      document.getElementById('bku-voice-guide-modal')?.classList.add('hidden');
+      startVoiceRecognition();
+    };
+    document.getElementById('bku-vg-close-start')?.addEventListener('click', closeGuideAndStartMic);
+    document.getElementById('bku-vg-start-btn')?.addEventListener('click', closeGuideAndStartMic);
+    document.getElementById('bku-vg-cancel-btn')?.addEventListener('click', () => {
+      document.getElementById('bku-voice-guide-modal')?.classList.add('hidden');
+    });
+    document.getElementById('bku-voice-stop-btn')?.addEventListener('click', stopVoiceRecognition);
+    document.getElementById('bku-voice-help-btn')?.addEventListener('click', () => {
+      stopVoiceRecognition();
+      openVoiceGuide(document.getElementById('marksheet-view').classList.contains('hidden') ? 'attendance' : 'marksheet');
+    });
 </script>
+
+  <!-- ==================== STOCK MANAGEMENT VIEW (v56) ==================== -->
+  <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center text-xl shadow shrink-0">&#128230;</div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
+            <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span id="stk-header-user" class="hidden md:inline-block text-xs font-bold bg-white/15 px-3 py-1.5 rounded-xl"></span>
+          <button type="button" id="stk-voice-btn" class="px-2.5 py-1.5 rounded-xl bg-amber-400/90 hover:bg-amber-400 text-slate-900 text-xs font-extrabold shadow transition" title="Stock Voice Command">&#127908; Voice</button>
+          <button type="button" id="stk-refresh-btn" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition" title="Sync latest data">&#128260; Sync</button>
+          <button type="button" id="stk-pwd-btn" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition" title="Change Password">&#128273;</button>
+          <button type="button" id="stk-logout-btn" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-extrabold shadow transition">Logout</button>
+        </div>
+      </div>
+
+      <!-- DESKTOP NAV TABS -->
+      <nav class="max-w-7xl mx-auto px-3 sm:px-6 pb-2.5 hidden sm:flex items-center gap-1.5 overflow-x-auto">
+        <button type="button" data-stk-tab="dashboard" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#128202; Dashboard</button>
+        <button type="button" data-stk-tab="items" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#128230; Items &amp; Categories</button>
+        <button type="button" data-stk-tab="stockin" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#10133; Stock In</button>
+        <button type="button" data-stk-tab="stockout" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#10134; Stock Out</button>
+        <button type="button" data-stk-tab="requests" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition relative">&#128221; Requests <span id="stk-req-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black">0</span></button>
+        <button type="button" data-stk-tab="assets" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#128257; Assets</button>
+        <button type="button" data-stk-tab="reports" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition">&#128203; Reports &amp; Backup</button>
+        <button type="button" data-stk-tab="users" class="stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition relative">
+          &#128101; Users &amp; Access
+          <span id="stk-pending-badge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- PENDING APPROVAL BANNER -->
+    <div id="stk-pending-banner" class="hidden bg-amber-100 border-b-2 border-amber-400 text-amber-950 px-4 py-3 text-center text-xs sm:text-sm font-extrabold">
+      &#9203; Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 pb-24 sm:pb-8 space-y-4">
+
+      <!-- TAB 1: DASHBOARD -->
+      <section id="stk-tab-dashboard" class="stk-tab-panel space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">Total Items</p>
+            <p id="stk-kpi-items" class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-teal-100">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">Stock Value (&#8377;)</p>
+            <p id="stk-kpi-value" class="text-2xl sm:text-3xl font-black text-teal-700 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-rose-100">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">Low Stock Alerts</p>
+            <p id="stk-kpi-low" class="text-2xl sm:text-3xl font-black text-rose-600 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100">
+            <p class="text-[11px] font-bold text-slate-500 uppercase">Transactions</p>
+            <p id="stk-kpi-txns" class="text-2xl sm:text-3xl font-black text-sky-700 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-rose-100 overflow-hidden">
+            <div class="px-4 py-3 bg-rose-50 border-b border-rose-100 flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-rose-800">&#9888;&#65039; Low Stock Alerts</h2>
+              <span id="stk-low-count-pill" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-900">0</span>
+            </div>
+            <div id="stk-dash-low-list" class="p-3 text-xs text-slate-600 max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-hidden">
+            <div class="px-4 py-3 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-emerald-800">&#128337; Recent Activity</h2>
+              <span class="text-[11px] font-bold text-emerald-700">Latest 10</span>
+            </div>
+            <div id="stk-dash-recent-list" class="p-3 text-xs text-slate-600 max-h-72 overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ITEMS & CATEGORIES -->
+      <section id="stk-tab-items" class="stk-tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-end lg:justify-between">
+          <div class="flex flex-wrap gap-2 items-end flex-1">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Search Item</label>
+              <div class="flex gap-1"><input id="stk-item-search" type="text" placeholder="Search name / ID / loc..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold w-44 focus:border-emerald-500 outline-none" /><button type="button" id="stk-scan-btn" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold" title="Scan QR / Barcode">&#128247;</button></div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Category</label>
+              <select id="stk-item-cat-filter" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:border-emerald-500 outline-none">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl cursor-pointer">
+              <input id="stk-item-low-only" type="checkbox" class="rounded text-rose-600" /> Low Stock Only
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <div class="flex gap-1.5">
+              <input id="stk-new-cat-input" type="text" placeholder="New Category..." class="px-3 py-2 rounded-xl border border-emerald-300 text-xs font-semibold w-36 focus:border-emerald-500 outline-none" />
+              <button type="button" id="stk-add-cat-btn" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold transition">+ Cat</button>
+            </div>
+            <button type="button" id="stk-open-add-item-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">+ Add Item</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-emerald-700 text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Item</th>
+                <th class="px-3 py-2.5">Category</th>
+                <th class="px-3 py-2.5 text-right">Stock</th>
+                <th class="px-3 py-2.5 text-right">Min</th>
+                <th class="px-3 py-2.5 text-right">Unit &#8377;</th>
+                <th class="px-3 py-2.5 text-right">Value &#8377;</th>
+                <th class="px-3 py-2.5">Location</th>
+                <th class="px-3 py-2.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stk-items-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: STOCK IN -->
+      <section id="stk-tab-stockin" class="stk-tab-panel hidden">
+        <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-emerald-200 p-5 space-y-4">
+          <h2 class="text-base font-extrabold text-emerald-800">&#10133; Record Stock In (Purchase / Receipt)</h2>
+          <form id="stk-in-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+              <input id="stk-in-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Item *</label>
+              <select id="stk-in-item" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:border-emerald-500 outline-none"></select>
+              <p id="stk-in-cur-info" class="text-[11px] font-bold text-emerald-700 mt-1"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Quantity *</label>
+              <input id="stk-in-qty" type="number" step="0.01" min="0.01" required placeholder="e.g. 50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Unit Price (&#8377;)</label>
+              <input id="stk-in-price" type="number" step="0.01" min="0" placeholder="Auto from item" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Vendor / Supplier</label>
+              <input id="stk-in-party" type="text" placeholder="e.g. Sri Murugan Traders" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Bill / Invoice No</label>
+              <input id="stk-in-bill" type="text" placeholder="e.g. INV-1042" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Notes / Purpose</label>
+              <input id="stk-in-notes" type="text" placeholder="Optional notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-emerald-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2 pt-1">
+              <button type="submit" id="stk-in-submit-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm shadow transition">
+                Save Stock In
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 4: STOCK OUT / DAMAGED -->
+      <section id="stk-tab-stockout" class="stk-tab-panel hidden">
+        <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-rose-200 p-5 space-y-4">
+          <h2 class="text-base font-extrabold text-rose-800">&#10134; Record Stock Out / Damaged</h2>
+          <form id="stk-out-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Entry Type *</label>
+              <select id="stk-out-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:border-rose-500 outline-none">
+                <option value="OUT">Issued / Stock Out</option>
+                <option value="DAMAGED">Damaged / Lost</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+              <input id="stk-out-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-rose-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Item *</label>
+              <select id="stk-out-item" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:border-rose-500 outline-none"></select>
+              <p id="stk-out-cur-info" class="text-[11px] font-bold text-teal-700 mt-1"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Quantity *</label>
+              <input id="stk-out-qty" type="number" step="0.01" min="0.01" required placeholder="e.g. 5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-rose-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Issued To / Dept</label>
+              <input id="stk-out-party" type="text" placeholder="e.g. Class 5A / Science Lab" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-rose-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Purpose / Reason</label>
+              <input id="stk-out-notes" type="text" placeholder="Optional reason or remarks..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:border-rose-500 outline-none" />
+            </div>
+            <div class="sm:col-span-2 pt-1">
+              <button type="submit" id="stk-out-submit-btn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-700 hover:to-orange-700 text-white font-extrabold text-sm shadow transition">
+                Save Stock Out
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB: STAFF REQUISITIONS (v55) -->
+      <section id="stk-tab-requests" class="stk-tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4 space-y-3">
+          <h2 class="text-sm sm:text-base font-extrabold text-amber-900">&#128221; New Staff Requisition (Material Request)</h2>
+          <form id="stk-req-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Stock Item (or leave blank for custom)</label>
+              <select id="stk-req-item" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Custom Item Name (if unlisted)</label>
+              <input id="stk-req-custom-name" type="text" placeholder="e.g. White Board Marker" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Quantity *</label>
+              <input id="stk-req-qty" type="number" step="0.01" min="0.01" required placeholder="e.g. 5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Requested By</label>
+              <input id="stk-req-by" type="text" placeholder="Teacher / Staff Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Dept / Class</label>
+              <input id="stk-req-dept" type="text" placeholder="e.g. Class 4B / Science Lab" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Urgency</label>
+              <select id="stk-req-urgency" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                <option value="Normal">Normal</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <input id="stk-req-purpose" type="text" placeholder="Purpose / Notes (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <button type="submit" class="py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-extrabold text-xs shadow transition">Submit Request</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-amber-700 text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Date</th>
+                <th class="px-3 py-2.5">Item / Qty</th>
+                <th class="px-3 py-2.5">Requested By</th>
+                <th class="px-3 py-2.5">Purpose</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stk-req-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: RETURNABLE ASSET TRACKER (v55) -->
+      <section id="stk-tab-assets" class="stk-tab-panel hidden space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200"><p class="text-[11px] font-bold text-slate-500 uppercase">Total Assets</p><p id="stk-ast-kpi-total" class="text-2xl font-black text-slate-800 mt-1">0</p></div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-200"><p class="text-[11px] font-bold text-slate-500 uppercase">Available</p><p id="stk-ast-kpi-avail" class="text-2xl font-black text-emerald-700 mt-1">0</p></div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-200"><p class="text-[11px] font-bold text-slate-500 uppercase">Issued Out</p><p id="stk-ast-kpi-issued" class="text-2xl font-black text-sky-700 mt-1">0</p></div>
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-rose-200"><p class="text-[11px] font-bold text-slate-500 uppercase">Overdue</p><p id="stk-ast-kpi-overdue" class="text-2xl font-black text-rose-600 mt-1">0</p></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 flex flex-wrap gap-2 items-center justify-between">
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="stk-ast-filter" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+              <option value="">All Status</option>
+              <option value="Available">Available</option>
+              <option value="Issued">Issued</option>
+              <option value="Overdue">Overdue</option>
+            </select>
+            <input id="stk-ast-search" type="text" placeholder="Search asset / tag / holder..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold w-48" />
+          </div>
+          <button type="button" id="stk-open-add-asset-btn" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold shadow transition">+ Add Returnable Asset</button>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-cyan-800 text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Tag / Asset</th>
+                <th class="px-3 py-2.5">Category</th>
+                <th class="px-3 py-2.5">Holder</th>
+                <th class="px-3 py-2.5">Issue / Due</th>
+                <th class="px-3 py-2.5">Condition</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stk-ast-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 5: REPORTS & BACKUP -->
+      <section id="stk-tab-reports" class="stk-tab-panel hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 flex flex-col lg:flex-row gap-3 lg:items-end lg:justify-between">
+          <div class="flex flex-wrap gap-2 items-end">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Type</label>
+              <select id="stk-rep-type" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                <option value="">All Types</option>
+                <option value="IN">IN</option>
+                <option value="OUT">OUT</option>
+                <option value="DAMAGED">DAMAGED</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">From</label>
+              <input id="stk-rep-from" type="date" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">To</label>
+              <input id="stk-rep-to" type="date" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Search</label>
+              <input id="stk-rep-search" type="text" placeholder="Item, party, bill..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold w-40" />
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="stk-export-xlsx-btn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">&#128202; Export Excel (.xlsx)</button>
+            <button type="button" id="stk-export-json-btn" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-extrabold shadow transition">&#128190; JSON Backup</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-teal-700 text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Date</th>
+                <th class="px-3 py-2.5">Type</th>
+                <th class="px-3 py-2.5">Item</th>
+                <th class="px-3 py-2.5 text-right">Qty</th>
+                <th class="px-3 py-2.5 text-right">Amount &#8377;</th>
+                <th class="px-3 py-2.5">Party / Bill</th>
+                <th class="px-3 py-2.5">Notes</th>
+                <th class="px-3 py-2.5">By</th>
+                <th class="px-3 py-2.5 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="stk-rep-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- VENDOR PRICE HISTORY (v55) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-teal-200 overflow-hidden">
+          <div class="px-4 py-3 bg-teal-50 border-b border-teal-200 flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-teal-900">&#128176; Vendor Price History (Auto-Comparison)</h3>
+            <span class="text-[11px] font-bold text-teal-700">From Stock In logs</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-teal-800 text-white uppercase text-[11px]">
+                <tr>
+                  <th class="px-3 py-2">Item</th>
+                  <th class="px-3 py-2 text-right">Last &#8377;</th>
+                  <th class="px-3 py-2 text-right">Min &#8377;</th>
+                  <th class="px-3 py-2 text-right">Max &#8377;</th>
+                  <th class="px-3 py-2 text-right">Avg &#8377;</th>
+                  <th class="px-3 py-2">Vendors</th>
+                  <th class="px-3 py-2">Last Date</th>
+                </tr>
+              </thead>
+              <tbody id="stk-vendor-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: USERS & ACCESS -->
+      <section id="stk-tab-users" class="stk-tab-panel hidden space-y-4">
+        <div id="stk-pending-users-card" class="hidden bg-amber-50 rounded-2xl shadow-sm border-2 border-amber-300 overflow-hidden">
+          <div class="px-4 py-3 bg-amber-100 border-b border-amber-300 flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-amber-950">&#9203; Pending Approval Requests</h2>
+            <span id="stk-pending-card-count" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-600 text-white">0</span>
+          </div>
+          <div id="stk-pending-users-list" class="p-3 space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-emerald-900">&#128101; Stock Users &amp; Tab Access Control</h2>
+            <p class="text-[11px] text-slate-500 font-semibold">Create users and assign exact Stock portal tabs they can access.</p>
+          </div>
+          <button type="button" id="stk-open-add-user-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition">+ Add Stock User</button>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-emerald-800 text-white uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5">Name / Role</th>
+                <th class="px-3 py-2.5">Username</th>
+                <th class="px-3 py-2.5">Allowed Tabs</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stk-users-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-emerald-200 flex overflow-x-auto py-1 px-1 gap-0.5 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+      <button type="button" data-stk-tab="dashboard" class="stk-mnav-btn flex-1 min-w-[46px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128202;</span>Dash</button>
+      <button type="button" data-stk-tab="items" class="stk-mnav-btn flex-1 min-w-[46px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128230;</span>Items</button>
+      <button type="button" data-stk-tab="stockin" class="stk-mnav-btn flex-1 min-w-[40px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#10133;</span>In</button>
+      <button type="button" data-stk-tab="stockout" class="stk-mnav-btn flex-1 min-w-[42px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#10134;</span>Out</button>
+      <button type="button" data-stk-tab="requests" class="stk-mnav-btn flex-1 min-w-[46px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128221;</span>Req</button>
+      <button type="button" data-stk-tab="assets" class="stk-mnav-btn flex-1 min-w-[48px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128257;</span>Assets</button>
+      <button type="button" data-stk-tab="reports" class="stk-mnav-btn flex-1 min-w-[44px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128203;</span>Rep</button>
+      <button type="button" data-stk-tab="users" class="stk-mnav-btn flex-1 min-w-[46px] flex flex-col items-center py-1 text-[10px] font-bold text-slate-500"><span class="text-base">&#128101;</span>Users</button>
+    </nav>
+  </div>
+
+  <!-- STOCK SELF-REGISTER MODAL -->
+  <div id="stk-register-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-sm">&#128100; Create Stock Account</h3>
+        <button type="button" onclick="document.getElementById('stk-register-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <form id="stk-register-form" class="p-5 space-y-3">
+        <input id="stk-reg-name" type="text" required placeholder="Full Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <input id="stk-reg-phone" type="text" placeholder="Phone Number" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <input id="stk-reg-email" type="email" placeholder="Email (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <input id="stk-reg-username" type="text" required placeholder="Choose Username *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <input id="stk-reg-password" type="password" required minlength="4" placeholder="Choose Password (4+ chars) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <div id="stk-reg-msg" class="hidden rounded-xl px-3 py-2 text-xs font-bold"></div>
+        <button type="submit" id="stk-reg-submit-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">Submit Request</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- STOCK ADD/EDIT ITEM MODAL -->
+  <div id="stk-item-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 id="stk-item-modal-title" class="font-extrabold text-sm">Add Stock Item</h3>
+        <button type="button" onclick="document.getElementById('stk-item-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <form id="stk-item-form" class="p-5 grid grid-cols-2 gap-3">
+        <input id="stk-itm-id" type="hidden" />
+        <div class="col-span-2">
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Item Name *</label>
+          <input id="stk-itm-name" type="text" required placeholder="e.g. A4 Paper Rim" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Category *</label>
+          <select id="stk-itm-cat" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Unit *</label>
+          <input id="stk-itm-unit" type="text" required value="pcs" placeholder="pcs / box / rim" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div id="stk-itm-open-wrap">
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Opening Stock</label>
+          <input id="stk-itm-open" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Min Alert Level</label>
+          <input id="stk-itm-min" type="number" step="0.01" min="0" value="5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Unit Price (&#8377;)</label>
+          <input id="stk-itm-price" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Storage Location</label>
+          <input id="stk-itm-loc" type="text" placeholder="e.g. Rack A2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div class="col-span-2 pt-1">
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- STOCK ADD/EDIT USER MODAL -->
+  <div id="stk-user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-700 to-teal-700 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 id="stk-user-modal-title" class="font-extrabold text-sm">Add Stock User</h3>
+        <button type="button" onclick="document.getElementById('stk-user-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <form id="stk-user-form" class="p-5 space-y-3">
+        <input id="stk-usr-id" type="hidden" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="stk-usr-name" type="text" required placeholder="Full Name *" class="col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          <input id="stk-usr-role" type="text" placeholder="Role Label (e.g. Store Keeper)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          <input id="stk-usr-phone" type="text" placeholder="Phone" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          <input id="stk-usr-username" type="text" required placeholder="Username *" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          <input id="stk-usr-password" type="password" placeholder="Password (4+ chars)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          <p class="text-[11px] font-extrabold text-emerald-900 mb-2">Allowed Portal Tabs (Unchecked = All Standard Tabs)</p>
+          <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold text-slate-700">
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="dashboard" checked /> Dashboard</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="items" checked /> Items &amp; Categories</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="stockin" checked /> Stock In</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="stockout" checked /> Stock Out</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="reports" checked /> Reports &amp; Backup</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="requests" checked /> Requests</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="assets" checked /> Returnable Assets</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="stk-usr-tab" value="users" /> Users &amp; Access</label>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition">Save Stock User</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- STOCK CHANGE PASSWORD MODAL -->
+  <div id="stk-pwd-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-teal-700 to-cyan-700 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-sm">&#128273; Change Stock Password</h3>
+        <button type="button" onclick="document.getElementById('stk-pwd-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <form id="stk-pwd-form" class="p-5 space-y-3">
+        <input id="stk-new-pwd" type="password" required minlength="4" placeholder="New Password (4+ chars)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <input id="stk-new-pwd2" type="password" required minlength="4" placeholder="Confirm New Password" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm transition">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- STOCK ADMIN PENDING APPROVAL POPUP -->
+  <div id="stk-pending-admin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden text-center">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3.5 text-white">
+        <h3 class="font-extrabold text-base">&#128276; New user waiting for approve</h3>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="stk-pending-admin-text" class="text-xs font-bold text-slate-700"></p>
+        <div class="flex gap-2 justify-center">
+          <button type="button" id="stk-pending-goto-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Review Users</button>
+          <button type="button" onclick="document.getElementById('stk-pending-admin-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Later</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RETURNABLE ASSET MODAL (v55) -->
+  <div id="stk-asset-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-cyan-700 to-teal-700 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 id="stk-asset-modal-title" class="font-extrabold text-sm">Add Returnable Asset</h3>
+        <button type="button" onclick="document.getElementById('stk-asset-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <form id="stk-asset-form" class="p-5 grid grid-cols-2 gap-3">
+        <input id="stk-ast-id" type="hidden" />
+        <div class="col-span-2">
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Asset Name *</label>
+          <input id="stk-ast-name" type="text" required placeholder="e.g. Epson Projector #1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Tag / Code</label>
+          <input id="stk-ast-tag" type="text" placeholder="Auto (e.g. BKU-101)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+          <input id="stk-ast-cat" type="text" value="Equipment" placeholder="Lab / Sports / AV" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Issued To (blank = Available)</label>
+          <input id="stk-ast-holder" type="text" placeholder="Staff / Class Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Condition</label>
+          <select id="stk-ast-cond" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+            <option value="Good">Good</option>
+            <option value="Fair">Fair</option>
+            <option value="Needs Repair">Needs Repair</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Issue Date</label>
+          <input id="stk-ast-issue-date" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Due Return Date</label>
+          <input id="stk-ast-due-date" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div class="col-span-2">
+          <input id="stk-ast-notes" type="text" placeholder="Notes (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+        </div>
+        <div class="col-span-2">
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm transition">Save Asset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR LABEL MODAL (v55) -->
+  <div id="stk-qr-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full overflow-hidden text-center">
+      <div class="bg-slate-800 px-4 py-3 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-sm">&#127991;&#65039; Stock QR Label</h3>
+        <button type="button" onclick="document.getElementById('stk-qr-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <div id="stk-qr-print-area" class="p-5 space-y-2">
+        <p class="text-[10px] font-extrabold tracking-widest text-emerald-700 uppercase">BRINDAVAN'S KIDS UNIVERSITY</p>
+        <p id="stk-qr-name" class="text-sm font-black text-slate-900"></p>
+        <img id="stk-qr-img" src="" alt="QR Code" class="w-40 h-40 mx-auto border border-slate-200 rounded-xl p-1 bg-white" />
+        <p id="stk-qr-code" class="font-mono text-xs font-bold text-slate-600"></p>
+      </div>
+      <div class="px-5 pb-4 flex gap-2 justify-center">
+        <button type="button" id="stk-qr-print-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Print Label</button>
+        <button type="button" onclick="document.getElementById('stk-qr-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-800 text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STOCK VOICE COMMAND MODAL (v55) -->
+  <div id="stk-voice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-sm">&#127908; Stock Voice Command</h3>
+        <button type="button" onclick="document.getElementById('stk-voice-modal').classList.add('hidden')" class="text-white/80 hover:text-white font-black text-lg">&times;</button>
+      </div>
+      <div class="p-4 space-y-2.5 text-xs text-slate-700">
+        <p class="font-bold text-slate-900">Example commands (English / Tamil mix):</p>
+        <ul class="list-disc pl-4 space-y-1 font-semibold">
+          <li>"stock in 20 A4 paper"</li>
+          <li>"stock out 5 chalk"</li>
+          <li>"open requests" / "open assets" / "open reports"</li>
+          <li>"low stock"</li>
+        </ul>
+        <div id="stk-voice-status" class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 font-bold text-emerald-800 hidden"></div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="stk-voice-start-en" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Speak (EN)</button>
+          <button type="button" id="stk-voice-start-ta" class="flex-1 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold">Speak (தமிழ்)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STOCK MANAGEMENT ENGINE (v56) ====================
+    (function () {
+      const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
+      const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
+      const stkState = {
+        auth: null,
+        user: null,
+        categories: [],
+        items: [],
+        txns: [],
+        requisitions: [],
+        assets: [],
+        users: [],
+        pendingApproval: false,
+        activeTab: 'dashboard',
+        popupShownKey: ''
+      };
+
+      function stkToday() {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+
+      function stkAllowedTabs() {
+        if (!stkState.user) return [];
+        if (stkState.user.role === 'admin') return STK_ALL_TABS.slice();
+        if (Array.isArray(stkState.user.allowed_tabs) && stkState.user.allowed_tabs.length) {
+          return stkState.user.allowed_tabs;
+        }
+        return ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports'];
+      }
+
+      function stkApplyBootstrap(boot) {
+        if (!boot) return;
+        stkState.user = boot.user || stkState.user;
+        stkState.categories = Array.isArray(boot.categories) ? boot.categories : [];
+        stkState.items = Array.isArray(boot.items) ? boot.items : [];
+        stkState.txns = Array.isArray(boot.txns) ? boot.txns : [];
+        stkState.requisitions = Array.isArray(boot.requisitions) ? boot.requisitions : [];
+        stkState.assets = Array.isArray(boot.assets) ? boot.assets : [];
+        stkState.users = Array.isArray(boot.users) ? boot.users : [];
+        stkState.pendingApproval = !!boot.pending_approval || (String(stkState.user?.status || '').toLowerCase() === 'pending' && stkState.user?.role !== 'admin');
+      }
+
+      function stkOpenPortal() {
+        document.getElementById('login-view')?.classList.add('hidden');
+        document.getElementById('app-view')?.classList.add('hidden');
+        document.getElementById('marksheet-view')?.classList.add('hidden');
+        document.getElementById('marksheet-view')?.classList.remove('flex');
+        const sv = document.getElementById('stock-view');
+        sv.classList.remove('hidden');
+        sv.classList.add('flex');
+
+        document.getElementById('stk-header-user').textContent = stkState.user?.full_name || '';
+        document.getElementById('stk-header-role-label').textContent = stkState.user?.role_label || (stkState.user?.role === 'admin' ? 'Stock Admin' : 'Stock User');
+        document.getElementById('stk-pending-banner').classList.toggle('hidden', !stkState.pendingApproval);
+
+        const inDate = document.getElementById('stk-in-date');
+        const outDate = document.getElementById('stk-out-date');
+        if (inDate && !inDate.value) inDate.value = stkToday();
+        if (outDate && !outDate.value) outDate.value = stkToday();
+
+        stkRenderNavAndAccess();
+        stkRenderAll();
+        stkCheckAdminPendingPopup();
+      }
+
+      function stkRenderNavAndAccess() {
+        const allowed = stkState.pendingApproval ? ['dashboard'] : stkAllowedTabs();
+        if (!allowed.includes(stkState.activeTab)) stkState.activeTab = allowed[0] || 'dashboard';
+
+        document.querySelectorAll('.stk-nav-btn').forEach((btn) => {
+          const t = btn.getAttribute('data-stk-tab');
+          const ok = allowed.includes(t);
+          btn.classList.toggle('hidden', !ok);
+          const active = (t === stkState.activeTab);
+          btn.className = 'stk-nav-btn px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition relative ' +
+            (ok ? '' : 'hidden ') +
+            (active ? 'bg-white text-emerald-800 shadow' : 'text-emerald-50 hover:bg-white/15');
+        });
+        document.querySelectorAll('.stk-mnav-btn').forEach((btn) => {
+          const t = btn.getAttribute('data-stk-tab');
+          const ok = allowed.includes(t);
+          btn.classList.toggle('hidden', !ok);
+          const active = (t === stkState.activeTab);
+          btn.classList.toggle('text-emerald-700', active);
+          btn.classList.toggle('text-slate-500', !active);
+        });
+        document.querySelectorAll('.stk-tab-panel').forEach((sec) => {
+          sec.classList.toggle('hidden', sec.id !== 'stk-tab-' + stkState.activeTab);
+        });
+
+        const pendCount = stkState.users.filter((u) => String(u.status || '').toLowerCase() === 'pending').length;
+        const badge = document.getElementById('stk-pending-badge');
+        if (badge) {
+          badge.textContent = String(pendCount);
+          badge.classList.toggle('hidden', pendCount === 0);
+        }
+        const reqPend = stkState.requisitions.filter((r) => r.status === 'Pending').length;
+        const rBadge = document.getElementById('stk-req-badge');
+        if (rBadge) {
+          rBadge.textContent = String(reqPend);
+          rBadge.classList.toggle('hidden', reqPend === 0);
+        }
+      }
+
+      function stkCheckAdminPendingPopup() {
+        if (!stkState.user || stkState.pendingApproval) return;
+        const canUsers = stkAllowedTabs().includes('users');
+        if (!canUsers) return;
+        const pend = stkState.users.filter((u) => String(u.status || '').toLowerCase() === 'pending');
+        if (!pend.length) return;
+        const key = pend.map((u) => u.id).sort().join(',');
+        if (stkState.popupShownKey === key) return;
+        stkState.popupShownKey = key;
+        document.getElementById('stk-pending-admin-text').textContent =
+          pend.length + ' user(s) waiting for Stock Portal approval: ' + pend.map((u) => u.full_name).join(', ');
+        document.getElementById('stk-pending-admin-modal').classList.remove('hidden');
+      }
+
+      function stkRenderAll() {
+        stkRenderDashboard();
+        stkRenderCategoriesAndSelects();
+        stkRenderItemsTable();
+        stkRenderRequests();
+        stkRenderAssets();
+        stkRenderReports();
+        stkRenderVendorHistory();
+        stkRenderUsers();
+      }
+
+      function stkRenderDashboard() {
+        const items = stkState.items;
+        const txns = stkState.txns;
+        const lowItems = items.filter((it) => Number(it.current_stock || 0) <= Number(it.min_stock || 0));
+        const totalVal = items.reduce((s, it) => s + (Number(it.current_stock || 0) * Number(it.unit_price || 0)), 0);
+
+        document.getElementById('stk-kpi-items').textContent = String(items.length);
+        document.getElementById('stk-kpi-value').textContent = totalVal.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+        document.getElementById('stk-kpi-low').textContent = String(lowItems.length);
+        document.getElementById('stk-kpi-txns').textContent = String(txns.length);
+        document.getElementById('stk-low-count-pill').textContent = String(lowItems.length);
+
+        const lowEl = document.getElementById('stk-dash-low-list');
+        if (!lowItems.length) {
+          lowEl.innerHTML = '<p class="text-emerald-700 font-bold text-center py-6">All stock levels are healthy!</p>';
+        } else {
+          lowEl.innerHTML = lowItems.map((it) => `
+            <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+              <div>
+                <p class="font-extrabold text-slate-800">${escapeHtml(it.name)}</p>
+                <p class="text-[11px] text-slate-500">${escapeHtml(it.category)} ${it.location ? '&bull; ' + escapeHtml(it.location) : ''}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-extrabold text-[11px]">${it.current_stock} / min ${it.min_stock} ${escapeHtml(it.unit)}</span>
+            </div>
+          `).join('');
+        }
+
+        const recEl = document.getElementById('stk-dash-recent-list');
+        if (!txns.length) {
+          recEl.innerHTML = '<p class="text-slate-400 font-semibold text-center py-6">No transactions recorded yet.</p>';
+        } else {
+          recEl.innerHTML = txns.slice(0, 10).map((t) => {
+            const badge = t.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : (t.type === 'DAMAGED' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+            return `
+              <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+                <div class="min-w-0 pr-2">
+                  <p class="font-extrabold text-slate-800 truncate">${escapeHtml(t.item_name)} <span class="font-semibold text-slate-500">(${t.qty} ${escapeHtml(t.unit || '')})</span></p>
+                  <p class="text-[11px] text-slate-500 truncate">${escapeHtml(t.date || '')} &bull; ${escapeHtml(t.party || t.purpose || '-')}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full font-extrabold text-[10px] shrink-0 ${badge}">${escapeHtml(t.type)}</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function stkRenderCategoriesAndSelects() {
+        const cats = stkState.categories;
+        const fSel = document.getElementById('stk-item-cat-filter');
+        const curF = fSel.value;
+        fSel.innerHTML = '<option value="">All Categories</option>' + cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        fSel.value = curF;
+
+        const mSel = document.getElementById('stk-itm-cat');
+        mSel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+        const itemOpts = '<option value="">-- Select Item --</option>' + stkState.items.map((it) =>
+          `<option value="${escapeHtml(it.id)}">${escapeHtml(it.name)} (${it.current_stock} ${escapeHtml(it.unit)})</option>`
+        ).join('');
+        const inSel = document.getElementById('stk-in-item');
+        const outSel = document.getElementById('stk-out-item');
+        const vIn = inSel.value, vOut = outSel.value;
+        inSel.innerHTML = itemOpts; outSel.innerHTML = itemOpts;
+        inSel.value = vIn; outSel.value = vOut;
+        const reqSel = document.getElementById('stk-req-item');
+        if (reqSel) { const vR = reqSel.value; reqSel.innerHTML = itemOpts; reqSel.value = vR; }
+        stkUpdateItemHint('in');
+        stkUpdateItemHint('out');
+      }
+
+      function stkUpdateItemHint(mode) {
+        const sel = document.getElementById(mode === 'in' ? 'stk-in-item' : 'stk-out-item');
+        const hint = document.getElementById(mode === 'in' ? 'stk-in-cur-info' : 'stk-out-cur-info');
+        const it = stkState.items.find((x) => x.id === sel.value);
+        if (!it) { hint.textContent = ''; return; }
+        hint.textContent = `Available: ${it.current_stock} ${it.unit} • Unit Price: ₹${Number(it.unit_price || 0)}`;
+        if (mode === 'in') {
+          const p = document.getElementById('stk-in-price');
+          if (p.dataset.lastItemId !== String(it.id)) {
+            p.dataset.lastItemId = String(it.id);
+            p.value = Number(it.unit_price || 0) > 0 ? it.unit_price : '';
+          }
+        }
+      }
+
+      function stkRenderItemsTable() {
+        const q = (document.getElementById('stk-item-search').value || '').toLowerCase().trim();
+        const cat = document.getElementById('stk-item-cat-filter').value;
+        const lowOnly = document.getElementById('stk-item-low-only').checked;
+
+        const rows = stkState.items.filter((it) => {
+          if (cat && it.category !== cat) return false;
+          if (lowOnly && Number(it.current_stock || 0) > Number(it.min_stock || 0)) return false;
+          if (q && !(String(it.name || '').toLowerCase().includes(q) || String(it.location || '').toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById('stk-items-tbody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400 font-bold">No items found. Click "+ Add Item" to get started.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((it) => {
+          const isLow = Number(it.current_stock || 0) <= Number(it.min_stock || 0);
+          const val = Number(it.current_stock || 0) * Number(it.unit_price || 0);
+          return `
+            <tr class="${isLow ? 'bg-rose-50/70' : ''}">
+              <td class="px-3 py-2 font-extrabold text-slate-800">${escapeHtml(it.name)} ${isLow ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-200 text-rose-800">LOW</span>' : ''}</td>
+              <td class="px-3 py-2 text-slate-600 font-semibold">${escapeHtml(it.category)}</td>
+              <td class="px-3 py-2 text-right font-black ${isLow ? 'text-rose-700' : 'text-emerald-700'}">${it.current_stock} ${escapeHtml(it.unit)}</td>
+              <td class="px-3 py-2 text-right text-slate-500">${it.min_stock}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${Number(it.unit_price || 0).toFixed(2)}</td>
+              <td class="px-3 py-2 text-right font-bold text-slate-800">${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+              <td class="px-3 py-2 text-slate-500">${escapeHtml(it.location || '-')}</td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">
+                <button type="button" onclick="window.__stkShowQR('${escapeHtml(it.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] mr-1">QR</button><button type="button" onclick="window.__stkEditItem('${escapeHtml(it.id)}')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] mr-1">Edit</button>
+                <button type="button" onclick="window.__stkDeleteItem('${escapeHtml(it.id)}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">Del</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function stkGetFilteredTxns() {
+        const type = document.getElementById('stk-rep-type').value;
+        const from = document.getElementById('stk-rep-from').value;
+        const to = document.getElementById('stk-rep-to').value;
+        const q = (document.getElementById('stk-rep-search').value || '').toLowerCase().trim();
+        return stkState.txns.filter((t) => {
+          if (type && t.type !== type) return false;
+          if (from && String(t.date || '') < from) return false;
+          if (to && String(t.date || '') > to) return false;
+          if (q) {
+            const hay = (t.item_name + ' ' + (t.party || '') + ' ' + (t.bill_no || '') + ' ' + (t.purpose || '')).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function stkRenderReports() {
+        const rows = stkGetFilteredTxns();
+        const tbody = document.getElementById('stk-rep-tbody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="px-3 py-8 text-center text-slate-400 font-bold">No matching transactions.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((t) => {
+          const badge = t.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : (t.type === 'DAMAGED' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+          return `
+            <tr>
+              <td class="px-3 py-2 font-semibold whitespace-nowrap">${escapeHtml(t.date || '')}</td>
+              <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badge}">${escapeHtml(t.type)}</span></td>
+              <td class="px-3 py-2 font-bold text-slate-800">${escapeHtml(t.item_name || '')}</td>
+              <td class="px-3 py-2 text-right font-extrabold">${t.qty} ${escapeHtml(t.unit || '')}</td>
+              <td class="px-3 py-2 text-right font-semibold">${Number(t.total_amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+              <td class="px-3 py-2 text-slate-600">${escapeHtml(t.party || '-')}${t.bill_no ? ' <span class="text-[10px] text-slate-400">#' + escapeHtml(t.bill_no) + '</span>' : ''}</td>
+              <td class="px-3 py-2 text-slate-500">${escapeHtml(t.purpose || '-')}</td>
+              <td class="px-3 py-2 text-slate-500">${escapeHtml(t.entered_by || '')}</td>
+              <td class="px-3 py-2 text-center">
+                <button type="button" onclick="window.__stkDeleteTxn('${escapeHtml(t.id)}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">Undo</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function stkRenderUsers() {
+        const pend = stkState.users.filter((u) => String(u.status || '').toLowerCase() === 'pending');
+        const pCard = document.getElementById('stk-pending-users-card');
+        pCard.classList.toggle('hidden', pend.length === 0);
+        document.getElementById('stk-pending-card-count').textContent = String(pend.length);
+        document.getElementById('stk-pending-users-list').innerHTML = pend.map((u) => `
+          <div class="bg-white rounded-xl p-3 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="font-extrabold text-sm text-slate-800">${escapeHtml(u.full_name)} <span class="text-xs font-semibold text-slate-500">(@${escapeHtml(u.username)})</span></p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(u.phone || '')} ${escapeHtml(u.email || '')}</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="window.__stkUserAction('approve', '${escapeHtml(u.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Approve</button>
+              <button type="button" onclick="window.__stkUserAction('delete', '${escapeHtml(u.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold">Reject</button>
+            </div>
+          </div>
+        `).join('');
+
+        const tbody = document.getElementById('stk-users-tbody');
+        if (!stkState.users.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400 font-bold">No user data available.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = stkState.users.map((u) => {
+          const isAdm = u.role === 'admin';
+          const tabsText = isAdm ? 'All (Admin)' : (Array.isArray(u.allowed_tabs) && u.allowed_tabs.length ? u.allowed_tabs.join(', ') : 'Standard 5 tabs');
+          const stClass = u.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : (u.status === 'Pending' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700');
+          return `
+            <tr>
+              <td class="px-3 py-2"><p class="font-extrabold text-slate-800">${escapeHtml(u.full_name)}</p><p class="text-[11px] text-slate-500">${escapeHtml(u.role_label || '')}</p></td>
+              <td class="px-3 py-2 font-mono text-xs">${escapeHtml(u.username)}</td>
+              <td class="px-3 py-2 text-[11px] font-semibold text-slate-600">${escapeHtml(tabsText)}</td>
+              <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stClass}">${escapeHtml(u.status || 'Active')}</span></td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">
+                <button type="button" onclick="window.__stkEditUser('${escapeHtml(u.id)}')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] mr-1">Edit</button>
+                ${!isAdm ? `<button type="button" onclick="window.__stkUserAction('toggle_status', '${escapeHtml(u.id)}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[11px] mr-1">${u.status === 'Active' ? 'Off' : 'On'}</button>` : ''}
+                ${!isAdm ? `<button type="button" onclick="window.__stkUserAction('delete', '${escapeHtml(u.id)}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">Del</button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // ---- Global button handlers for dynamic rows ----
+      window.__stkEditItem = function (id) {
+        const it = stkState.items.find((x) => x.id === id);
+        if (!it) return;
+        document.getElementById('stk-item-modal-title').textContent = 'Edit Stock Item';
+        document.getElementById('stk-itm-id').value = it.id;
+        document.getElementById('stk-itm-name').value = it.name;
+        document.getElementById('stk-itm-cat').value = it.category;
+        document.getElementById('stk-itm-unit').value = it.unit;
+        document.getElementById('stk-itm-open-wrap').classList.add('hidden');
+        document.getElementById('stk-itm-min').value = it.min_stock;
+        document.getElementById('stk-itm-price').value = it.unit_price;
+        document.getElementById('stk-itm-loc').value = it.location || '';
+        document.getElementById('stk-item-modal').classList.remove('hidden');
+      };
+
+      window.__stkDeleteItem = async function (id) {
+        if (!confirm('Delete this stock item? (Existing transaction logs stay intact.)')) return;
+        try {
+          const res = await runGas('apiStockDeleteItem', stkState.auth, id);
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Item deleted.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      window.__stkDeleteTxn = async function (id) {
+        if (!confirm('Delete this transaction and reverse the stock quantity?')) return;
+        try {
+          const res = await runGas('apiStockDeleteTxn', stkState.auth, id);
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Transaction reversed.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      window.__stkEditUser = function (id) {
+        const u = stkState.users.find((x) => x.id === id);
+        if (!u) return;
+        document.getElementById('stk-user-modal-title').textContent = 'Edit Stock User';
+        document.getElementById('stk-usr-id').value = u.id;
+        document.getElementById('stk-usr-name').value = u.full_name;
+        document.getElementById('stk-usr-role').value = u.role_label || '';
+        document.getElementById('stk-usr-phone').value = u.phone || '';
+        document.getElementById('stk-usr-username').value = u.username;
+        document.getElementById('stk-usr-username').disabled = true;
+        document.getElementById('stk-usr-password').value = '';
+        document.getElementById('stk-usr-password').placeholder = 'Leave blank to keep';
+        const allowed = Array.isArray(u.allowed_tabs) && u.allowed_tabs.length ? u.allowed_tabs : ['dashboard', 'items', 'stockin', 'stockout', 'reports', 'requests', 'assets'];
+        document.querySelectorAll('input[name="stk-usr-tab"]').forEach((cb) => {
+          cb.checked = u.role === 'admin' ? true : allowed.includes(cb.value);
+        });
+        document.getElementById('stk-user-modal').classList.remove('hidden');
+      };
+
+      window.__stkUserAction = async function (action, id) {
+        if (action === 'delete' && !confirm('Delete this Stock user?')) return;
+        try {
+          const res = await runGas('apiStockManageUser', stkState.auth, action, { id });
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderNavAndAccess();
+          stkRenderUsers();
+          showToast(res.message || 'Updated.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      // ---- Event Listeners ----
+      document.getElementById('stk-toggle-pwd')?.addEventListener('click', () => {
+        const inp = document.getElementById('stk-login-password');
+        const btn = document.getElementById('stk-toggle-pwd');
+        if (inp.type === 'password') { inp.type = 'text'; btn.textContent = 'Hide'; }
+        else { inp.type = 'password'; btn.textContent = 'Show'; }
+      });
+
+      document.getElementById('stk-login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('stk-login-error');
+        errBox.classList.add('hidden');
+        const u = document.getElementById('stk-login-username').value.trim();
+        const p = document.getElementById('stk-login-password').value;
+        const btn = document.getElementById('stk-login-btn');
+        btn.disabled = true; btn.textContent = 'Signing in...';
+        try {
+          const res = await runGas('apiStockLogin', u, p);
+          if (!res || !res.ok) {
+            errBox.textContent = res?.error || 'Login failed.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          stkState.auth = { username: u, password: p };
+          stkState.popupShownKey = '';
+          stkApplyBootstrap(res.bootstrap);
+          stkOpenPortal();
+        } catch (err) {
+          errBox.textContent = err.message || String(err);
+          errBox.classList.remove('hidden');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Sign In to Stock Portal';
+        }
+      });
+
+      document.getElementById('btn-open-stk-register')?.addEventListener('click', () => {
+        document.getElementById('stk-reg-msg').classList.add('hidden');
+        document.getElementById('stk-register-form').reset();
+        document.getElementById('stk-register-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('stk-register-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgEl = document.getElementById('stk-reg-msg');
+        msgEl.classList.add('hidden');
+        const payload = {
+          full_name: document.getElementById('stk-reg-name').value.trim(),
+          phone: document.getElementById('stk-reg-phone').value.trim(),
+          email: document.getElementById('stk-reg-email').value.trim(),
+          username: document.getElementById('stk-reg-username').value.trim(),
+          password: document.getElementById('stk-reg-password').value
+        };
+        try {
+          const res = await runGas('apiStockRegister', payload);
+          msgEl.className = 'rounded-xl px-3 py-2 text-xs font-bold bg-amber-50 border border-amber-300 text-amber-900';
+          msgEl.textContent = res.message || STK_PENDING_MSG;
+          msgEl.classList.remove('hidden');
+        } catch (err) {
+          msgEl.className = 'rounded-xl px-3 py-2 text-xs font-bold bg-rose-50 border border-rose-200 text-rose-700';
+          msgEl.textContent = err.message || String(err);
+          msgEl.classList.remove('hidden');
+        }
+      });
+
+      // Capture-phase guard for Pending users inside #stock-view
+      document.getElementById('stock-view')?.addEventListener('click', (e) => {
+        if (!stkState.pendingApproval) return;
+        const allowedBtn = e.target.closest('#stk-logout-btn, #stk-refresh-btn');
+        if (allowedBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showToast(STK_PENDING_MSG, 'error');
+      }, true);
+      document.getElementById('stock-view')?.addEventListener('submit', (e) => {
+        if (!stkState.pendingApproval) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showToast(STK_PENDING_MSG, 'error');
+      }, true);
+
+      document.querySelectorAll('[data-stk-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stkState.activeTab = btn.getAttribute('data-stk-tab');
+          stkRenderNavAndAccess();
+        });
+      });
+
+      document.getElementById('stk-pending-goto-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-pending-admin-modal').classList.add('hidden');
+        stkState.activeTab = 'users';
+        stkRenderNavAndAccess();
+      });
+
+      document.getElementById('stk-refresh-btn')?.addEventListener('click', async () => {
+        if (!stkState.auth) return;
+        try {
+          const res = await runGas('apiStockGetBootstrap', stkState.auth);
+          stkApplyBootstrap(res.bootstrap);
+          document.getElementById('stk-pending-banner').classList.toggle('hidden', !stkState.pendingApproval);
+          stkRenderNavAndAccess();
+          stkRenderAll();
+          stkCheckAdminPendingPopup();
+          showToast(stkState.pendingApproval ? STK_PENDING_MSG : 'Stock data synced!');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      document.getElementById('stk-logout-btn')?.addEventListener('click', () => {
+        stkState.auth = null; stkState.user = null; stkState.popupShownKey = '';
+        stkState.categories = []; stkState.items = []; stkState.txns = []; stkState.requisitions = []; stkState.assets = []; stkState.users = [];
+        document.getElementById('stock-view').classList.add('hidden');
+        document.getElementById('stock-view').classList.remove('flex');
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('stk-login-password').value = '';
+        setLoginPortal('stock');
+      });
+
+      // Change own password
+      document.getElementById('stk-pwd-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-pwd-form').reset();
+        document.getElementById('stk-pwd-modal').classList.remove('hidden');
+      });
+      document.getElementById('stk-pwd-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById('stk-new-pwd').value;
+        const p2 = document.getElementById('stk-new-pwd2').value;
+        if (p1 !== p2) { showToast('Passwords do not match.', 'error'); return; }
+        try {
+          const res = await runGas('apiStockManageUser', stkState.auth, 'change_own_password', { new_password: p1 });
+          stkState.auth.password = res.new_password || p1;
+          document.getElementById('stk-pwd-modal').classList.add('hidden');
+          showToast(res.message || 'Password updated!');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      // Category & Item filters
+      document.getElementById('stk-item-search')?.addEventListener('input', stkRenderItemsTable);
+      document.getElementById('stk-item-cat-filter')?.addEventListener('change', stkRenderItemsTable);
+      document.getElementById('stk-item-low-only')?.addEventListener('change', stkRenderItemsTable);
+      document.getElementById('stk-in-item')?.addEventListener('change', () => stkUpdateItemHint('in'));
+      document.getElementById('stk-out-item')?.addEventListener('change', () => stkUpdateItemHint('out'));
+
+      document.getElementById('stk-add-cat-btn')?.addEventListener('click', async () => {
+        const inp = document.getElementById('stk-new-cat-input');
+        const name = inp.value.trim();
+        if (!name) return;
+        try {
+          const res = await runGas('apiStockAddCategory', stkState.auth, name);
+          inp.value = '';
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Category added.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      document.getElementById('stk-open-add-item-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-item-modal-title').textContent = 'Add Stock Item';
+        document.getElementById('stk-item-form').reset();
+        document.getElementById('stk-itm-id').value = '';
+        document.getElementById('stk-itm-unit').value = 'pcs';
+        document.getElementById('stk-itm-min').value = '5';
+        document.getElementById('stk-itm-open-wrap').classList.remove('hidden');
+        document.getElementById('stk-item-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('stk-item-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          id: document.getElementById('stk-itm-id').value,
+          name: document.getElementById('stk-itm-name').value.trim(),
+          category: document.getElementById('stk-itm-cat').value,
+          unit: document.getElementById('stk-itm-unit').value.trim(),
+          opening_stock: Number(document.getElementById('stk-itm-open').value || 0),
+          min_stock: Number(document.getElementById('stk-itm-min').value || 0),
+          unit_price: Number(document.getElementById('stk-itm-price').value || 0),
+          location: document.getElementById('stk-itm-loc').value.trim()
+        };
+        try {
+          const res = await runGas('apiStockSaveItem', stkState.auth, payload);
+          document.getElementById('stk-item-modal').classList.add('hidden');
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Item saved.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      // Stock In / Out forms
+      document.getElementById('stk-in-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          type: 'IN',
+          date: document.getElementById('stk-in-date').value,
+          item_id: document.getElementById('stk-in-item').value,
+          qty: Number(document.getElementById('stk-in-qty').value),
+          unit_price: document.getElementById('stk-in-price').value,
+          party: document.getElementById('stk-in-party').value.trim(),
+          bill_no: document.getElementById('stk-in-bill').value.trim(),
+          purpose: document.getElementById('stk-in-notes').value.trim()
+        };
+        try {
+          const res = await runGas('apiStockRecordTxn', stkState.auth, payload);
+          document.getElementById('stk-in-qty').value = '';
+          const _pEl = document.getElementById('stk-in-price'); _pEl.value = ''; delete _pEl.dataset.lastItemId;
+          document.getElementById('stk-in-bill').value = '';
+          document.getElementById('stk-in-notes').value = '';
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Stock In recorded.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      document.getElementById('stk-out-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          type: document.getElementById('stk-out-type').value,
+          date: document.getElementById('stk-out-date').value,
+          item_id: document.getElementById('stk-out-item').value,
+          qty: Number(document.getElementById('stk-out-qty').value),
+          party: document.getElementById('stk-out-party').value.trim(),
+          purpose: document.getElementById('stk-out-notes').value.trim()
+        };
+        try {
+          const res = await runGas('apiStockRecordTxn', stkState.auth, payload);
+          document.getElementById('stk-out-qty').value = '';
+          document.getElementById('stk-out-notes').value = '';
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Stock Out recorded.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      // Reports filter & Export
+      ['stk-rep-type', 'stk-rep-from', 'stk-rep-to', 'stk-rep-search'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', stkRenderReports);
+        document.getElementById(id)?.addEventListener('change', stkRenderReports);
+      });
+
+      document.getElementById('stk-export-xlsx-btn')?.addEventListener('click', () => {
+        if (typeof XLSX === 'undefined') { showToast('Excel library not loaded yet.', 'error'); return; }
+        const wb = XLSX.utils.book_new();
+        const itemRows = stkState.items.map((it) => ({
+          ID: it.id, Name: it.name, Category: it.category, Unit: it.unit,
+          Current_Stock: it.current_stock, Min_Stock: it.min_stock,
+          Unit_Price: it.unit_price, Value: Number(it.current_stock || 0) * Number(it.unit_price || 0),
+          Location: it.location || ''
+        }));
+        const txnRows = stkGetFilteredTxns().map((t) => ({
+          Date: t.date, Type: t.type, Item: t.item_name, Category: t.category,
+          Qty: t.qty, Unit: t.unit, Unit_Price: t.unit_price, Total_Amount: t.total_amount,
+          Party: t.party || '', Bill_No: t.bill_no || '', Purpose: t.purpose || '', Entered_By: t.entered_by || ''
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemRows.length ? itemRows : [{ Info: 'No items' }]), 'Current_Stock');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txnRows.length ? txnRows : [{ Info: 'No transactions' }]), 'Transactions');
+        const reqRows = stkState.requisitions.map((r) => ({ Date: r.date, Item: r.item_name, Qty: r.qty, Unit: r.unit, Requested_By: r.requested_by, Dept: r.dept, Urgency: r.urgency, Status: r.status, Purpose: r.purpose || '' }));
+        const astRows = stkState.assets.map((a) => ({ Tag: a.tag_code, Name: a.name, Category: a.category, Status: a.status, Holder: a.issued_to || '', Issue_Date: a.issue_date || '', Due_Date: a.due_date || '', Condition: a.condition || '' }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(reqRows.length ? reqRows : [{ Info: 'No requisitions' }]), 'Requisitions');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(astRows.length ? astRows : [{ Info: 'No assets' }]), 'Returnable_Assets');
+        XLSX.writeFile(wb, `BKU_Stock_Report_${stkToday()}.xlsx`);
+        showToast('Excel report downloaded!');
+      });
+
+      document.getElementById('stk-export-json-btn')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), categories: stkState.categories, items: stkState.items, txns: stkState.txns, requisitions: stkState.requisitions, assets: stkState.assets }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `BKU_Stock_Backup_${stkToday()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('JSON backup downloaded!');
+      });
+
+      // Add/Edit Stock User
+      document.getElementById('stk-open-add-user-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-user-modal-title').textContent = 'Add Stock User';
+        document.getElementById('stk-user-form').reset();
+        document.getElementById('stk-usr-id').value = '';
+        document.getElementById('stk-usr-username').disabled = false;
+        document.getElementById('stk-usr-password').placeholder = 'Password (4+ chars) *';
+        document.querySelectorAll('input[name="stk-usr-tab"]').forEach((cb) => {
+          cb.checked = (cb.value !== 'users');
+        });
+        document.getElementById('stk-user-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('stk-user-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('stk-usr-id').value;
+        const checkedTabs = Array.from(document.querySelectorAll('input[name="stk-usr-tab"]:checked')).map((c) => c.value);
+        const payload = {
+          id: editId,
+          full_name: document.getElementById('stk-usr-name').value.trim(),
+          role_label: document.getElementById('stk-usr-role').value.trim() || 'Stock User',
+          phone: document.getElementById('stk-usr-phone').value.trim(),
+          username: document.getElementById('stk-usr-username').value.trim(),
+          password: document.getElementById('stk-usr-password').value,
+          allowed_tabs: checkedTabs
+        };
+        try {
+          const res = await runGas('apiStockManageUser', stkState.auth, editId ? 'edit' : 'add', payload);
+          document.getElementById('stk-user-modal').classList.add('hidden');
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderNavAndAccess();
+          stkRenderUsers();
+          showToast(res.message || 'User saved.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      // ==================== PHASE 2 FUNCTIONS (v55) ====================
+      function stkRenderRequests() {
+        const tbody = document.getElementById('stk-req-tbody');
+        if (!tbody) return;
+        const rows = stkState.requisitions;
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-8 text-center text-slate-400 font-bold">No staff requisitions yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((r) => {
+          const stCls = r.status === 'Issued' ? 'bg-emerald-100 text-emerald-800'
+            : (r.status === 'Approved' ? 'bg-sky-100 text-sky-800'
+            : (r.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900'));
+          const urg = r.urgency === 'Urgent' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">URGENT</span>' : '';
+          return `
+            <tr>
+              <td class="px-3 py-2 font-semibold whitespace-nowrap">${escapeHtml(r.date || '')}</td>
+              <td class="px-3 py-2"><p class="font-extrabold text-slate-800">${escapeHtml(r.item_name)} ${urg}</p><p class="text-[11px] font-bold text-emerald-700">${r.qty} ${escapeHtml(r.unit || 'pcs')}</p></td>
+              <td class="px-3 py-2"><p class="font-bold text-slate-700">${escapeHtml(r.requested_by || '')}</p><p class="text-[11px] text-slate-500">${escapeHtml(r.dept || '')}</p></td>
+              <td class="px-3 py-2 text-slate-600">${escapeHtml(r.purpose || '-')}</td>
+              <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stCls}">${escapeHtml(r.status)}</span></td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">
+                ${r.status === 'Pending' ? `<button type="button" onclick="window.__stkReqAction('${escapeHtml(r.id)}','approve')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] mr-1">Approve</button>` : ''}
+                ${(r.status === 'Pending' || r.status === 'Approved') && r.item_id ? `<button type="button" onclick="window.__stkReqAction('${escapeHtml(r.id)}','issue')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] mr-1">Issue</button>` : ''}
+                ${r.status === 'Pending' ? `<button type="button" onclick="window.__stkReqAction('${escapeHtml(r.id)}','reject')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-[11px] mr-1">Reject</button>` : ''}
+                <button type="button" onclick="window.__stkReqAction('${escapeHtml(r.id)}','delete')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">Del</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function stkRenderAssets() {
+        const tbody = document.getElementById('stk-ast-tbody');
+        if (!tbody) return;
+        const today = stkToday();
+        const enriched = stkState.assets.map((a) => {
+          const isOverdue = a.status === 'Issued' && a.due_date && a.due_date < today;
+          return { ...a, effStatus: isOverdue ? 'Overdue' : (a.status || 'Available') };
+        });
+        document.getElementById('stk-ast-kpi-total').textContent = String(enriched.length);
+        document.getElementById('stk-ast-kpi-avail').textContent = String(enriched.filter((a) => a.effStatus === 'Available').length);
+        document.getElementById('stk-ast-kpi-issued').textContent = String(enriched.filter((a) => a.effStatus === 'Issued' || a.effStatus === 'Overdue').length);
+        document.getElementById('stk-ast-kpi-overdue').textContent = String(enriched.filter((a) => a.effStatus === 'Overdue').length);
+
+        const flt = document.getElementById('stk-ast-filter').value;
+        const q = (document.getElementById('stk-ast-search').value || '').toLowerCase().trim();
+        const rows = enriched.filter((a) => {
+          if (flt && a.effStatus !== flt) return false;
+          if (q && !(String(a.name + ' ' + a.tag_code + ' ' + a.issued_to).toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-8 text-center text-slate-400 font-bold">No returnable assets found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map((a) => {
+          const stCls = a.effStatus === 'Available' ? 'bg-emerald-100 text-emerald-800'
+            : (a.effStatus === 'Overdue' ? 'bg-rose-600 text-white' : 'bg-sky-100 text-sky-800');
+          return `
+            <tr class="${a.effStatus === 'Overdue' ? 'bg-rose-50/70' : ''}">
+              <td class="px-3 py-2"><p class="font-extrabold text-slate-800">${escapeHtml(a.name)}</p><p class="font-mono text-[10px] text-slate-500">${escapeHtml(a.tag_code || '')}</p></td>
+              <td class="px-3 py-2 text-slate-600 font-semibold">${escapeHtml(a.category || '')}</td>
+              <td class="px-3 py-2 font-bold text-slate-700">${escapeHtml(a.issued_to || '-')}</td>
+              <td class="px-3 py-2 text-[11px] text-slate-600">${escapeHtml(a.issue_date || '-')} ${a.due_date ? '&rarr; <b>' + escapeHtml(a.due_date) + '</b>' : ''}</td>
+              <td class="px-3 py-2 text-slate-600">${escapeHtml(a.condition || 'Good')}</td>
+              <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stCls}">${escapeHtml(a.effStatus)}</span></td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">
+                ${a.issued_to ? `<button type="button" onclick="window.__stkReturnAsset('${escapeHtml(a.id)}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] mr-1">Return</button>` : ''}
+                <button type="button" onclick="window.__stkEditAsset('${escapeHtml(a.id)}')" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] mr-1">Edit</button>
+                <button type="button" onclick="window.__stkDeleteAsset('${escapeHtml(a.id)}')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px]">Del</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function stkRenderVendorHistory() {
+        const tbody = document.getElementById('stk-vendor-tbody');
+        if (!tbody) return;
+        const map = {};
+        stkState.txns.filter((t) => t.type === 'IN' && Number(t.unit_price) > 0).forEach((t) => {
+          const k = t.item_name || t.item_id;
+          if (!map[k]) map[k] = { name: k, prices: [], vendors: new Set(), lastDate: '', lastPrice: 0 };
+          const p = Number(t.unit_price);
+          map[k].prices.push(p);
+          if (t.party) map[k].vendors.add(t.party);
+          if (!map[k].lastDate || String(t.date || '') >= map[k].lastDate) {
+            map[k].lastDate = String(t.date || '');
+            map[k].lastPrice = p;
+          }
+        });
+        const list = Object.values(map);
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-6 text-center text-slate-400 font-bold">Record Stock In entries with Unit Price to see vendor comparisons.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map((m) => {
+          const mn = Math.min(...m.prices);
+          const mx = Math.max(...m.prices);
+          const avg = m.prices.reduce((a, b) => a + b, 0) / m.prices.length;
+          return `
+            <tr>
+              <td class="px-3 py-2 font-extrabold text-slate-800">${escapeHtml(m.name)}</td>
+              <td class="px-3 py-2 text-right font-black text-teal-700">${m.lastPrice.toFixed(2)}</td>
+              <td class="px-3 py-2 text-right font-bold text-emerald-700">${mn.toFixed(2)}</td>
+              <td class="px-3 py-2 text-right font-bold text-rose-600">${mx.toFixed(2)}</td>
+              <td class="px-3 py-2 text-right text-slate-600">${avg.toFixed(2)}</td>
+              <td class="px-3 py-2 text-slate-600">${escapeHtml(Array.from(m.vendors).join(', ') || '-')}</td>
+              <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHtml(m.lastDate)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.__stkReqAction = async function (id, decision) {
+        if (decision === 'delete' && !confirm('Delete this requisition?')) return;
+        if (decision === 'issue' && !confirm('Issue this item and deduct quantity from stock?')) return;
+        try {
+          const res = await runGas('apiStockProcessRequisition', stkState.auth, id, decision, '');
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderNavAndAccess();
+          stkRenderAll();
+          showToast(res.message || 'Updated.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      window.__stkEditAsset = function (id) {
+        const a = stkState.assets.find((x) => x.id === id);
+        if (!a) return;
+        document.getElementById('stk-asset-modal-title').textContent = 'Edit / Issue Asset';
+        document.getElementById('stk-ast-id').value = a.id;
+        document.getElementById('stk-ast-name').value = a.name;
+        document.getElementById('stk-ast-tag').value = a.tag_code || '';
+        document.getElementById('stk-ast-cat').value = a.category || 'Equipment';
+        document.getElementById('stk-ast-holder').value = a.issued_to || '';
+        document.getElementById('stk-ast-cond').value = a.condition || 'Good';
+        document.getElementById('stk-ast-issue-date').value = a.issue_date || stkToday();
+        document.getElementById('stk-ast-due-date').value = a.due_date || '';
+        document.getElementById('stk-ast-notes').value = a.notes || '';
+        document.getElementById('stk-asset-modal').classList.remove('hidden');
+      };
+
+      window.__stkReturnAsset = async function (id) {
+        if (!confirm('Mark this asset as Returned & Available?')) return;
+        try {
+          const res = await runGas('apiStockReturnAsset', stkState.auth, id, 'Good', '');
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Asset returned!');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      window.__stkDeleteAsset = async function (id) {
+        if (!confirm('Delete this returnable asset record?')) return;
+        try {
+          const res = await runGas('apiStockDeleteAsset', stkState.auth, id);
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Asset deleted.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      };
+
+      window.__stkShowQR = function (itemId) {
+        const it = stkState.items.find((x) => x.id === itemId);
+        if (!it) return;
+        document.getElementById('stk-qr-name').textContent = it.name;
+        document.getElementById('stk-qr-code').textContent = it.id;
+        document.getElementById('stk-qr-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(it.id);
+        document.getElementById('stk-qr-modal').classList.remove('hidden');
+      };
+
+      document.getElementById('stk-qr-print-btn')?.addEventListener('click', () => {
+        const area = document.getElementById('stk-qr-print-area').innerHTML;
+        const w = window.open('', '_blank', 'width=360,height=420');
+        if (!w) { showToast('Popup blocked! Allow popups to print QR label.', 'error'); return; }
+        w.document.write('<html><body style="text-align:center;font-family:sans-serif;padding:24px;">' + area + '<script>var printed=false;function go(){if(printed)return;printed=true;window.print();}var im=document.querySelector("img");if(im&&!im.complete){im.onload=go;im.onerror=go;setTimeout(go,1500);}else{setTimeout(go,200);}<\/script></body></html>');
+        w.document.close();
+      });
+
+      document.getElementById('stk-scan-btn')?.addEventListener('click', () => {
+        const code = prompt('Scan or enter Item ID / Name (USB barcode scanners type directly here):');
+        if (!code) return;
+        const q = code.trim().toLowerCase();
+        const found = stkState.items.find((it) => it.id.toLowerCase() === q);
+        document.getElementById('stk-item-search').value = found ? found.name : code.trim();
+        stkRenderItemsTable();
+        if (found) showToast(`Found: ${found.name} (${found.current_stock} ${found.unit})`);
+      });
+
+      document.getElementById('stk-req-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          item_id: document.getElementById('stk-req-item').value,
+          item_name: document.getElementById('stk-req-custom-name').value.trim(),
+          qty: Number(document.getElementById('stk-req-qty').value),
+          requested_by: document.getElementById('stk-req-by').value.trim(),
+          dept: document.getElementById('stk-req-dept').value.trim(),
+          urgency: document.getElementById('stk-req-urgency').value,
+          purpose: document.getElementById('stk-req-purpose').value.trim()
+        };
+        try {
+          const res = await runGas('apiStockSaveRequisition', stkState.auth, payload);
+          document.getElementById('stk-req-form').reset();
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderNavAndAccess();
+          stkRenderAll();
+          showToast(res.message || 'Requisition submitted!');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      document.getElementById('stk-open-add-asset-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-asset-modal-title').textContent = 'Add Returnable Asset';
+        document.getElementById('stk-asset-form').reset();
+        document.getElementById('stk-ast-id').value = '';
+        document.getElementById('stk-ast-cat').value = 'Equipment';
+        document.getElementById('stk-ast-issue-date').value = stkToday();
+        document.getElementById('stk-asset-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('stk-asset-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          id: document.getElementById('stk-ast-id').value,
+          name: document.getElementById('stk-ast-name').value.trim(),
+          tag_code: document.getElementById('stk-ast-tag').value.trim(),
+          category: document.getElementById('stk-ast-cat').value.trim(),
+          issued_to: document.getElementById('stk-ast-holder').value.trim(),
+          condition: document.getElementById('stk-ast-cond').value,
+          issue_date: document.getElementById('stk-ast-issue-date').value,
+          due_date: document.getElementById('stk-ast-due-date').value,
+          notes: document.getElementById('stk-ast-notes').value.trim()
+        };
+        try {
+          const res = await runGas('apiStockSaveAsset', stkState.auth, payload);
+          document.getElementById('stk-asset-modal').classList.add('hidden');
+          stkApplyBootstrap(res.bootstrap);
+          stkRenderAll();
+          showToast(res.message || 'Asset saved.');
+        } catch (err) { showToast(err.message || String(err), 'error'); }
+      });
+
+      document.getElementById('stk-ast-filter')?.addEventListener('change', stkRenderAssets);
+      document.getElementById('stk-ast-search')?.addEventListener('input', stkRenderAssets);
+
+      // Stock Voice Command
+      let stkActiveVoiceRec = null;
+      function startStockVoice(lang) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const st = document.getElementById('stk-voice-status');
+        if (!SR) { showToast('Voice recognition not supported in this browser.', 'error'); return; }
+        if (stkActiveVoiceRec) { try { stkActiveVoiceRec.abort(); } catch (_) {} stkActiveVoiceRec = null; }
+        st.textContent = 'Listening (' + lang + ')...';
+        st.classList.remove('hidden');
+        const rec = new SR();
+        stkActiveVoiceRec = rec;
+        rec.lang = lang;
+        rec.interimResults = false;
+        const goTab = (tab) => {
+          if (!stkAllowedTabs().includes(tab)) { showToast('Access denied for ' + tab + ' tab.', 'error'); return false; }
+          stkState.activeTab = tab;
+          stkRenderNavAndAccess();
+          document.getElementById('stk-voice-modal')?.classList.add('hidden');
+          return true;
+        };
+        rec.onresult = (ev) => {
+          const text = (ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) ? ev.results[0][0].transcript.trim() : '';
+          st.textContent = 'Heard: "' + text + '"';
+          const low = text.toLowerCase();
+          if (low.includes('request')) { goTab('requests'); return; }
+          if (low.includes('asset')) { goTab('assets'); return; }
+          if (low.includes('report')) { goTab('reports'); return; }
+          if (low.includes('low stock')) {
+            if (goTab('items')) {
+              document.getElementById('stk-item-low-only').checked = true;
+              stkRenderItemsTable();
+            }
+            return;
+          }
+          const m = low.match(/(?:stock\s+)?(in|out)\s+(\d+(?:\.\d+)?)\s+(.+)/);
+          if (m) {
+            const mode = m[1], qty = m[2], qItem = m[3].trim();
+            const targetTab = mode === 'in' ? 'stockin' : 'stockout';
+            if (!goTab(targetTab)) return;
+            const found = stkState.items.find((it) => it.name.toLowerCase().includes(qItem) || qItem.includes(it.name.toLowerCase()));
+            if (found) {
+              document.getElementById(mode === 'in' ? 'stk-in-item' : 'stk-out-item').value = found.id;
+              document.getElementById(mode === 'in' ? 'stk-in-qty' : 'stk-out-qty').value = qty;
+              stkUpdateItemHint(mode);
+              showToast(`Prefilled Stock ${mode.toUpperCase()}: ${qty} ${found.unit} of ${found.name}`);
+            } else {
+              showToast(`Item "${qItem}" not matched. Select item manually.`, 'error');
+            }
+          }
+        };
+        rec.onerror = (e) => { st.textContent = 'Error: ' + e.error; };
+        rec.onend = () => { if (stkActiveVoiceRec === rec) stkActiveVoiceRec = null; };
+        rec.start();
+      }
+      document.getElementById('stk-voice-btn')?.addEventListener('click', () => {
+        document.getElementById('stk-voice-status').classList.add('hidden');
+        document.getElementById('stk-voice-modal').classList.remove('hidden');
+      });
+      document.getElementById('stk-voice-start-en')?.addEventListener('click', () => startStockVoice('en-IN'));
+      document.getElementById('stk-voice-start-ta')?.addEventListener('click', () => startStockVoice('ta-IN'));
+    })();
+  </script>
 </body>
 </html>
