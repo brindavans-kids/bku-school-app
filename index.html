@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=56"></script>
+  <script src="firebase-backend.js?v=57"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
             </p>
           </div>
         </div>
@@ -941,7 +941,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
             </p>
           </div>
         </div>
@@ -6255,108 +6255,6 @@
           </div>
         </div>
       
-  <!-- Pending Approval Block Modal (For unapproved users clicking anything) -->
-  <div id="mk-pending-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 space-y-4 text-center">
-      <div class="text-4xl">&#9203;</div>
-      <h3 class="text-lg font-extrabold text-amber-950">Admin Approval Required</h3>
-      <p class="text-sm font-bold text-slate-700 leading-relaxed">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
-      <div class="flex justify-center gap-2 pt-1">
-        <button type="button" id="mk-pending-alert-ok" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold shadow">OK</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Admin Popup: New user waiting for approve -->
-  <div id="mk-admin-pending-popup" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-400 space-y-4">
-      <div class="flex items-center gap-3">
-        <span class="text-3xl">&#128276;</span>
-        <div>
-          <h3 class="text-lg font-extrabold text-rose-950">New user waiting for approve</h3>
-          <p class="text-xs font-semibold text-slate-600">New registration request(s) need your approval in Teachers Control.</p>
-        </div>
-      </div>
-      <div id="mk-admin-pending-popup-list" class="max-h-48 overflow-y-auto space-y-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3"></div>
-      <div class="flex flex-wrap justify-end gap-2 pt-1">
-        <button type="button" id="mk-admin-pending-later" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Later</button>
-        <button type="button" id="mk-admin-pending-goto" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-extrabold shadow">Go to Teachers Control &amp; Approve</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Voice Command Guide Modal (Shown when clicking Mic; closing it starts Voice Command!) -->
-  <div id="bku-voice-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-2 border-fuchsia-300 overflow-hidden">
-      <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white px-5 py-3.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl">&#127908;</span>
-          <div>
-            <h3 class="text-base font-extrabold leading-tight">Voice Command Guide</h3>
-            <p class="text-[11px] text-fuchsia-100 font-semibold">How to speak commands &bull; Close to start Mic</p>
-          </div>
-        </div>
-        <button id="bku-vg-close-start" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-lg font-extrabold flex items-center justify-center" title="Close &amp; Start Mic">&times;</button>
-      </div>
-      <div class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto text-xs sm:text-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 px-3 py-2">
-          <span class="font-bold text-fuchsia-950">Language:</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-vlang="en-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm">English (IN)</button>
-            <button type="button" data-vlang="ta-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300">&#2980;&#2990;&#3007;&#2996;&#3021; (Tamil)</button>
-          </div>
-        </div>
-
-        <div id="bku-vg-att-box" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
-          <p class="font-extrabold text-emerald-950 text-xs uppercase">&#9989; Attendance Example Commands</p>
-          <ul class="space-y-1 text-slate-800 font-semibold">
-            <li>&#128483;&#65039; <b>"Roll 5 Absent"</b> &mdash; Roll 5-&#2960; Absent &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"Roll 12 Present"</b> &mdash; Roll 12-&#2960; Present &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"All Present"</b> / <b>"All Absent"</b></li>
-            <li>&#128483;&#65039; <b>"Save Attendance"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
-          </ul>
-        </div>
-
-        <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
-          <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
-          <ul class="space-y-1 text-slate-800 font-semibold">
-            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
-            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
-            <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
-          </ul>
-        </div>
-
-        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
-          <p class="font-extrabold text-sky-950 text-xs uppercase">&#129517; Navigation &amp; Control</p>
-          <p class="text-slate-700 font-semibold text-xs"><b>"Open Class Marksheet"</b> &bull; <b>"Open Mark Entry"</b> &bull; <b>"Open Students"</b> &bull; <b>"Stop Mic"</b></p>
-        </div>
-
-        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950">
-          &#128161; பாதுகாப்பு: குரல் மூலம் மாற்றப்படும் வரிசை உடனே பச்சை நிறத்தில் காட்டும். சரிபார்த்த பின்பே <b>"Save"</b> சொல்லுங்கள் (அல்லது Save பொத்தானை அழுத்துங்கள்). Chrome (Android / PC)-இல் சிறப்பாக வேலை செய்யும்.
-        </div>
-      </div>
-      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <button id="bku-vg-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Cancel</button>
-        <button id="bku-vg-start-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-1.5">&#127908; Close &amp; Start Voice Command</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Floating Live Voice Status Bar (Active when listening) -->
-  <div id="bku-voice-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl rounded-2xl bg-slate-900/95 text-white shadow-2xl border-2 border-fuchsia-400 px-4 py-2.5 flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
-      <div class="min-w-0">
-        <div id="bku-voice-heard" class="text-xs font-extrabold text-fuchsia-200 truncate">Listening... Speak a command (e.g. "Roll 5 Absent")</div>
-        <div id="bku-voice-action" class="text-[11px] font-semibold text-emerald-300 truncate">Ready &bull; Say "Stop Mic" to finish</div>
-      </div>
-    </div>
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="bku-voice-help-btn" type="button" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold" title="Show Commands">?</button>
-      <button id="bku-voice-stop-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow">&#9209; Stop</button>
-    </div>
-  </div>
 </body></html>`;
 
       const frame = document.getElementById('mk-pdf-print-frame');
@@ -6764,7 +6662,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 56;
+    const BKU_APP_VERSION = 57;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -7204,7 +7102,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v56) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v57) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7214,7 +7112,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v56</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
             </p>
           </div>
         </div>
@@ -7866,7 +7764,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v56) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v57) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
@@ -8887,5 +8785,108 @@
       document.getElementById('stk-voice-start-ta')?.addEventListener('click', () => startStockVoice('ta-IN'));
     })();
   </script>
+
+  <!-- Pending Approval Block Modal (For unapproved users clicking anything) -->
+  <div id="mk-pending-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 space-y-4 text-center">
+      <div class="text-4xl">&#9203;</div>
+      <h3 class="text-lg font-extrabold text-amber-950">Admin Approval Required</h3>
+      <p class="text-sm font-bold text-slate-700 leading-relaxed">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
+      <div class="flex justify-center gap-2 pt-1">
+        <button type="button" id="mk-pending-alert-ok" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold shadow">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Popup: New user waiting for approve -->
+  <div id="mk-admin-pending-popup" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-400 space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl">&#128276;</span>
+        <div>
+          <h3 class="text-lg font-extrabold text-rose-950">New user waiting for approve</h3>
+          <p class="text-xs font-semibold text-slate-600">New registration request(s) need your approval in Teachers Control.</p>
+        </div>
+      </div>
+      <div id="mk-admin-pending-popup-list" class="max-h-48 overflow-y-auto space-y-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" id="mk-admin-pending-later" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Later</button>
+        <button type="button" id="mk-admin-pending-goto" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-extrabold shadow">Go to Teachers Control &amp; Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Command Guide Modal (Shown when clicking Mic; closing it starts Voice Command!) -->
+  <div id="bku-voice-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-2 border-fuchsia-300 overflow-hidden">
+      <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white px-5 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">&#127908;</span>
+          <div>
+            <h3 class="text-base font-extrabold leading-tight">Voice Command Guide</h3>
+            <p class="text-[11px] text-fuchsia-100 font-semibold">How to speak commands &bull; Close to start Mic</p>
+          </div>
+        </div>
+        <button id="bku-vg-close-start" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-lg font-extrabold flex items-center justify-center" title="Close &amp; Start Mic">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 px-3 py-2">
+          <span class="font-bold text-fuchsia-950">Language:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-vlang="en-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm">English (IN)</button>
+            <button type="button" data-vlang="ta-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300">&#2980;&#2990;&#3007;&#2996;&#3021; (Tamil)</button>
+          </div>
+        </div>
+
+        <div id="bku-vg-att-box" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-emerald-950 text-xs uppercase">&#9989; Attendance Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 5 Absent"</b> &mdash; Roll 5-&#2960; Absent &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 12 Present"</b> &mdash; Roll 12-&#2960; Present &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"All Present"</b> / <b>"All Absent"</b></li>
+            <li>&#128483;&#65039; <b>"Save Attendance"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
+            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
+            <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
+          <p class="font-extrabold text-sky-950 text-xs uppercase">&#129517; Navigation &amp; Control</p>
+          <p class="text-slate-700 font-semibold text-xs"><b>"Open Class Marksheet"</b> &bull; <b>"Open Mark Entry"</b> &bull; <b>"Open Students"</b> &bull; <b>"Stop Mic"</b></p>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950">
+          &#128161; பாதுகாப்பு: குரல் மூலம் மாற்றப்படும் வரிசை உடனே பச்சை நிறத்தில் காட்டும். சரிபார்த்த பின்பே <b>"Save"</b> சொல்லுங்கள் (அல்லது Save பொத்தானை அழுத்துங்கள்). Chrome (Android / PC)-இல் சிறப்பாக வேலை செய்யும்.
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button id="bku-vg-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Cancel</button>
+        <button id="bku-vg-start-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-1.5">&#127908; Close &amp; Start Voice Command</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Live Voice Status Bar (Active when listening) -->
+  <div id="bku-voice-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl rounded-2xl bg-slate-900/95 text-white shadow-2xl border-2 border-fuchsia-400 px-4 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+      <div class="min-w-0">
+        <div id="bku-voice-heard" class="text-xs font-extrabold text-fuchsia-200 truncate">Listening... Speak a command (e.g. "Roll 5 Absent")</div>
+        <div id="bku-voice-action" class="text-[11px] font-semibold text-emerald-300 truncate">Ready &bull; Say "Stop Mic" to finish</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="bku-voice-help-btn" type="button" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold" title="Show Commands">?</button>
+      <button id="bku-voice-stop-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow">&#9209; Stop</button>
+    </div>
+  </div>
 </body>
 </html>
