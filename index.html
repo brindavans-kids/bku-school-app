@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=57"></script>
+  <script src="firebase-backend.js?v=60"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
             </p>
           </div>
         </div>
@@ -536,7 +536,8 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-indigo-800 uppercase mb-1">Class &amp; Section</label>
-              <select id="att-class-select" class="w-full rounded-xl border-2 border-sky-200 px-3 py-2.5 text-sm font-semibold bg-white focus:border-indigo-500 focus:outline-none"></select>
+              <select id="att-class-select" class="w-full rounded-xl border-2 border-sky-200 px-3 py-2.5 text-sm font-semibold bg-white focus:border-indigo-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"></select>
+              <p id="att-class-lock-hint" class="hidden text-[11px] font-bold text-amber-700 mt-1">&#128274; Clear Teacher Name to change Class.</p>
             </div>
             <div>
               <label class="block text-xs font-bold text-indigo-800 uppercase mb-1">Date</label>
@@ -941,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
             </p>
           </div>
         </div>
@@ -1752,6 +1753,109 @@
     </div>
   </div>
 
+  <!-- Pending Approval Block Modal (For unapproved users clicking anything) -->
+  <div id="mk-pending-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 space-y-4 text-center">
+      <div class="text-4xl">&#9203;</div>
+      <h3 class="text-lg font-extrabold text-amber-950">Admin Approval Required</h3>
+      <p class="text-sm font-bold text-slate-700 leading-relaxed">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
+      <div class="flex justify-center gap-2 pt-1">
+        <button type="button" id="mk-pending-alert-ok" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold shadow">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Popup: New user waiting for approve -->
+  <div id="mk-admin-pending-popup" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-400 space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl">&#128276;</span>
+        <div>
+          <h3 class="text-lg font-extrabold text-rose-950">New user waiting for approve</h3>
+          <p class="text-xs font-semibold text-slate-600">New registration request(s) need your approval in Teachers Control.</p>
+        </div>
+      </div>
+      <div id="mk-admin-pending-popup-list" class="max-h-48 overflow-y-auto space-y-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button type="button" id="mk-admin-pending-later" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Later</button>
+        <button type="button" id="mk-admin-pending-goto" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-extrabold shadow">Go to Teachers Control &amp; Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voice Command Guide Modal (Shown when clicking Mic; closing it starts Voice Command!) -->
+  <div id="bku-voice-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-2 border-fuchsia-300 overflow-hidden">
+      <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white px-5 py-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">&#127908;</span>
+          <div>
+            <h3 class="text-base font-extrabold leading-tight">Voice Command Guide</h3>
+            <p class="text-[11px] text-fuchsia-100 font-semibold">How to speak commands &bull; Close to start Mic</p>
+          </div>
+        </div>
+        <button id="bku-vg-close-start" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-lg font-extrabold flex items-center justify-center" title="Close &amp; Start Mic">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 px-3 py-2">
+          <span class="font-bold text-fuchsia-950">Language:</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-vlang="en-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm">English (IN)</button>
+            <button type="button" data-vlang="ta-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300">&#2980;&#2990;&#3007;&#2996;&#3021; (Tamil)</button>
+          </div>
+        </div>
+
+        <div id="bku-vg-att-box" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-emerald-950 text-xs uppercase">&#9989; Attendance Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 5 Absent"</b> &mdash; Roll 5-&#2960; Absent &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 12 Present"</b> &mdash; Roll 12-&#2960; Present &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"All Present"</b> / <b>"All Absent"</b></li>
+            <li>&#128483;&#65039; <b>"Save Attendance"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
+          <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
+          <ul class="space-y-1 text-slate-800 font-semibold">
+            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
+            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
+            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
+            <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
+          </ul>
+        </div>
+
+        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
+          <p class="font-extrabold text-sky-950 text-xs uppercase">&#129517; Navigation &amp; Control</p>
+          <p class="text-slate-700 font-semibold text-xs"><b>"Open Class Marksheet"</b> &bull; <b>"Open Mark Entry"</b> &bull; <b>"Open Students"</b> &bull; <b>"Stop Mic"</b></p>
+        </div>
+
+        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950">
+          &#128161; பாதுகாப்பு: குரல் மூலம் மாற்றப்படும் வரிசை உடனே பச்சை நிறத்தில் காட்டும். சரிபார்த்த பின்பே <b>"Save"</b> சொல்லுங்கள் (அல்லது Save பொத்தானை அழுத்துங்கள்). Chrome (Android / PC)-இல் சிறப்பாக வேலை செய்யும்.
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button id="bku-vg-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Cancel</button>
+        <button id="bku-vg-start-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-1.5">&#127908; Close &amp; Start Voice Command</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Live Voice Status Bar (Active when listening) -->
+  <div id="bku-voice-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl rounded-2xl bg-slate-900/95 text-white shadow-2xl border-2 border-fuchsia-400 px-4 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+      <div class="min-w-0">
+        <div id="bku-voice-heard" class="text-xs font-extrabold text-fuchsia-200 truncate">Listening... Speak a command (e.g. "Roll 5 Absent")</div>
+        <div id="bku-voice-action" class="text-[11px] font-semibold text-emerald-300 truncate">Ready &bull; Say "Stop Mic" to finish</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="bku-voice-help-btn" type="button" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold" title="Show Commands">?</button>
+      <button id="bku-voice-stop-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow">&#9209; Stop</button>
+    </div>
+  </div>
+
   <script>
     const BKU_LOGO_DATA_URI = "data:image/jpeg;base64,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";
     document.querySelectorAll('.bku-logo-img').forEach((img) => { img.src = BKU_LOGO_DATA_URI; });
@@ -1770,6 +1874,7 @@
       attCache: {},
       bootstrapLoaded: false,
       typedTeacherName: '',
+      justSavedKey: '',
       reportData: null,
       maintenance: { enabled: false, message: '' },
       marksheetMaintenance: { enabled: false, message: '' },
@@ -2040,7 +2145,7 @@
         newStuClass.innerHTML = '<option value="">No classes available</option>';
         editStuClass.innerHTML = '<option value="">No classes available</option>';
       } else {
-        attSel.innerHTML = state.classes.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)} (${c.student_count})</option>`).join('');
+        attSel.innerHTML = '<option value="">-- Select Class &amp; Section --</option>' + state.classes.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)} (${c.student_count})</option>`).join('');
         const clsSimpleOpts = state.classes.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)}</option>`).join('');
         newStuClass.innerHTML = clsSimpleOpts;
         editStuClass.innerHTML = clsSimpleOpts;
@@ -2055,14 +2160,59 @@
       if (prevRep) repClass.value = prevRep;
     }
 
-    function applyAttendanceView(rows, alreadySaved, markedBy) {
+    function formatAttSavedTime(iso) {
+      if (!iso) return '';
+      try {
+        const dt = new Date(iso);
+        if (isNaN(dt.getTime())) return '';
+        return dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
+      } catch (_) { return ''; }
+    }
+
+    function syncAttClassTeacherLock() {
+      const clsSel = document.getElementById('att-class-select');
+      const mbInput = document.getElementById('att-marked-by');
+      const hint = document.getElementById('att-class-lock-hint');
+      if (!clsSel || !mbInput) return;
+      const hasClass = !!clsSel.value;
+      const hasTypedName = !state.attendanceAlreadySaved && mbInput.value.trim().length > 0;
+      // Rule 1: Cannot enter Teacher Name until Class & Section is chosen (or if locked)
+      mbInput.disabled = !hasClass || state.attendanceLocked;
+      if (!hasClass) {
+        mbInput.placeholder = 'Select a Class & Section first';
+      } else if (state.attendanceLocked) {
+        mbInput.placeholder = 'Locked (Already submitted)';
+      } else {
+        mbInput.placeholder = 'Enter Class / 1st Period Teacher Name';
+      }
+      // Rule 2: Once Teacher Name is typed for an unsaved class, lock Class dropdown
+      clsSel.disabled = hasTypedName;
+      if (hint) hint.classList.toggle('hidden', !hasTypedName);
+    }
+
+    function applyAttendanceView(rows, alreadySaved, markedBy, updatedAt = '') {
       state.attendanceRows = rows;
       state.attendanceAlreadySaved = !!alreadySaved;
       state.attendanceLocked = state.attendanceAlreadySaved && state.user?.role !== 'admin';
+      state.attendanceSavedAt = updatedAt || '';
       document.getElementById('att-saved-badge').classList.toggle('hidden', !state.attendanceAlreadySaved);
-      document.getElementById('att-lock-banner').classList.toggle('hidden', !state.attendanceLocked);
+      const lockBanner = document.getElementById('att-lock-banner');
+      const curClsId = document.getElementById('att-class-select')?.value || '';
+      const curAttDt = document.getElementById('att-date-input')?.value || '';
+      const isJustSaved = !!(state.justSavedKey && state.justSavedKey === `${curAttDt}_${curClsId}`);
+      lockBanner.classList.toggle('hidden', !state.attendanceLocked);
+      if (state.attendanceLocked) {
+        const who = markedBy ? ` by ${escapeHtml(markedBy)}` : '';
+        const when = updatedAt ? ` (${escapeHtml(formatAttSavedTime(updatedAt))})` : '';
+        if (isJustSaved) {
+          lockBanner.className = 'rounded-2xl border-2 border-emerald-400 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 shadow-sm';
+          lockBanner.innerHTML = `&#9989; Attendance Submitted Successfully${who}${when}! To edit, contact Admin.`;
+        } else {
+          lockBanner.className = 'rounded-2xl border-2 border-amber-400 bg-amber-50/95 px-4 py-3 text-sm font-semibold text-amber-900 shadow-sm';
+          lockBanner.innerHTML = `&#128274; Attendance already submitted${who}${when}. Only Admin can edit or re-take attendance.`;
+        }
+      }
       const mbInput = document.getElementById('att-marked-by');
-      mbInput.disabled = state.attendanceLocked;
       document.getElementById('att-all-present').disabled = state.attendanceLocked;
       document.getElementById('att-all-absent').disabled = state.attendanceLocked;
       document.getElementById('att-all-present').classList.toggle('opacity-50', state.attendanceLocked);
@@ -2070,8 +2220,10 @@
       if (state.attendanceAlreadySaved && markedBy) {
         mbInput.value = markedBy;
       } else {
+        // Never leak previous class's typed teacher name into another class
         mbInput.value = state.typedTeacherName || '';
       }
+      syncAttClassTeacherLock();
       renderAttendanceList();
     }
 
@@ -2081,7 +2233,15 @@
       const listEl = document.getElementById('att-student-list');
       if (!cid) {
         state.attendanceRows = [];
-        listEl.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Select a Class &amp; Section.</div>';
+        state.attendanceAlreadySaved = false;
+        state.attendanceLocked = false;
+        state.typedTeacherName = '';
+        const mbInput = document.getElementById('att-marked-by');
+        if (mbInput) mbInput.value = '';
+        document.getElementById('att-saved-badge')?.classList.add('hidden');
+        document.getElementById('att-lock-banner')?.classList.add('hidden');
+        listEl.innerHTML = '<div class="p-8 text-center text-sm font-semibold text-indigo-700">Please select a Class &amp; Section first, then enter Teacher Name.</div>';
+        syncAttClassTeacherLock();
         updateAttendanceCounts();
         return;
       }
@@ -2098,7 +2258,7 @@
             name: s.name,
             present: statusMap[s.id] ? (statusMap[s.id] === 'Present') : true,
           }));
-        applyAttendanceView(rows, !!(clsAtt && clsAtt.already_saved), clsAtt ? clsAtt.marked_by : '');
+        applyAttendanceView(rows, !!(clsAtt && clsAtt.already_saved), clsAtt ? clsAtt.marked_by : '', clsAtt ? (clsAtt.updated_at || '') : '');
         return;
       }
 
@@ -2109,9 +2269,10 @@
         state.attCache[attDate][cid] = {
           already_saved: !!data.already_saved,
           marked_by: data.marked_by || '',
+          updated_at: data.updated_at || '',
           status_map: data.status_map || {},
         };
-        applyAttendanceView(data.students || [], !!data.already_saved, data.marked_by || '');
+        applyAttendanceView(data.students || [], !!data.already_saved, data.marked_by || '', data.updated_at || '');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -2174,11 +2335,17 @@
       document.getElementById('att-absent-count').textContent = absent;
       const btn = document.getElementById('att-save-btn');
       if (state.attendanceLocked) {
-        btn.textContent = 'Attendance Submitted (Locked — Admin Only Edit)';
+        const curClsId = document.getElementById('att-class-select')?.value || '';
+        const curAttDt = document.getElementById('att-date-input')?.value || '';
+        const isJustSaved = !!(state.justSavedKey && state.justSavedKey === `${curAttDt}_${curClsId}`);
+        btn.textContent = isJustSaved ? '✓ Attendance Submitted Successfully' : '🔒 Submitted Earlier (Admin Only Edit)';
         btn.disabled = true;
-        btn.classList.add('opacity-50');
+        btn.className = isJustSaved
+          ? 'w-full py-3.5 px-6 rounded-2xl bg-emerald-600 text-white font-extrabold text-sm sm:text-base shadow-xl cursor-default'
+          : 'w-full py-3.5 px-6 rounded-2xl bg-slate-600 text-white font-extrabold text-sm sm:text-base shadow-xl cursor-not-allowed';
         return;
       }
+      btn.className = 'w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:via-indigo-700 hover:to-violet-700 text-white font-extrabold text-sm sm:text-base shadow-xl transition';
       const actionLabel = state.attendanceAlreadySaved && state.user?.role === 'admin' ? 'Update Attendance' : 'Save Attendance';
       btn.textContent = total > 0 ? `${actionLabel} (${present} Present, ${absent} Absent)` : actionLabel;
       btn.disabled = total === 0;
@@ -2222,7 +2389,7 @@
 
       btn.disabled = true;
       btn.classList.add('opacity-60');
-      btn.textContent = 'Saving to Google Sheet...';
+      btn.textContent = 'Saving attendance...';
       try {
         const res = await runGas('apiSaveAttendance', state.auth, {
           class_id: cid,
@@ -2236,10 +2403,13 @@
         state.attCache[attDate][cid] = {
           already_saved: true,
           marked_by: res.marked_by || markedBy || state.user?.display_name || '',
+          updated_at: res.updated_at || new Date().toISOString(),
           status_map: statusMap,
         };
-        applyAttendanceView(state.attendanceRows, true, state.attCache[attDate][cid].marked_by);
-        showToast(`Saved to Google Sheet: ${res.present} Present, ${res.absent} Absent`);
+        state.typedTeacherName = '';
+        state.justSavedKey = `${attDate}_${cid}`;
+        applyAttendanceView(state.attendanceRows, true, state.attCache[attDate][cid].marked_by, state.attCache[attDate][cid].updated_at);
+        showToast(`✅ Attendance Submitted Successfully! (${res.present} Present, ${res.absent} Absent)`);
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
@@ -2804,18 +2974,47 @@
       state.attCache = {};
       state.bootstrapLoaded = false;
       state.typedTeacherName = '';
+      state.justSavedKey = '';
       document.getElementById('app-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('flex');
       document.getElementById('login-view').classList.remove('hidden');
     });
 
     document.getElementById('att-marked-by').addEventListener('input', (e) => {
+      if (!document.getElementById('att-class-select').value) {
+        e.target.value = '';
+        showToast('Please select a Class & Section first.', 'error');
+        syncAttClassTeacherLock();
+        return;
+      }
       if (!state.attendanceAlreadySaved) state.typedTeacherName = e.target.value;
+      syncAttClassTeacherLock();
     });
 
     document.querySelectorAll('.nav-tab, .mob-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-    document.getElementById('att-class-select').addEventListener('change', () => loadAttendance(false));
-    document.getElementById('att-date-input').addEventListener('change', () => loadAttendance(false));
+    let _lastAttClassId = '';
+    document.getElementById('att-class-select').addEventListener('focus', (e) => { _lastAttClassId = e.target.value; });
+    document.getElementById('att-class-select').addEventListener('change', (e) => {
+      const mbVal = (document.getElementById('att-marked-by').value || '').trim();
+      if (!state.attendanceAlreadySaved && mbVal.length > 0 && _lastAttClassId && e.target.value !== _lastAttClassId) {
+        e.target.value = _lastAttClassId;
+        showToast('Clear Teacher Name before changing Class & Section.', 'error');
+        syncAttClassTeacherLock();
+        return;
+      }
+      _lastAttClassId = e.target.value;
+      if (!state.attendanceAlreadySaved) {
+        state.typedTeacherName = '';
+        document.getElementById('att-marked-by').value = '';
+      }
+      loadAttendance(false);
+    });
+    document.getElementById('att-date-input').addEventListener('change', () => {
+      state.typedTeacherName = '';
+      const mb = document.getElementById('att-marked-by');
+      if (mb && !state.attendanceAlreadySaved) mb.value = '';
+      loadAttendance(false);
+    });
     document.getElementById('att-search-input').addEventListener('input', renderAttendanceList);
     document.getElementById('att-all-present').addEventListener('click', () => { if (state.attendanceLocked) return; state.attendanceRows.forEach((s) => (s.present = true)); renderAttendanceList(); });
     document.getElementById('att-all-absent').addEventListener('click', () => { if (state.attendanceLocked) return; state.attendanceRows.forEach((s) => (s.present = false)); renderAttendanceList(); });
@@ -6662,7 +6861,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 57;
+    const BKU_APP_VERSION = 60;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -7102,7 +7301,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v57) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v60) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7112,7 +7311,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v57</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v60</span>
             </p>
           </div>
         </div>
@@ -7764,7 +7963,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v57) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v60) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
@@ -8786,107 +8985,5 @@
     })();
   </script>
 
-  <!-- Pending Approval Block Modal (For unapproved users clicking anything) -->
-  <div id="mk-pending-alert-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-amber-400 space-y-4 text-center">
-      <div class="text-4xl">&#9203;</div>
-      <h3 class="text-lg font-extrabold text-amber-950">Admin Approval Required</h3>
-      <p class="text-sm font-bold text-slate-700 leading-relaxed">Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan</p>
-      <div class="flex justify-center gap-2 pt-1">
-        <button type="button" id="mk-pending-alert-ok" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold shadow">OK</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Admin Popup: New user waiting for approve -->
-  <div id="mk-admin-pending-popup" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-400 space-y-4">
-      <div class="flex items-center gap-3">
-        <span class="text-3xl">&#128276;</span>
-        <div>
-          <h3 class="text-lg font-extrabold text-rose-950">New user waiting for approve</h3>
-          <p class="text-xs font-semibold text-slate-600">New registration request(s) need your approval in Teachers Control.</p>
-        </div>
-      </div>
-      <div id="mk-admin-pending-popup-list" class="max-h-48 overflow-y-auto space-y-2 text-xs bg-rose-50/70 border border-rose-200 rounded-xl p-3"></div>
-      <div class="flex flex-wrap justify-end gap-2 pt-1">
-        <button type="button" id="mk-admin-pending-later" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Later</button>
-        <button type="button" id="mk-admin-pending-goto" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-extrabold shadow">Go to Teachers Control &amp; Approve</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Voice Command Guide Modal (Shown when clicking Mic; closing it starts Voice Command!) -->
-  <div id="bku-voice-guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border-2 border-fuchsia-300 overflow-hidden">
-      <div class="bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white px-5 py-3.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl">&#127908;</span>
-          <div>
-            <h3 class="text-base font-extrabold leading-tight">Voice Command Guide</h3>
-            <p class="text-[11px] text-fuchsia-100 font-semibold">How to speak commands &bull; Close to start Mic</p>
-          </div>
-        </div>
-        <button id="bku-vg-close-start" type="button" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white text-lg font-extrabold flex items-center justify-center" title="Close &amp; Start Mic">&times;</button>
-      </div>
-      <div class="p-5 space-y-3.5 max-h-[70vh] overflow-y-auto text-xs sm:text-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 px-3 py-2">
-          <span class="font-bold text-fuchsia-950">Language:</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-vlang="en-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-fuchsia-600 text-white shadow-sm">English (IN)</button>
-            <button type="button" data-vlang="ta-IN" class="bku-vlang-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-white text-fuchsia-900 border border-fuchsia-300">&#2980;&#2990;&#3007;&#2996;&#3021; (Tamil)</button>
-          </div>
-        </div>
-
-        <div id="bku-vg-att-box" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
-          <p class="font-extrabold text-emerald-950 text-xs uppercase">&#9989; Attendance Example Commands</p>
-          <ul class="space-y-1 text-slate-800 font-semibold">
-            <li>&#128483;&#65039; <b>"Roll 5 Absent"</b> &mdash; Roll 5-&#2960; Absent &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"Roll 12 Present"</b> &mdash; Roll 12-&#2960; Present &#2965;&#3009;&#2993;&#3007;&#2965;&#3021;&#2965;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"All Present"</b> / <b>"All Absent"</b></li>
-            <li>&#128483;&#65039; <b>"Save Attendance"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
-          </ul>
-        </div>
-
-        <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
-          <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
-          <ul class="space-y-1 text-slate-800 font-semibold">
-            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
-            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
-            <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
-          </ul>
-        </div>
-
-        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 space-y-1">
-          <p class="font-extrabold text-sky-950 text-xs uppercase">&#129517; Navigation &amp; Control</p>
-          <p class="text-slate-700 font-semibold text-xs"><b>"Open Class Marksheet"</b> &bull; <b>"Open Mark Entry"</b> &bull; <b>"Open Students"</b> &bull; <b>"Stop Mic"</b></p>
-        </div>
-
-        <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] font-bold text-amber-950">
-          &#128161; பாதுகாப்பு: குரல் மூலம் மாற்றப்படும் வரிசை உடனே பச்சை நிறத்தில் காட்டும். சரிபார்த்த பின்பே <b>"Save"</b> சொல்லுங்கள் (அல்லது Save பொத்தானை அழுத்துங்கள்). Chrome (Android / PC)-இல் சிறப்பாக வேலை செய்யும்.
-        </div>
-      </div>
-      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <button id="bku-vg-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Cancel</button>
-        <button id="bku-vg-start-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-md flex items-center gap-1.5">&#127908; Close &amp; Start Voice Command</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Floating Live Voice Status Bar (Active when listening) -->
-  <div id="bku-voice-bar" class="hidden fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl rounded-2xl bg-slate-900/95 text-white shadow-2xl border-2 border-fuchsia-400 px-4 py-2.5 flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
-      <div class="min-w-0">
-        <div id="bku-voice-heard" class="text-xs font-extrabold text-fuchsia-200 truncate">Listening... Speak a command (e.g. "Roll 5 Absent")</div>
-        <div id="bku-voice-action" class="text-[11px] font-semibold text-emerald-300 truncate">Ready &bull; Say "Stop Mic" to finish</div>
-      </div>
-    </div>
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="bku-voice-help-btn" type="button" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold" title="Show Commands">?</button>
-      <button id="bku-voice-stop-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow">&#9209; Stop</button>
-    </div>
-  </div>
 </body>
 </html>

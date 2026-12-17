@@ -41,13 +41,18 @@
   function nowIso() { return new Date().toISOString(); }
   function uid(prefix) { return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`; }
 
+  function _fmtLocalDate(dt) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  }
+
   function normalizeDateStr(d) {
-    if (!d) return new Date().toISOString().slice(0, 10);
-    if (d instanceof Date) return d.toISOString().slice(0, 10);
+    if (!d) return _fmtLocalDate(new Date());
+    if (d instanceof Date) return _fmtLocalDate(d);
     const s = String(d).trim();
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     const parsed = new Date(s);
-    return isNaN(parsed.getTime()) ? new Date().toISOString().slice(0, 10) : parsed.toISOString().slice(0, 10);
+    return isNaN(parsed.getTime()) ? _fmtLocalDate(new Date()) : _fmtLocalDate(parsed);
   }
 
   function normalizeGender(g) {
@@ -353,6 +358,7 @@
       attendanceByClass[d.class_id] = {
         already_saved: true,
         marked_by: d.marked_by || '',
+        updated_at: d.updated_at || '',
         status_map: d.records || {}
       };
     });
@@ -693,6 +699,7 @@
         ok: true, class_id: cid, date: dStr,
         already_saved: !!savedData,
         marked_by: savedData ? (savedData.marked_by || '') : '',
+        updated_at: savedData ? (savedData.updated_at || '') : '',
         status_map: savedMap,
         students
       };
@@ -730,12 +737,13 @@
         if (r.present) present++; else absent++;
       });
 
+      const savedAt = nowIso();
       await ref.set({
         year_id: curYear.year_id, date: dStr, class_id: cid,
         class_section: clsLabel, marked_by: markedBy,
-        updated_at: nowIso(), records: recMap
+        updated_at: savedAt, records: recMap
       });
-      return { ok: true, present, absent, date: dStr, marked_by: markedBy };
+      return { ok: true, present, absent, date: dStr, marked_by: markedBy, updated_at: savedAt };
     },
 
     async apiGetReport(auth, fromDate, toDate, classId) {
