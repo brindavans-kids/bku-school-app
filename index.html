@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v68</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v68</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
             </p>
           </div>
         </div>
@@ -1540,6 +1540,53 @@
             </thead>
             <tbody id="mk-teachers-tbody" class="divide-y divide-violet-100 bg-white/90"></tbody>
           </table>
+        </div>
+
+        <!-- V69: CLASS & SUBJECT-WISE TEACHER ALLOCATION MATRIX + HANDLING COUNT -->
+        <div id="mk-alloc-matrix-section" class="glass-card rounded-2xl border-2 border-indigo-200 shadow-lg p-4 sm:p-5 space-y-4 mt-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-indigo-950">&#128202; Class &amp; Subject-Wise Teacher Allocation Matrix</h3>
+              <p class="text-xs text-slate-600">Scroll horizontally &amp; vertically to view Class Teachers, subject handling teachers, and handling counts.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="mk-alloc-search" type="search" placeholder="Filter class / subject / teacher..." class="rounded-xl border-2 border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold focus:border-indigo-500 focus:outline-none w-52" />
+              <button type="button" id="mk-alloc-excel-btn" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm whitespace-nowrap">&#128229; Excel (A4)</button>
+              <button type="button" id="mk-alloc-pdf-btn" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm whitespace-nowrap">&#128424; PDF / Print (A4)</button>
+            </div>
+          </div>
+
+          <div id="mk-alloc-kpi-bar" class="flex flex-wrap gap-2 text-xs font-extrabold"></div>
+
+          <!-- Big Scrollable Matrix Table -->
+          <div class="rounded-xl border-2 border-indigo-200 bg-white overflow-auto max-h-[520px] shadow-inner">
+            <table id="mk-alloc-matrix-table" class="min-w-max w-full text-xs text-left border-collapse">
+              <thead id="mk-alloc-matrix-thead" class="bg-gradient-to-r from-indigo-900 via-violet-800 to-indigo-900 text-white sticky top-0 z-20"></thead>
+              <tbody id="mk-alloc-matrix-tbody" class="divide-y divide-indigo-100 bg-white"></tbody>
+            </table>
+          </div>
+
+          <!-- Teacher-Wise Subject Handling Count Table -->
+          <div class="space-y-2 pt-2">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-extrabold text-violet-950">&#128104;&#8205;&#127979; Teacher-Wise Subject Handling Count</h4>
+              <span id="mk-alloc-teacher-total-pill" class="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-900 text-[11px] font-extrabold"></span>
+            </div>
+            <div class="rounded-xl border-2 border-violet-200 bg-white overflow-auto max-h-[380px]">
+              <table class="min-w-full text-xs text-left border-collapse">
+                <thead class="bg-gradient-to-r from-violet-100 to-indigo-100 text-violet-950 sticky top-0 z-10 border-b border-violet-200">
+                  <tr>
+                    <th class="px-3 py-2 font-extrabold w-12 text-center">#</th>
+                    <th class="px-3 py-2 font-extrabold">Teacher Name</th>
+                    <th class="px-3 py-2 font-extrabold">Class Teacher Of</th>
+                    <th class="px-3 py-2 font-extrabold text-center">Subject Handling Count</th>
+                    <th class="px-3 py-2 font-extrabold">Assigned Classes &amp; Subjects</th>
+                  </tr>
+                </thead>
+                <tbody id="mk-alloc-workload-tbody" class="divide-y divide-violet-100"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -5488,6 +5535,7 @@
 
       if (!visible.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">No matching accounts found.</td></tr>';
+        renderMkAllocationMatrix();
         return;
       }
       tbody.innerHTML = visible.map((t) => {
@@ -5610,7 +5658,397 @@
           } catch (err) { showToast(err.message, 'error'); }
         });
       });
+
+      renderMkAllocationMatrix();
     }
+
+    // ==================== V69: CLASS & SUBJECT-WISE ALLOCATION MATRIX (A4 EXCEL & PDF) ====================
+    function buildMkAllocationData(filterText = '') {
+      const q = String(filterText || '').trim().toLowerCase();
+      const tNameMap = {};
+      (mkState.teachers || []).forEach((t) => { tNameMap[t.id] = t.teacher_name || t.username || ''; });
+
+      const classes = (mkState.classes || []).slice().sort((a, b) => {
+        const la = `${a.class_name || ''} - ${a.section_name || ''}`;
+        const lb = `${b.class_name || ''} - ${b.section_name || ''}`;
+        return la.localeCompare(lb, undefined, { numeric: true });
+      });
+      const subjects = (mkState.subjects || []).slice().sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true })
+      );
+
+      // Map class_id -> Set of mapped subject_ids (if any classSubjects configured for that class)
+      const csByClass = {};
+      (mkState.classSubjects || []).forEach((cs) => {
+        if (!csByClass[cs.class_id]) csByClass[cs.class_id] = new Set();
+        csByClass[cs.class_id].add(cs.subject_id);
+      });
+
+      // Map class_id -> Class Teacher name(s)
+      const ctByClass = {};
+      (mkState.classTeachers || []).forEach((ct) => {
+        const nm = ct.teacher_name || tNameMap[ct.teacher_id] || 'Assigned';
+        if (!ctByClass[ct.class_id]) ctByClass[ct.class_id] = [];
+        if (!ctByClass[ct.class_id].includes(nm)) ctByClass[ct.class_id].push(nm);
+      });
+
+      // Map `${class_id}::${subject_id}` -> array of teacher names
+      const tsByKey = {};
+      (mkState.teacherSubjects || []).forEach((ts) => {
+        const key = `${ts.class_id}::${ts.subject_id}`;
+        const nm = ts.teacher_name || tNameMap[ts.teacher_id] || 'Assigned';
+        if (!tsByKey[key]) tsByKey[key] = [];
+        if (!tsByKey[key].includes(nm)) tsByKey[key].push(nm);
+      });
+
+      let totalRequiredSlots = 0;
+      let totalAssignedSlots = 0;
+
+      const allRows = classes.map((cls) => {
+        const classLabel = `${cls.class_name || ''} - ${cls.section_name || ''}`.trim();
+        const ctNames = ctByClass[cls.id] || [];
+        const mappedSet = csByClass[cls.id];
+        const hasMapping = mappedSet && mappedSet.size > 0;
+        let clsAssigned = 0;
+        let clsTotal = 0;
+
+        const cells = subjects.map((sub) => {
+          const isMapped = hasMapping ? mappedSet.has(sub.id) : true;
+          const teachers = tsByKey[`${cls.id}::${sub.id}`] || [];
+          if (isMapped || teachers.length > 0) {
+            clsTotal++;
+            totalRequiredSlots++;
+            if (teachers.length > 0) {
+              clsAssigned++;
+              totalAssignedSlots++;
+            }
+          }
+          return {
+            subject_id: sub.id,
+            subject_name: sub.name || sub.id,
+            is_mapped: isMapped,
+            teachers
+          };
+        });
+
+        return {
+          class_id: cls.id,
+          class_label: classLabel,
+          class_teachers: ctNames,
+          assigned_count: clsAssigned,
+          total_subjects: clsTotal,
+          cells
+        };
+      });
+
+      // Build Teacher Workload summary (non-admin teachers + anyone assigned)
+      const teacherStatsMap = {};
+      const ensureTeacherStat = (id, name) => {
+        if (!teacherStatsMap[id]) {
+          teacherStatsMap[id] = { id, name: name || tNameMap[id] || id, ctClasses: [], assignments: [] };
+        }
+        return teacherStatsMap[id];
+      };
+      (mkState.teachers || []).forEach((t) => {
+        if (t.role !== 'admin' && String(t.status || 'Active').toLowerCase() !== 'pending') {
+          ensureTeacherStat(t.id, t.teacher_name || t.username);
+        }
+      });
+      (mkState.classTeachers || []).forEach((ct) => {
+        const st = ensureTeacherStat(ct.teacher_id, ct.teacher_name || tNameMap[ct.teacher_id]);
+        const lbl = ct.class_section || (classes.find((c) => c.id === ct.class_id) ? `${classes.find((c) => c.id === ct.class_id).class_name} - ${classes.find((c) => c.id === ct.class_id).section_name}` : ct.class_id);
+        if (lbl && !st.ctClasses.includes(lbl)) st.ctClasses.push(lbl);
+      });
+      (mkState.teacherSubjects || []).forEach((ts) => {
+        const st = ensureTeacherStat(ts.teacher_id, ts.teacher_name || tNameMap[ts.teacher_id]);
+        const clsObj = classes.find((c) => c.id === ts.class_id);
+        const subObj = subjects.find((s) => s.id === ts.subject_id);
+        const cLbl = ts.class_section || (clsObj ? `${clsObj.class_name} - ${clsObj.section_name}` : ts.class_id);
+        const sLbl = ts.subject_name || (subObj ? subObj.name : ts.subject_id);
+        st.assignments.push(`${cLbl}: ${sLbl}`);
+      });
+
+      const allWorkload = Object.values(teacherStatsMap).sort((a, b) => {
+        if (b.assignments.length !== a.assignments.length) return b.assignments.length - a.assignments.length;
+        return String(a.name).localeCompare(String(b.name));
+      });
+
+      // Apply search filter cleanly
+      const rows = !q ? allRows : allRows.filter((r) => {
+        const hay = [
+          r.class_label,
+          r.class_teachers.join(' '),
+          ...r.cells.map((c) => c.teachers.length ? `${c.subject_name} ${c.teachers.join(' ')}` : '')
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      const workload = !q ? allWorkload : allWorkload.filter((w) => {
+        const hay = `${w.name} ${w.ctClasses.join(' ')} ${w.assignments.join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      return {
+        subjects,
+        rows,
+        workload,
+        kpis: {
+          totalClasses: allRows.length,
+          totalSubjects: subjects.length,
+          totalAssigned: totalAssignedSlots,
+          totalRequired: totalRequiredSlots,
+          unassigned: Math.max(0, totalRequiredSlots - totalAssignedSlots),
+          totalAssignments: (mkState.teacherSubjects || []).length
+        }
+      };
+    }
+
+    function renderMkAllocationMatrix() {
+      const thead = document.getElementById('mk-alloc-matrix-thead');
+      const tbody = document.getElementById('mk-alloc-matrix-tbody');
+      const wbody = document.getElementById('mk-alloc-workload-tbody');
+      const kpiBar = document.getElementById('mk-alloc-kpi-bar');
+      const totPill = document.getElementById('mk-alloc-teacher-total-pill');
+      if (!thead || !tbody || !wbody) return;
+
+      const filterText = document.getElementById('mk-alloc-search')?.value || '';
+      const data = buildMkAllocationData(filterText);
+
+      if (kpiBar) {
+        kpiBar.innerHTML = `
+          <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-200">Classes: ${data.kpis.totalClasses}</span>
+          <span class="px-2.5 py-1 rounded-full bg-violet-100 text-violet-900 border border-violet-200">Subjects: ${data.kpis.totalSubjects}</span>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">Assigned Slots: ${data.kpis.totalAssigned} / ${data.kpis.totalRequired}</span>
+          <span class="px-2.5 py-1 rounded-full ${data.kpis.unassigned > 0 ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">Unassigned: ${data.kpis.unassigned}</span>
+        `;
+      }
+
+      if (totPill) {
+        totPill.textContent = `Total Subject Assignments: ${data.kpis.totalAssignments}`;
+      }
+
+      // Render Matrix Head
+      const subThs = data.subjects.map((s) =>
+        `<th class="px-3 py-2.5 font-extrabold border-l border-indigo-700/60 min-w-[130px] whitespace-nowrap">${escapeHtml(s.name || s.id)}</th>`
+      ).join('');
+      thead.innerHTML = `
+        <tr>
+          <th class="px-3 py-2.5 font-extrabold sticky left-0 z-30 bg-indigo-950 min-w-[140px] border-r border-indigo-700">Class &amp; Section</th>
+          <th class="px-3 py-2.5 font-extrabold min-w-[150px] border-r border-indigo-700">Class Teacher</th>
+          <th class="px-3 py-2.5 font-extrabold text-center min-w-[110px] border-r border-indigo-700">Handling Count</th>
+          ${subThs}
+        </tr>
+      `;
+
+      // Render Matrix Body
+      if (!data.rows.length) {
+        const span = 3 + data.subjects.length;
+        tbody.innerHTML = `<tr><td colspan="${span}" class="px-4 py-8 text-center text-slate-500 font-semibold">No classes found matching your filter.</td></tr>`;
+      } else {
+        tbody.innerHTML = data.rows.map((r, idx) => {
+          const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-indigo-50/30';
+          const ctHtml = r.class_teachers.length
+            ? `<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">${escapeHtml(r.class_teachers.join(', '))}</span>`
+            : `<span class="text-slate-400 font-semibold">Unassigned</span>`;
+          const cntCls = r.assigned_count >= r.total_subjects && r.total_subjects > 0
+            ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+            : 'bg-amber-100 text-amber-900 border-amber-300';
+          const subTds = r.cells.map((c) => {
+            if (!c.is_mapped && !c.teachers.length) {
+              return `<td class="px-3 py-2 border-l border-indigo-100 text-center text-slate-300 font-semibold">&mdash;</td>`;
+            }
+            if (!c.teachers.length) {
+              return `<td class="px-3 py-2 border-l border-indigo-100 text-center"><span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 font-bold text-[10px]">Unassigned</span></td>`;
+            }
+            return `<td class="px-3 py-2 border-l border-indigo-100 font-semibold text-slate-800">${escapeHtml(c.teachers.join(', '))}</td>`;
+          }).join('');
+          return `
+            <tr class="${rowBg} hover:bg-violet-50/60 align-middle">
+              <td class="px-3 py-2 font-extrabold text-indigo-950 sticky left-0 z-10 ${rowBg} border-r border-indigo-200 whitespace-nowrap">${escapeHtml(r.class_label)}</td>
+              <td class="px-3 py-2 border-r border-indigo-100">${ctHtml}</td>
+              <td class="px-3 py-2 border-r border-indigo-100 text-center whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full border font-extrabold ${cntCls}">${r.assigned_count} / ${r.total_subjects}</span>
+              </td>
+              ${subTds}
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Render Teacher Workload Count Table
+      if (!data.workload.length) {
+        wbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500 font-semibold">No teacher assignments found.</td></tr>';
+      } else {
+        wbody.innerHTML = data.workload.map((w, i) => `
+          <tr class="${i % 2 === 0 ? 'bg-white' : 'bg-violet-50/25'} hover:bg-violet-50/70 align-top">
+            <td class="px-3 py-2 text-center font-bold text-slate-500">${i + 1}</td>
+            <td class="px-3 py-2 font-extrabold text-slate-900 whitespace-nowrap">${escapeHtml(w.name)}</td>
+            <td class="px-3 py-2">${w.ctClasses.length ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold">${escapeHtml(w.ctClasses.join(', '))}</span>` : '<span class="text-slate-400">-</span>'}</td>
+            <td class="px-3 py-2 text-center"><span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-extrabold">${w.assignments.length}</span></td>
+            <td class="px-3 py-2 text-slate-700">${w.assignments.length ? escapeHtml(w.assignments.join(' • ')) : '<span class="text-slate-400">None assigned</span>'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function exportMkAllocationExcelA4() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded. Please check internet connection.', 'error');
+        return;
+      }
+      const data = buildMkAllocationData(document.getElementById('mk-alloc-search')?.value || '');
+      const wb = XLSX.utils.book_new();
+      const today = todayISO();
+
+      // Sheet 1: Class & Subject-Wise Matrix (A4 Landscape)
+      const hdr1 = ['Class & Section', 'Class Teacher', 'Handling Count', ...data.subjects.map((s) => s.name || s.id)];
+      const body1 = data.rows.map((r) => [
+        r.class_label,
+        r.class_teachers.length ? r.class_teachers.join(', ') : 'Unassigned',
+        `${r.assigned_count} / ${r.total_subjects}`,
+        ...r.cells.map((c) => (!c.is_mapped && !c.teachers.length) ? '-' : (c.teachers.length ? c.teachers.join(', ') : 'Unassigned'))
+      ]);
+      const aoa1 = [
+        ["BRINDAVAN'S KIDS UNIVERSITY — Class & Subject-Wise Teacher Allocation"],
+        [`Date: ${today} | Classes: ${data.kpis.totalClasses} | Subjects: ${data.kpis.totalSubjects} | Assigned: ${data.kpis.totalAssigned}/${data.kpis.totalRequired}`],
+        [],
+        hdr1,
+        ...body1
+      ];
+      const ws1 = XLSX.utils.aoa_to_sheet(aoa1);
+      ws1['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(2, hdr1.length - 1) } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: Math.max(2, hdr1.length - 1) } }
+      ];
+      ws1['!cols'] = [{ wch: 18 }, { wch: 22 }, { wch: 14 }, ...data.subjects.map(() => ({ wch: 18 }))];
+      ws1['!pageSetup'] = { paperSize: 9, orientation: 'landscape', fitToWidth: 1, fitToHeight: 0 };
+      ws1['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
+      XLSX.utils.book_append_sheet(wb, ws1, 'Class_Subject_Matrix');
+
+      // Sheet 2: Teacher-Wise Subject Handling Count (A4 Landscape)
+      const hdr2 = ['#', 'Teacher Name', 'Class Teacher Of', 'Subject Handling Count', 'Assigned Classes & Subjects'];
+      const body2 = data.workload.map((w, i) => [
+        i + 1,
+        w.name,
+        w.ctClasses.length ? w.ctClasses.join(', ') : '-',
+        w.assignments.length,
+        w.assignments.length ? w.assignments.join(' | ') : '-'
+      ]);
+      const aoa2 = [
+        ["BRINDAVAN'S KIDS UNIVERSITY — Teacher-Wise Subject Handling Count"],
+        [`Date: ${today} | Total Subject Assignments: ${data.kpis.totalAssignments}`],
+        [],
+        hdr2,
+        ...body2
+      ];
+      const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+      ws2['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }
+      ];
+      ws2['!cols'] = [{ wch: 5 }, { wch: 24 }, { wch: 20 }, { wch: 22 }, { wch: 70 }];
+      ws2['!pageSetup'] = { paperSize: 9, orientation: 'landscape', fitToWidth: 1, fitToHeight: 0 };
+      ws2['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
+      XLSX.utils.book_append_sheet(wb, ws2, 'Teacher_Handling_Count');
+
+      XLSX.writeFile(wb, `BKU_Teacher_Allocation_${today}.xlsx`);
+      showToast('A4 Excel report downloaded!');
+    }
+
+    function exportMkAllocationPdfA4() {
+      const data = buildMkAllocationData(document.getElementById('mk-alloc-search')?.value || '');
+      const today = todayISO();
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('Please allow pop-ups to print/save A4 PDF.', 'error');
+        return;
+      }
+
+      const subHeaders = data.subjects.map((s) => `<th>${escapeHtml(s.name || s.id)}</th>`).join('');
+      const matrixRows = data.rows.map((r) => {
+        const ct = r.class_teachers.length ? escapeHtml(r.class_teachers.join(', ')) : '<span style="color:#94a3b8;">Unassigned</span>';
+        const cells = r.cells.map((c) => {
+          if (!c.is_mapped && !c.teachers.length) return '<td style="text-align:center;color:#cbd5e1;">&mdash;</td>';
+          if (!c.teachers.length) return '<td style="text-align:center;color:#be123c;font-weight:700;background:#fff1f2;">Unassigned</td>';
+          return `<td>${escapeHtml(c.teachers.join(', '))}</td>`;
+        }).join('');
+        return `<tr><td style="font-weight:700;white-space:nowrap;">${escapeHtml(r.class_label)}</td><td>${ct}</td><td style="text-align:center;font-weight:700;">${r.assigned_count}/${r.total_subjects}</td>${cells}</tr>`;
+      }).join('');
+
+      const wlRows = data.workload.map((w, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td style="font-weight:700;white-space:nowrap;">${escapeHtml(w.name)}</td>
+          <td>${w.ctClasses.length ? escapeHtml(w.ctClasses.join(', ')) : '-'}</td>
+          <td style="text-align:center;font-weight:700;">${w.assignments.length}</td>
+          <td>${w.assignments.length ? escapeHtml(w.assignments.join(' • ')) : '-'}</td>
+        </tr>
+      `).join('');
+
+      const docHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>BKU Teacher Allocation Report (A4)</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; font-size: 9px; }
+    .hdr { text-align: center; border-bottom: 2px solid #312e81; padding-bottom: 6px; margin-bottom: 8px; }
+    .hdr h1 { margin: 0; font-size: 15px; color: #312e81; }
+    .hdr p { margin: 2px 0 0; font-size: 10px; color: #475569; }
+    .kpis { display: flex; gap: 10px; justify-content: center; margin-bottom: 8px; font-weight: 700; font-size: 9.5px; }
+    .kpi { border: 1px solid #c7d2fe; background: #eef2ff; padding: 3px 10px; border-radius: 12px; color: #312e81; }
+    h2 { font-size: 11px; color: #312e81; margin: 10px 0 4px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 4px 5px; vertical-align: top; }
+    th { background: #312e81; color: #ffffff; font-weight: 700; text-align: left; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .page-break { page-break-before: always; }
+    @media print { .no-print { display: none; } }
+    .no-print { text-align: right; margin-bottom: 8px; }
+    .no-print button { padding: 6px 14px; font-weight: 700; background: #312e81; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="no-print"><button onclick="window.print()">&#128424; Print / Save as A4 PDF</button></div>
+  <div class="hdr">
+    <h1>BRINDAVAN'S KIDS UNIVERSITY</h1>
+    <p>Class &amp; Subject-Wise Teacher Allocation &amp; Handling Count Report (A4 Landscape) &bull; Generated: ${today}</p>
+  </div>
+  <div class="kpis">
+    <span class="kpi">Classes: ${data.kpis.totalClasses}</span>
+    <span class="kpi">Subjects: ${data.kpis.totalSubjects}</span>
+    <span class="kpi">Assigned Slots: ${data.kpis.totalAssigned} / ${data.kpis.totalRequired}</span>
+    <span class="kpi">Unassigned: ${data.kpis.unassigned}</span>
+    <span class="kpi">Total Assignments: ${data.kpis.totalAssignments}</span>
+  </div>
+  <h2>1. Class &amp; Subject-Wise Handling Teachers &amp; Class Teachers</h2>
+  <table>
+    <thead><tr><th>Class &amp; Section</th><th>Class Teacher</th><th style="text-align:center;">Count</th>${subHeaders}</tr></thead>
+    <tbody>${matrixRows}</tbody>
+  </table>
+  <div class="page-break"></div>
+  <div class="hdr">
+    <h1>BRINDAVAN'S KIDS UNIVERSITY</h1>
+    <p>Teacher-Wise Subject Handling Count Summary &bull; Generated: ${today}</p>
+  </div>
+  <h2>2. Teacher-Wise Subject Handling Count</h2>
+  <table>
+    <thead><tr><th style="width:28px;text-align:center;">#</th><th>Teacher Name</th><th>Class Teacher Of</th><th style="width:65px;text-align:center;">Count</th><th>Assigned Classes &amp; Subjects</th></tr></thead>
+    <tbody>${wlRows}</tbody>
+  </table>
+</body>
+</html>`;
+      win.document.open();
+      win.document.write(docHtml);
+      win.document.close();
+      setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 350);
+    }
+
+    document.getElementById('mk-alloc-search')?.addEventListener('input', debounce(renderMkAllocationMatrix, 120));
+    document.getElementById('mk-alloc-excel-btn')?.addEventListener('click', exportMkAllocationExcelA4);
+    document.getElementById('mk-alloc-pdf-btn')?.addEventListener('click', exportMkAllocationPdfA4);
 
     // V22 Teachers Control Search, Filter & Modal Event Handlers
     document.getElementById('mk-teacher-search').addEventListener('input', debounce(renderMkTeachers, 120));
@@ -7529,7 +7967,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v68) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v69) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7539,7 +7977,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v68</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
             </p>
           </div>
         </div>
@@ -8191,7 +8629,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v68) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v69) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
