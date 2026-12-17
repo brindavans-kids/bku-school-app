@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=62"></script>
+  <script src="firebase-backend.js?v=63"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v63</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v63</span>
             </p>
           </div>
         </div>
@@ -1818,9 +1818,9 @@
         <div id="bku-vg-mk-box" class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
           <p class="font-extrabold text-indigo-950 text-xs uppercase">&#128221; Mark Entry Example Commands</p>
           <ul class="space-y-1 text-slate-800 font-semibold">
-            <li>&#128483;&#65039; <b>"Roll 1 85"</b> &mdash; Roll 1-&#2965;&#3021;&#2965;&#3009; 85 &#2990;&#2980;&#3007;&#2986;&#3021;&#2986;&#3014;&#2979;&#3021; &#2953;&#2995;&#3021;&#2995;&#3007;&#2975;&#3009;&#2990;&#3021;</li>
-            <li>&#128483;&#65039; <b>"Roll 2 18 36.5"</b> &mdash; 2 மதிப்பெண்களை வரிசையாக உள்ளிடும் (Internal &amp; External)</li>
-            <li>&#128483;&#65039; <b>"Roll 3 Absent"</b> / <b>"Roll 4 NA"</b></li>
+            <li>&#9889; <b>வேகமான வரிசை முறை (Fast Mode):</b> Roll No சொல்லாமல் வெறும் மதிப்பெண்களை மட்டும் ஒன்றன் பின் ஒன்றாகச் சொல்லலாம்: <b>"25"</b>, <b>"30"</b>, <b>"Absent"</b>, <b>"NA"</b> &mdash; தானாக அடுத்த மாணவருக்குச் செல்லும்!</li>
+            <li>&#128293; <b>ஒரே மூச்சில் பல marks:</b> <b>"25 30 18 Absent 35"</b> எனச் சொன்னால் Roll 1 முதல் 5 வரை உடனே fill ஆகும்!</li>
+            <li>&#127919; <b>குறிப்பிட்ட Roll-க்குத் தாவ:</b> <b>"Roll 5 28"</b> / <b>"Roll 3 Absent"</b> &bull; <b>"Skip"</b> &bull; <b>"Back"</b></li>
             <li>&#128483;&#65039; <b>"Save Marks"</b> &mdash; Save உறுதிப்படுத்தல் திரையைத் திறக்கும்</li>
           </ul>
         </div>
@@ -6861,7 +6861,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 62;
+    const BKU_APP_VERSION = 63;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -6990,7 +6990,57 @@
       lang: 'en-IN',
       portal: 'attendance', // 'attendance' | 'marksheet'
       wantRestart: false,
+      seqIndex: 0,
+      seqCompIdx: 0,
     };
+
+    function getMkNextTargetLabel() {
+      const rows = mkState.entryRows || [];
+      const comps = mkState.components || [];
+      if (!rows.length || !comps.length) return '';
+      const r = rows[bkuVoice.seqIndex];
+      if (!r) return 'All students done! Say "Save Marks"';
+      const c = comps[bkuVoice.seqCompIdx] || comps[0];
+      const cLbl = comps.length > 1 ? ` [${c.label || c.key}]` : '';
+      return `Next → Roll ${r.roll_no} (${r.name})${cLbl}`;
+    }
+
+    function syncMkSeqToFirstEmpty() {
+      const rows = mkState.entryRows || [];
+      const comps = mkState.components || [];
+      bkuVoice.seqIndex = 0;
+      bkuVoice.seqCompIdx = 0;
+      if (!rows.length || !comps.length) return;
+      for (let i = 0; i < rows.length; i++) {
+        for (let ci = 0; ci < comps.length; ci++) {
+          const c = comps[ci];
+          const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(rows[i].id)}"][data-ckey="${CSS.escape(c.key)}"]`);
+          if (inp && !inp.disabled && !String(inp.value || '').trim()) {
+            bkuVoice.seqIndex = i;
+            bkuVoice.seqCompIdx = ci;
+            return;
+          }
+        }
+      }
+      bkuVoice.seqIndex = rows.length;
+    }
+
+    function highlightMkSeqRow() {
+      document.querySelectorAll('.bku-seq-active').forEach((el) => el.classList.remove('bku-seq-active', 'ring-2', 'ring-fuchsia-500', 'bg-fuchsia-50/70'));
+      const rows = mkState.entryRows || [];
+      const comps = mkState.components || [];
+      const r = rows[bkuVoice.seqIndex];
+      const c = comps[bkuVoice.seqCompIdx] || comps[0];
+      if (!r || !c) return;
+      const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(r.id)}"][data-ckey="${CSS.escape(c.key)}"]`);
+      if (inp) {
+        const tr = inp.closest('tr');
+        if (tr) {
+          tr.classList.add('bku-seq-active', 'ring-2', 'ring-fuchsia-500', 'bg-fuchsia-50/70');
+          tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    }
 
     function getSpeechRecCtor() {
       return window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -7134,7 +7184,7 @@
         return;
       }
 
-      // === MARKSHEET PORTAL ===
+      // === MARKSHEET PORTAL (v63 Fast Sequential Auto-Advance Mode) ===
       const isPending = mkState.user && String(mkState.user.status || '').toLowerCase() === 'pending' && mkState.user.role !== 'admin';
       if (isPending) {
         stopVoiceRecognition();
@@ -7151,15 +7201,55 @@
         document.getElementById('mk-save-marks-btn')?.click();
         return;
       }
-      let mMk = cmd.match(/^(?:roll\s*)?(\d+)\s+(.+)$/);
-      // Smart fallback for Google Speech merging Roll + Mark (e.g. "roll 1 25" -> "roll 125")
-      if (!mMk) {
-        const mMerged = cmd.match(/^(?:roll\s*)?(\d{2,5})(?:\s*\.(\d+))?$/);
-        if (mMerged && (mkState.entryRows || []).length && (mkState.components || []).length) {
+
+      const rows = mkState.entryRows || [];
+      const comps = mkState.components || [];
+      if (!rows.length || !comps.length) {
+        setVoiceBarStatus(`Heard: "${rawText}"`, 'Select Exam, Class & Subject first.', true);
+        return;
+      }
+
+      if (/^(skip|next|pass)$/.test(cmd)) {
+        if (bkuVoice.seqIndex < rows.length - 1) {
+          bkuVoice.seqIndex++;
+          bkuVoice.seqCompIdx = 0;
+        }
+        highlightMkSeqRow();
+        setVoiceBarStatus(`Skipped`, getMkNextTargetLabel());
+        return;
+      }
+      if (/^(back|previous|prev)$/.test(cmd)) {
+        if (bkuVoice.seqIndex > 0) {
+          bkuVoice.seqIndex--;
+          bkuVoice.seqCompIdx = 0;
+        }
+        highlightMkSeqRow();
+        setVoiceBarStatus(`Moved back`, getMkNextTargetLabel());
+        return;
+      }
+
+      const cleanMarkToken = (t) => {
+        if (t === 'absent' || t === 'ab') return 'AB';
+        if (t === 'na') return 'NA';
+        return t;
+      };
+      const tokenizeMarks = (str) => str
+        .replace(/\b(marks?|score|got|dash|is|to|and|next|then)\b/g, ' ')
+        .replace(/,/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter((t) => /^(absent|ab|na|\d+(?:\.\d+)?)$/.test(t))
+        .map(cleanMarkToken);
+
+      // (A) Explicit "Roll X <mark>" jump — ONLY when "roll" keyword is spoken!
+      let mRoll = cmd.match(/^roll\s+(\d+)\s+(.+)$/);
+      if (!mRoll) {
+        const mMerged = cmd.match(/^roll\s+(\d{2,5})(?:\s*\.(\d+))?$/);
+        if (mMerged) {
           const digits = mMerged[1];
           const decPart = mMerged[2] ? ('.' + mMerged[2]) : '';
-          const maxM = Number(mkState.components[0]?.max || mkState.components[0]?.max_marks || 100);
-          const rollsSet = new Set((mkState.entryRows || []).map((s) => String(Number(s.roll_no))));
+          const maxM = Number(comps[0]?.max || comps[0]?.max_marks || 100);
+          const rollsSet = new Set(rows.map((s) => String(Number(s.roll_no))));
           const validSplits = [];
           for (let split = 1; split < digits.length; split++) {
             const rCand = String(Number(digits.slice(0, split)));
@@ -7170,48 +7260,33 @@
             }
           }
           if (validSplits.length) {
-            // Prefer 2-digit marks (e.g. "125" -> Roll 1, Mark 25; "1235" -> Roll 12, Mark 35)
-            validSplits.sort((a, b) => {
-              const aScore = (a.mLen === 2 ? 0 : 1) * 10 + a.rLen;
-              const bScore = (b.mLen === 2 ? 0 : 1) * 10 + b.rLen;
-              return aScore - bScore;
-            });
-            mMk = [cmd, validSplits[0].rCand, validSplits[0].mCandStr];
+            validSplits.sort((a, b) => ((a.mLen === 2 ? 0 : 1) * 10 + a.rLen) - ((b.mLen === 2 ? 0 : 1) * 10 + b.rLen));
+            mRoll = [cmd, validSplits[0].rCand, validSplits[0].mCandStr];
           }
         }
       }
-      if (mMk) {
-        const rollNo = mMk[1];
-        const rest = mMk[2].replace(/\b(marks?|score|got|dash|is|to)\b/g, ' ').replace(/\s+/g, ' ').trim();
-        const stu = (mkState.entryRows || []).find((s) => String(s.roll_no).trim() === rollNo || Number(s.roll_no) === Number(rollNo));
-        if (!stu) {
-          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} not found in this class.`, true);
+
+      if (mRoll) {
+        const rollNo = mRoll[1];
+        const rowIdx = rows.findIndex((s) => String(s.roll_no).trim() === rollNo || Number(s.roll_no) === Number(rollNo));
+        if (rowIdx === -1) {
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} not found. ${getMkNextTargetLabel()}`, true);
           showToast(`Roll ${rollNo} not found`, 'error');
           return;
         }
-        const comps = mkState.components || [];
-        if (!comps.length) {
-          setVoiceBarStatus(`Heard: "${rawText}"`, 'Select Exam, Class & Subject first.', true);
-          return;
-        }
-        let tokens = [];
-        if (/^(absent|na)$/.test(rest)) {
-          tokens = comps.map(() => (rest === 'absent' ? 'AB' : 'NA'));
-        } else {
-          tokens = rest.split(/[\s,]+/).filter((t) => /^(absent|ab|na|\d+(?:\.\d+)?)$/.test(t)).map((t) => {
-            if (t === 'absent' || t === 'ab') return 'AB';
-            if (t === 'na') return 'NA';
-            return t;
-          });
+        const stu = rows[rowIdx];
+        let tokens = tokenizeMarks(mRoll[2]);
+        if (tokens.length === 1 && (tokens[0] === 'AB' || tokens[0] === 'NA')) {
+          tokens = comps.map(() => tokens[0]);
         }
         if (!tokens.length) {
-          setVoiceBarStatus(`Heard: "${rawText}"`, 'Try: "Roll 1 85" or "Roll 2 18 36.5" or "Roll 3 Absent"', true);
+          setVoiceBarStatus(`Heard: "${rawText}"`, `Say mark for Roll ${rollNo}. ${getMkNextTargetLabel()}`, true);
           return;
         }
         let rowEl = null;
         const applied = [];
-        tokens.forEach((val, idx) => {
-          const c = comps[idx];
+        tokens.forEach((val, ci) => {
+          const c = comps[ci];
           if (!c) return;
           const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(stu.id)}"][data-ckey="${CSS.escape(c.key)}"]`);
           if (inp && !inp.disabled) {
@@ -7223,14 +7298,67 @@
         });
         if (applied.length) {
           flashVoiceRow(rowEl);
-          setVoiceBarStatus(`Heard: "${rawText}"`, `Roll ${rollNo} (${stu.name}): ${applied.join(', ')}`);
+          bkuVoice.seqIndex = Math.min(rows.length, rowIdx + 1);
+          bkuVoice.seqCompIdx = 0;
+          highlightMkSeqRow();
+          setVoiceBarStatus(`Roll ${rollNo}: ${applied.join(', ')}`, getMkNextTargetLabel());
           showToast(`Roll ${rollNo}: ${applied.join(', ')}`);
-        } else {
-          setVoiceBarStatus(`Heard: "${rawText}"`, `Could not update Roll ${rollNo}.`, true);
         }
         return;
       }
-      setVoiceBarStatus(`Heard: "${rawText}"`, 'Try: "Roll 1 85", "Roll 3 Absent", "Roll 4 NA", or "Save Marks"', true);
+
+      // (B) FAST SEQUENTIAL MODE: Speak marks only! ("25" or batch "25 30 18 absent 35")
+      const seqTokens = tokenizeMarks(cmd);
+      if (seqTokens.length) {
+        if (bkuVoice.seqIndex >= rows.length) {
+          setVoiceBarStatus(`All marks entered!`, 'Say "Save Marks" or "Roll X Y" to edit.');
+          showToast('All students entered! Say "Save Marks".');
+          return;
+        }
+        const filledSummary = [];
+        let lastRowEl = null;
+        for (const val of seqTokens) {
+          if (bkuVoice.seqIndex >= rows.length) break;
+          const stu = rows[bkuVoice.seqIndex];
+          if ((val === 'AB' || val === 'NA') && bkuVoice.seqCompIdx === 0 && comps.length > 1) {
+            comps.forEach((c) => {
+              const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(stu.id)}"][data-ckey="${CSS.escape(c.key)}"]`);
+              if (inp && !inp.disabled) {
+                inp.value = val;
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+                lastRowEl = inp.closest('tr');
+              }
+            });
+            filledSummary.push(`R${stu.roll_no}=${val}`);
+            bkuVoice.seqIndex++;
+            bkuVoice.seqCompIdx = 0;
+          } else {
+            const c = comps[bkuVoice.seqCompIdx] || comps[0];
+            const inp = document.querySelector(`.mk-comp-input[data-sid="${CSS.escape(stu.id)}"][data-ckey="${CSS.escape(c.key)}"]`);
+            if (inp && !inp.disabled) {
+              inp.value = val;
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+              lastRowEl = inp.closest('tr');
+              filledSummary.push(`R${stu.roll_no}=${val}`);
+            }
+            if (bkuVoice.seqCompIdx < comps.length - 1) {
+              bkuVoice.seqCompIdx++;
+            } else {
+              bkuVoice.seqIndex++;
+              bkuVoice.seqCompIdx = 0;
+            }
+          }
+        }
+        if (filledSummary.length) {
+          flashVoiceRow(lastRowEl);
+          highlightMkSeqRow();
+          setVoiceBarStatus(`Filled: ${filledSummary.join(' • ')}`, getMkNextTargetLabel());
+          showToast(filledSummary.join(' • '));
+        }
+        return;
+      }
+
+      setVoiceBarStatus(`Heard: "${rawText}"`, getMkNextTargetLabel() || 'Say mark (e.g. "25"), "Absent", "Skip", or "Save Marks"', true);
     }
 
     function startVoiceRecognition() {
@@ -7244,19 +7372,27 @@
         const rec = new Ctor();
         rec.lang = bkuVoice.lang;
         rec.continuous = true;
-        rec.interimResults = false;
+        rec.interimResults = true;
         rec.maxAlternatives = 1;
         bkuVoice.rec = rec;
         bkuVoice.active = true;
         bkuVoice.wantRestart = true;
+        const inMkNow = !document.getElementById('marksheet-view').classList.contains('hidden');
+        if (inMkNow) {
+          syncMkSeqToFirstEmpty();
+          highlightMkSeqRow();
+        }
         updateVoiceButtonsUI();
-        setVoiceBarStatus(`Listening (${bkuVoice.lang})...`, 'Speak a command now! Say "Stop Mic" to finish.');
+        setVoiceBarStatus(`Listening (${bkuVoice.lang})...`, inMkNow ? getMkNextTargetLabel() : 'Say "Roll 5 Absent", "All Present", or "Stop Mic"');
 
         rec.onresult = (event) => {
           for (let i = event.resultIndex; i < event.results.length; i++) {
+            const txt = (event.results[i][0] && event.results[i][0].transcript) ? event.results[i][0].transcript.trim() : '';
+            if (!txt) continue;
             if (event.results[i].isFinal) {
-              const txt = event.results[i][0].transcript;
-              if (txt && txt.trim()) processVoiceCommand(txt);
+              processVoiceCommand(txt);
+            } else {
+              setVoiceBarStatus(`Hearing: "${txt}"`, inMkNow ? getMkNextTargetLabel() : 'Speak clearly...');
             }
           }
         };
@@ -7291,6 +7427,7 @@
       bkuVoice.active = false;
       try { if (bkuVoice.rec) bkuVoice.rec.stop(); } catch (_) {}
       bkuVoice.rec = null;
+      document.querySelectorAll('.bku-seq-active').forEach((el) => el.classList.remove('bku-seq-active', 'ring-2', 'ring-fuchsia-500', 'bg-fuchsia-50/70'));
       updateVoiceButtonsUI();
     }
 
@@ -7329,7 +7466,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v62) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v63) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7339,7 +7476,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v62</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v63</span>
             </p>
           </div>
         </div>
@@ -7991,7 +8128,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v62) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v63) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
