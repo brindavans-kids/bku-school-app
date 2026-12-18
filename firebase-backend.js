@@ -1703,17 +1703,21 @@
         const mDoc = docBySub[sid] || null;
         const totMax = mDoc ? (Number(mDoc.total_max) || examObj.max_marks) : examObj.max_marks;
         const passMarks = (mDoc && mDoc.pass_marks !== undefined && mDoc.pass_marks !== null) ? Number(mDoc.pass_marks) : Math.round(totMax * 0.35);
-        const gradeOnly = Boolean(mDoc && mDoc.grade_only);
+        const subNameStr = (subMap[sid] && subMap[sid].name) || sid;
+        const subNameUp = String(subNameStr).trim().toUpperCase();
+        const isReadingByName = subNameUp === 'ENG READING' || subNameUp === 'TAM READING' || subNameUp === 'HIN READING' || subNameUp.includes('READING');
         const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
-        const isReadingOnly = Boolean(gradeOnly && rawComps.length === 1 && Number(rawComps[0].max) === 5 && String(rawComps[0].label || '').toUpperCase() === 'RD');
+        const gradeOnly = Boolean(mDoc && mDoc.grade_only);
+        const isReadingOnly = Boolean(isReadingByName || (gradeOnly && rawComps.length === 1 && Number(rawComps[0].max) === 5 && String(rawComps[0].label || '').toUpperCase() === 'RD'));
+        const effGradeOnly = Boolean(gradeOnly || isReadingOnly);
         const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
-        const showDetailCols = !gradeOnly && visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
+        const showDetailCols = !effGradeOnly && visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
         return {
           id: sid,
-          name: (subMap[sid] && subMap[sid].name) || sid,
+          name: subNameStr,
           total_max: totMax,
           pass_marks: passMarks,
-          grade_only: gradeOnly,
+          grade_only: effGradeOnly,
           is_reading_only: isReadingOnly,
           components: showDetailCols ? visComps : []
         };
@@ -1742,7 +1746,7 @@
             mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
           }
           subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade };
-          if (s.grade_only) return; // Grade-only subjects (e.g., Std 1-5 Computer) excluded from Grand Total
+          if (s.grade_only || s.is_reading_only) return; // Grade-only & Reading subjects excluded from Grand Total
           const mvUp = mv.toUpperCase();
           if (mvUp === '' || mvUp === 'NA') return; // Optional/unassigned language excluded from student's Grand Total
           totMax += s.total_max;
