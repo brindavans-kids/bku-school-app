@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v70</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v70</span>
             </p>
           </div>
         </div>
@@ -6843,7 +6843,7 @@
         return `
           <tr>
             <td style="text-align:center;">${escapeHtml(st.roll_no)}</td>
-            <td><strong>${escapeHtml(st.name)}</strong></td>
+            <td class="name-col"><strong>${escapeHtml(st.name)}</strong></td>
             ${subCells}
             <td style="text-align:center;font-weight:700;">${st.total_obtained !== '' ? `${st.total_obtained}/${st.total_max}` : '-'}</td>
             <td style="text-align:center;">${st.percentage !== '' ? `${st.percentage}%` : '-'}</td>
@@ -6880,45 +6880,72 @@
           <td style="text-align:center;font-weight:700;">${sl.count}</td>
         </tr>`).join('');
 
+      // V70: Smart A4 Landscape Page-1 Full-Fill Sizing (ALL students on Page 1, zero wasted bottom space)
+      const studentCount = data.students.length;
+      const totalColsCount = 6 + subs.reduce((a, s) => a + ((s.components && s.components.length) ? (s.components.length + 1) : 1), 0);
+      const padX = totalColsCount >= 30 ? 2 : (totalColsCount >= 22 ? 2.5 : 4);
+      const thFont = totalColsCount >= 30 ? 7.2 : (totalColsCount >= 24 ? 8 : 8.8);
+      const tdFont = totalColsCount >= 30 ? 8.2 : (totalColsCount >= 24 ? 9 : 9.8);
+      // Estimate Chrome horizontal shrink factor for very wide tables so rows expand vertically to fill A4 Page 1
+      const approxScaleX = Math.max(0.55, Math.min(1, 24 / Math.max(1, totalColsCount)));
+      // A4 landscape usable height inside 6mm margins ≈ 198mm (~748px at 96dpi). Subtract header+meta+thead (~118px).
+      const targetTableBodyPx = Math.round((630 / approxScaleX));
+      const rawRowH = studentCount > 0 ? (targetTableBodyPx / studentCount) : 22;
+      const rowHeightPx = Math.max(14, Math.min(34, Math.floor(rawRowH)));
+      const rowPadY = Math.max(1, Math.min(8, Math.round((rowHeightPx - tdFont - 4) / 2)));
+
       const docHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Class Marksheet - ${escapeHtml(data.class_section)}</title>
         <style>
-          @page { size: A4 landscape; margin: 8mm; }
-          body { font-family: Arial, sans-serif; color: #0f172a; font-size: 10px; margin: 0; }
-          .hdr { text-align: center; border-bottom: 2px solid #312e81; padding-bottom: 5px; margin-bottom: 7px; }
-          .hdr h1 { margin: 0; font-size: 17px; color: #1e1b4b; letter-spacing: 0.5px; }
-          .hdr p { margin: 2px 0 0; font-size: 10px; color: #475569; }
-          .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 5px 8px; border-radius: 5px; margin-bottom: 7px; font-size: 10px; }
-          table { width: 100%; border-collapse: collapse; }
-          th, td { border: 1px solid #94a3b8; padding: 3px 4px; }
-          th { background: #e0e7ff; color: #1e1b4b; font-size: 9px; text-transform: uppercase; }
+          @page { size: A4 landscape; margin: 6mm; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { font-family: Arial, sans-serif; color: #0f172a; font-size: ${tdFont}px; margin: 0; }
+          .page1-sheet { display: flex; flex-direction: column; min-height: 196mm; page-break-inside: avoid; break-inside: avoid; page-break-after: always; break-after: page; }
+          .hdr { text-align: center; border-bottom: 2px solid #312e81; padding-bottom: 4px; margin-bottom: 5px; flex: 0 0 auto; }
+          .hdr h1 { margin: 0; font-size: 16px; color: #1e1b4b; letter-spacing: 0.5px; }
+          .hdr p { margin: 1px 0 0; font-size: 9.5px; color: #475569; }
+          .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 4px; margin-bottom: 5px; font-size: 9.5px; flex: 0 0 auto; }
+          .p1-table-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
+          table { width: 100%; border-collapse: collapse; table-layout: auto; }
+          table.p1-tbl { height: 100%; }
+          table.p1-tbl th, table.p1-tbl td { border: 1px solid #94a3b8; padding: ${rowPadY}px ${padX}px; line-height: 1.15; }
+          table.p1-tbl th { background: #e0e7ff; color: #1e1b4b; font-size: ${thFont}px; text-transform: uppercase; word-wrap: break-word; padding: 3px ${padX}px; }
+          table.p1-tbl tbody tr { height: ${rowHeightPx}px; page-break-inside: avoid; break-inside: avoid; }
+          table.p1-tbl tbody td { font-size: ${tdFont}px; }
+          table.p1-tbl td.name-col { white-space: nowrap; max-width: 145px; overflow: hidden; text-overflow: ellipsis; }
+          table:not(.p1-tbl) th, table:not(.p1-tbl) td { border: 1px solid #94a3b8; padding: 3px 5px; font-size: 9.5px; }
+          table:not(.p1-tbl) th { background: #e0e7ff; color: #1e1b4b; text-transform: uppercase; }
           .sign { display: flex; justify-content: space-between; margin-top: 22px; padding: 0 20px; font-weight: 700; font-size: 10px; }
-          .page-break { page-break-before: always; padding-top: 4px; }
+          .page-break { padding-top: 4px; }
           .rep-grid { display: flex; gap: 14px; margin-bottom: 12px; align-items: flex-start; }
           .rep-col { flex: 1; }
           .rep-title { font-size: 11px; font-weight: 800; color: #1e1b4b; margin: 0 0 4px; text-transform: uppercase; }
         </style>
       </head><body>
-        <div class="hdr">
-          <h1>BRINDAVAN'S KIDS UNIVERSITY</h1>
-          <p>CONSOLIDATED CLASS MARKSHEET &bull; Academic Year: <strong>${escapeHtml(data.academic_year || '-')}</strong></p>
+        <div class="page1-sheet">
+          <div class="hdr">
+            <h1>BRINDAVAN'S KIDS UNIVERSITY</h1>
+            <p>CONSOLIDATED CLASS MARKSHEET &bull; Academic Year: <strong>${escapeHtml(data.academic_year || '-')}</strong></p>
+          </div>
+          <div class="meta">
+            <span><strong>Class &amp; Section:</strong> ${escapeHtml(data.class_section)}</span>
+            <span><strong>Exam:</strong> ${escapeHtml(data.exam.name)} (Grand Total Out of ${grandMax})</span>
+            <span><strong>Class Teacher:</strong> ${escapeHtml(data.class_teacher_name)}</span>
+            <span><strong>Summary:</strong> Total ${data.summary.total_students} | Pass ${data.summary.passed} | Fail ${data.summary.failed} | Avg ${data.summary.avg_percentage}%</span>
+          </div>
+          <div class="p1-table-wrap">
+            <table class="p1-tbl">
+              <thead>
+                <tr>
+                  <th rowspan="2">Roll</th><th rowspan="2">Student Name</th>
+                  ${topSubThs}
+                  <th rowspan="2">Grand Total<br>(/${grandMax})</th><th rowspan="2">%</th><th rowspan="2">Grade</th><th rowspan="2">Attendance</th>
+                </tr>
+                <tr>${subRowThs}</tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
         </div>
-        <div class="meta">
-          <span><strong>Class &amp; Section:</strong> ${escapeHtml(data.class_section)}</span>
-          <span><strong>Exam:</strong> ${escapeHtml(data.exam.name)} (Grand Total Out of ${grandMax})</span>
-          <span><strong>Class Teacher:</strong> ${escapeHtml(data.class_teacher_name)}</span>
-          <span><strong>Summary:</strong> Total ${data.summary.total_students} | Pass ${data.summary.passed} | Fail ${data.summary.failed} | Avg ${data.summary.avg_percentage}%</span>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th rowspan="2">Roll</th><th rowspan="2">Student Name</th>
-              ${topSubThs}
-              <th rowspan="2">Grand Total<br>(/${grandMax})</th><th rowspan="2">%</th><th rowspan="2">Grade</th><th rowspan="2">Attendance</th>
-            </tr>
-            <tr>${subRowThs}</tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
 
         <div class="page-break">
           <div class="hdr">
@@ -6954,6 +6981,32 @@
             <span>Principal Signature</span>
           </div>
         </div>
+        <script>
+          (function(){
+            function fitPage1(){
+              var sheet = document.querySelector('.page1-sheet');
+              var tbl = document.querySelector('table.p1-tbl');
+              if (!sheet || !tbl) return;
+              // Exact A4 landscape printable box inside 6mm margins (285mm x 198mm at 96dpi ≈ 1077px x 748px)
+              var effScale = Math.max(1, sheet.scrollWidth / 1077);
+              var maxH = 740 * effScale;
+              var curH = sheet.scrollHeight;
+              if (curH > maxH) {
+                var ratio = Math.max(0.55, maxH / curH);
+                var trs = tbl.querySelectorAll('tbody tr');
+                trs.forEach(function(tr){
+                  tr.style.height = Math.max(11, Math.floor(tr.getBoundingClientRect().height * ratio)) + 'px';
+                });
+                tbl.querySelectorAll('td, th').forEach(function(cell){
+                  cell.style.paddingTop = Math.max(1, Math.floor(parseFloat(getComputedStyle(cell).paddingTop) * ratio)) + 'px';
+                  cell.style.paddingBottom = Math.max(1, Math.floor(parseFloat(getComputedStyle(cell).paddingBottom) * ratio)) + 'px';
+                });
+              }
+            }
+            if (document.readyState === 'complete') fitPage1();
+            else window.addEventListener('load', fitPage1);
+          })();
+        <\/script>
       
 </body></html>`;
 
@@ -7967,7 +8020,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v69) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v70) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -7977,7 +8030,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v69</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v70</span>
             </p>
           </div>
         </div>
@@ -8629,7 +8682,7 @@
   </div>
 
   <script>
-    // ==================== STOCK MANAGEMENT ENGINE (v69) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v70) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
