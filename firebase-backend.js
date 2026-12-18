@@ -1620,12 +1620,12 @@
       const convertTotalTo = (Number(payload.convert_total_to) > 0) ? Math.round(Number(payload.convert_total_to) * 100) / 100 : 0;
       const effMax = convertTotalTo > 0 ? convertTotalTo : (rawTotalMax || examObj.max_marks);
       const rawPass = payload.pass_marks;
-      const effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
-        ? Number(rawPass) : Math.round(effMax * 0.35);
-      if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
-
       const gradeOnly = Boolean(payload.grade_only);
       const isReadingOnly = Boolean(gradeOnly && comps.length === 1 && Number(comps[0].max) === 5 && String(comps[0].label || '').toUpperCase() === 'RD');
+      let effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
+        ? Number(rawPass) : Math.round(effMax * 0.35);
+      if (isReadingOnly) effPass = 0;
+      if (effPass < 0 || effPass > effMax) throw new Error(`Pass Marks (${effPass}) cannot exceed TOT(${effMax}).`);
       const validGrades = ['O', 'E', 'A', 'B', 'C', 'D', 'F'];
       const marksMap = {};
       let savedCount = 0;
