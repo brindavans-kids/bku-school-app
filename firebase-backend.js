@@ -1336,13 +1336,21 @@
       const curYear = resolveYear(settings, auth.year_id);
       const meta = await getYearMeta(curYear.year_id);
       const cid = String(classId || ''), sid = String(subjectId || '');
-      const conflict = meta.teacher_subjects.find((t) => t.class_id === cid && t.subject_id === sid);
-      if (conflict) {
-        if (conflict.teacher_id === user.id) throw new Error('You already handle this subject for this class.');
-        throw new Error(`Already assigned to ${conflict.teacher_name}.`);
-      }
       const cObj = meta.classes.find((c) => c.id === cid);
       const sObj = meta.subjects.find((s) => s.id === sid);
+      const sNameUp = String((sObj && sObj.name) || sid).trim().toUpperCase();
+      const isReadingSub = sNameUp === 'ENG READING' || sNameUp === 'TAM READING' || sNameUp === 'HIN READING' || sNameUp.includes('READING');
+      const maxTeachers = isReadingSub ? 2 : 1;
+      const existingList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
+      if (existingList.some((t) => t.teacher_id === user.id)) {
+        throw new Error('You already handle this subject for this class.');
+      }
+      if (existingList.length >= maxTeachers) {
+        const names = existingList.map((t) => t.teacher_name).join(', ');
+        throw new Error(isReadingSub
+          ? `Already assigned to 2 teachers (${names}). Maximum 2 teachers allowed for Reading subjects.`
+          : `Already assigned to ${names}.`);
+      }
       meta.teacher_subjects.push({
         id: uid('TS'), teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name,
         class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
