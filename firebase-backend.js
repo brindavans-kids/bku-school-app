@@ -1221,8 +1221,8 @@
         if (!ctRec || ctRec.teacher_id !== user.id) {
           throw new Error('Only the assigned Class Teacher or Marksheet Admin can enable/disable subjects.');
         }
-        const assigned = meta.teacher_subjects.find((ts) => ts.class_id === cid && ts.subject_id === sid);
-        if (!assigned || assigned.teacher_id === user.id) {
+        const assignedList = meta.teacher_subjects.filter((ts) => ts.class_id === cid && ts.subject_id === sid);
+        if (!assignedList.length || assignedList.some((a) => a.teacher_id === user.id)) {
           throw new Error('You handle this subject as Class Teacher. Please ask Marksheet Admin to enable/unlock it for you.');
         }
       }
@@ -1551,13 +1551,27 @@
       } else {
         if (!sid) throw new Error('Select a Subject.');
         const sObj = meta.subjects.find((s) => s.id === sid);
-        const idx = meta.teacher_subjects.findIndex((t) => t.class_id === cid && t.subject_id === sid);
-        const rec = {
-          id: idx !== -1 ? meta.teacher_subjects[idx].id : uid('TS'),
-          teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name,
-          class_id: cid, class_section: clsLabel, subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
-        };
-        if (idx !== -1) meta.teacher_subjects[idx] = rec; else meta.teacher_subjects.push(rec);
+        const sNameUpAdm = String((sObj && sObj.name) || sid).trim().toUpperCase();
+        const isRdAdm = sNameUpAdm === 'ENG READING' || sNameUpAdm === 'TAM READING' || sNameUpAdm === 'HIN READING' || sNameUpAdm.includes('READING');
+        const sameList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
+        const alreadySame = meta.teacher_subjects.findIndex((t) => t.class_id === cid && t.subject_id === sid && t.teacher_id === target.id);
+        if (alreadySame !== -1) {
+          meta.teacher_subjects[alreadySame].teacher_name = target.teacher_name;
+        } else if (isRdAdm && sameList.length < 2) {
+          meta.teacher_subjects.push({
+            id: uid('TS'),
+            teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name,
+            class_id: cid, class_section: clsLabel, subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+          });
+        } else {
+          const idx = meta.teacher_subjects.findIndex((t) => t.class_id === cid && t.subject_id === sid);
+          const rec = {
+            id: idx !== -1 ? meta.teacher_subjects[idx].id : uid('TS'),
+            teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name,
+            class_id: cid, class_section: clsLabel, subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+          };
+          if (idx !== -1) meta.teacher_subjects[idx] = rec; else meta.teacher_subjects.push(rec);
+        }
         await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
         return { ok: true, message: `${target.teacher_name} assigned to ${sObj ? sObj.name : sid} (${clsLabel}).`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
       }
@@ -1603,9 +1617,9 @@
 
       const meta = await getYearMeta(curYear.year_id);
       if (user.role !== 'admin') {
-        const assigned = meta.teacher_subjects.find((t) => t.class_id === cid && t.subject_id === sid);
-        if (assigned && assigned.teacher_id !== user.id) {
-          throw new Error(`Marks for this subject can only be entered by ${assigned.teacher_name} or Marksheet Admin.`);
+        const assignedList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
+        if (assignedList.length && !assignedList.some((a) => a.teacher_id === user.id)) {
+          throw new Error(`Marks for this subject can only be entered by ${assignedList.map((a) => a.teacher_name).join(' / ')} or Marksheet Admin.`);
         }
       }
 
