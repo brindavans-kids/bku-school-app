@@ -216,10 +216,11 @@
         class_subjects: Array.isArray(d.class_subjects) ? d.class_subjects : [],
         teacher_subjects: Array.isArray(d.teacher_subjects) ? d.teacher_subjects : [],
         class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers : [],
-        subject_unlocks: Array.isArray(d.subject_unlocks) ? d.subject_unlocks : []
+        subject_unlocks: Array.isArray(d.subject_unlocks) ? d.subject_unlocks : [],
+        wing_config: (d.wing_config && typeof d.wing_config === 'object') ? d.wing_config : null
       };
     }
-    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [] };
+    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [], wing_config: null };
     await ref.set(empty);
     return empty;
   }
