@@ -1685,6 +1685,7 @@
       const rawPass = payload.pass_marks;
       const gradeOnly = Boolean(payload.grade_only);
       const isReadingOnly = Boolean(gradeOnly && comps.length === 1 && Number(comps[0].max) === 5 && String(comps[0].label || '').toUpperCase() === 'RD');
+      const isDirectNoTotal = Boolean(gradeOnly && comps.length === 1 && String(comps[0].label || '').toUpperCase() === 'DR');
       let effPass = (rawPass !== undefined && rawPass !== null && String(rawPass).trim() !== '' && !isNaN(Number(rawPass)))
         ? Number(rawPass) : Math.round(effMax * 0.35);
       if (isReadingOnly) effPass = 0;
@@ -1698,7 +1699,7 @@
         for (const cd of comps) {
           const rawV = String((cvIn[cd.key] !== undefined && cvIn[cd.key] !== null) ? cvIn[cd.key] : '').trim().toUpperCase();
           if (rawV !== '' && rawV !== 'AB' && rawV !== 'NA') {
-            if (gradeOnly && !isReadingOnly && validGrades.includes(rawV)) {
+            if (gradeOnly && !isReadingOnly && !isDirectNoTotal && validGrades.includes(rawV)) {
               // Valid direct letter grade for Grade-Only subject
             } else {
               const numV = Number(rawV);
@@ -1780,7 +1781,8 @@
         const rawComps = (mDoc && Array.isArray(mDoc.components)) ? mDoc.components : [];
         const gradeOnly = Boolean(mDoc && mDoc.grade_only);
         const isReadingOnly = Boolean(isReadingByName || (gradeOnly && rawComps.length === 1 && Number(rawComps[0].max) === 5 && String(rawComps[0].label || '').toUpperCase() === 'RD'));
-        const effGradeOnly = Boolean(gradeOnly || isReadingOnly);
+        const isDirectNoTotal = Boolean(gradeOnly && rawComps.length === 1 && String(rawComps[0].label || '').toUpperCase() === 'DR');
+        const effGradeOnly = Boolean(gradeOnly || isReadingOnly || isDirectNoTotal);
         const visComps = rawComps.filter((c) => c.show_in_class_sheet !== false);
         const showDetailCols = !effGradeOnly && visComps.length > 0 && ((visComps.length > 1) || (visComps.length === 1 && (visComps[0].mode === 'convert' || rawComps.length > 1)));
         return {
@@ -1790,6 +1792,7 @@
           pass_marks: passMarks,
           grade_only: effGradeOnly,
           is_reading_only: isReadingOnly,
+          is_direct_no_total: isDirectNoTotal,
           components: showDetailCols ? visComps : []
         };
       });
@@ -1817,7 +1820,7 @@
             mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
           }
           subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade };
-          if (s.grade_only || s.is_reading_only) return; // Grade-only & Reading subjects excluded from Grand Total
+          if (s.grade_only || s.is_reading_only || s.is_direct_no_total) return; // Grade-only & Reading subjects excluded from Grand Total
           const mvUp = mv.toUpperCase();
           if (mvUp === '' || mvUp === 'NA') return; // Optional/unassigned language excluded from student's Grand Total
           totMax += s.total_max;

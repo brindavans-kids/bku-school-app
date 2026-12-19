@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=80"></script>
+  <script src="firebase-backend.js?v=81"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v80</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v80</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
             </p>
           </div>
         </div>
@@ -1033,7 +1033,7 @@
 
             <!-- 4 Preset Cards with English Calculation Instructions -->
             <div id="mk-wr-active-rule-pill" class="hidden mb-2 px-3 py-1 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[11px] font-extrabold inline-flex items-center gap-1.5"></div>
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
               <label id="mk-preset-card-set1" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-violet-500 transition shadow-sm">
                 <input type="radio" name="mk-preset-set" value="set1" class="mk-preset-radio mt-0.5 w-4 h-4 accent-violet-600 shrink-0" />
                 <div class="min-w-0">
@@ -1069,13 +1069,31 @@
                   <p class="text-[11px] text-slate-600 mt-1 leading-snug">Tam / Hin / Eng Reading. Total max is <strong>5 marks</strong> only.<br><span class="text-rose-700 font-semibold">Not added to Grand Total</span></p>
                 </div>
               </label>
+
+              <label id="mk-preset-card-set5" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-teal-500 transition shadow-sm">
+                <input type="radio" name="mk-preset-set" value="set5" class="mk-preset-radio mt-0.5 w-4 h-4 accent-teal-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-teal-950">Set 5: WRIT(), ORAL(), TOT()</div>
+                  <div class="text-[11px] font-bold text-teal-700 mt-0.5">KG FA &bull; Add &amp; Convert to TOT</div>
+                  <p class="text-[11px] text-slate-600 mt-1 leading-snug">Adds <strong>WRIT(30) + ORAL(20)</strong> and converts to <strong>TOT(100)</strong>.<br><span class="text-teal-700 font-semibold">((WRIT + ORAL) &divide; Max) &times; TOT</span></p>
+                </div>
+              </label>
+
+              <label id="mk-preset-card-set6" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-pink-500 transition shadow-sm">
+                <input type="radio" name="mk-preset-set" value="set6" class="mk-preset-radio mt-0.5 w-4 h-4 accent-pink-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-pink-950">Set 6: Direct (100)</div>
+                  <div class="text-[11px] font-bold text-pink-700 mt-0.5">KG Drawing &bull; No Grand Total</div>
+                  <p class="text-[11px] text-slate-600 mt-1 leading-snug">Direct mark entry out of <strong>100</strong>. Shows numeric marks (e.g. 85, 92).<br><span class="text-rose-700 font-semibold">Not added to Grand Total</span></p>
+                </div>
+              </label>
             </div>
 
             <!-- Out-Of Mark Allocation Inputs for Selected Preset -->
             <div class="flex flex-wrap items-center gap-3 bg-white/95 rounded-xl border border-indigo-200 px-3 py-2.5 shadow-sm">
               <div id="mk-alloc-in-wrap" class="flex items-center gap-2">
                 <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-indigo-950">
-                  <span>IN(</span>
+                  <span id="mk-in-label-txt">IN(</span>
                   <input id="mk-in-max-input" type="number" min="1" max="500" value="40" class="w-16 text-center rounded-lg border-2 border-indigo-300 bg-indigo-50/50 px-1.5 py-1 text-xs sm:text-sm font-extrabold text-indigo-950 outline-none focus:border-indigo-600" />
                   <span>)</span>
                 </label>
@@ -1087,7 +1105,7 @@
 
               <div id="mk-alloc-ex-wrap" class="flex items-center gap-2">
                 <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-indigo-950">
-                  <span>EX(</span>
+                  <span id="mk-ex-label-txt">EX(</span>
                   <input id="mk-ex-max-input" type="number" min="1" max="500" value="60" class="w-16 text-center rounded-lg border-2 border-indigo-300 bg-indigo-50/50 px-1.5 py-1 text-xs sm:text-sm font-extrabold text-indigo-950 outline-none focus:border-indigo-600" />
                   <span>)</span>
                 </label>
@@ -1111,6 +1129,9 @@
               </label>
               <span id="mk-reading-only-badge" class="hidden inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-900 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-full">
                 ✅ Reading Marks Only (Max 5 &bull; No Grade &bull; Not in Grand Total)
+              </span>
+              <span id="mk-direct-nototal-badge" class="hidden inline-flex items-center gap-1.5 text-xs font-extrabold text-pink-900 bg-pink-50 border border-pink-300 px-2.5 py-1 rounded-full">
+                ✅ Direct Marks Only (Max 100 &bull; Pass 35 &bull; Not in Grand Total)
               </span>
               <span id="mk-preset-formula-pill" class="ml-auto text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"></span>
             </div>
@@ -4162,6 +4183,13 @@
       return Boolean(s.grade_only && comps.length === 1 && Number(comps[0].max) === 5 && String(comps[0].label || '').toUpperCase() === 'RD');
     }
 
+    function isDirectNoTotalSubject(s) {
+      if (!s) return false;
+      if (s.is_direct_no_total) return true;
+      const comps = Array.isArray(s.components) ? s.components : [];
+      return Boolean(s.grade_only && comps.length === 1 && String(comps[0].label || '').toUpperCase() === 'DR');
+    }
+
     function getActivePresetSet() {
       const checked = document.querySelector('input[name="mk-preset-set"]:checked');
       return checked ? checked.value : (mkState.presetSet || 'set3');
@@ -4183,7 +4211,7 @@
       const inShow = inShowChk ? !!inShowChk.checked : true;
       const exShow = exShowChk ? !!exShowChk.checked : true;
 
-      ['set1', 'set2', 'set3', 'set4'].forEach((s) => {
+      ['set1', 'set2', 'set3', 'set4', 'set5', 'set6'].forEach((s) => {
         const card = document.getElementById(`mk-preset-card-${s}`);
         if (!card) return;
         card.classList.toggle('border-violet-500', s === preset);
@@ -4192,7 +4220,11 @@
         card.classList.toggle('bg-white', s !== preset);
       });
 
-      if (inWrap) inWrap.classList.toggle('hidden', preset === 'set2' || preset === 'set4');
+      if (inWrap) inWrap.classList.toggle('hidden', preset === 'set2' || preset === 'set4' || preset === 'set6');
+      const inLblEl = document.getElementById('mk-in-label-txt');
+      const exLblEl = document.getElementById('mk-ex-label-txt');
+      if (inLblEl) inLblEl.textContent = (preset === 'set5') ? 'WRIT(' : 'IN(';
+      if (exLblEl) exLblEl.textContent = (preset === 'set5') ? 'ORAL(' : (preset === 'set4' ? 'RD(' : (preset === 'set6' ? 'DR(' : 'EX('));
 
       if (preset === 'set1') {
         if (exInp) exInp.disabled = false;
@@ -4222,6 +4254,24 @@
           { key: 'c1', label: 'RD', max: 5, mode: 'add', convert_to: 5, show_in_class_sheet: exShow }
         ];
         mkState.convertTotalTo = 0;
+      } else if (preset === 'set5') {
+        if (exInp) exInp.disabled = false;
+        if (totInp) totInp.disabled = false;
+        mkState.components = [
+          { key: 'c1', label: 'WRIT', max: inMax, mode: 'add', convert_to: inMax, show_in_class_sheet: inShow },
+          { key: 'c2', label: 'ORAL', max: exMax, mode: 'add', convert_to: exMax, show_in_class_sheet: exShow }
+        ];
+        mkState.convertTotalTo = totTarget;
+      } else if (preset === 'set6') {
+        // Set 6: KG Drawing — Direct marks out of 100 (or custom), Pass 35, NOT added to Grand Total, shows numeric marks
+        if (exInp) exInp.disabled = false;
+        if (totInp) { totInp.value = exMax; totInp.disabled = true; }
+        const goChk6 = document.getElementById('mk-grade-only-chk');
+        if (goChk6) goChk6.checked = false;
+        mkState.components = [
+          { key: 'c1', label: 'DR', max: exMax, mode: 'add', convert_to: exMax, show_in_class_sheet: exShow }
+        ];
+        mkState.convertTotalTo = 0;
       } else {
         if (exInp) exInp.disabled = false;
         const sumMax = Math.round((inMax + exMax) * 100) / 100;
@@ -4238,10 +4288,13 @@
 
       const goWrapEl = document.getElementById('mk-grade-only-wrap');
       const rdBadgeEl = document.getElementById('mk-reading-only-badge');
+      const drBadgeEl = document.getElementById('mk-direct-nototal-badge');
       const isRdPreset = (preset === 'set4');
-      if (goWrapEl) goWrapEl.classList.toggle('hidden', isRdPreset);
+      const isDrPreset = (preset === 'set6');
+      if (goWrapEl) goWrapEl.classList.toggle('hidden', isRdPreset || isDrPreset);
       if (rdBadgeEl) rdBadgeEl.classList.toggle('hidden', !isRdPreset);
-      if (isRdPreset) {
+      if (drBadgeEl) drBadgeEl.classList.toggle('hidden', !isDrPreset);
+      if (isRdPreset || isDrPreset) {
         const goChkEl = document.getElementById('mk-grade-only-chk');
         if (goChkEl) goChkEl.checked = false;
       }
@@ -4257,17 +4310,31 @@
       let inMax = 40, exMax = 60, totTarget = 100;
       let inShow = true, exShow = true;
 
-      if (convTo > 0 && list.length >= 2) {
+      const l0 = list[0] ? String(list[0].label || '').toUpperCase() : '';
+      const l1 = list[1] ? String(list[1].label || '').toUpperCase() : '';
+      if (convTo > 0 && list.length >= 2 && (l0 === 'WRIT' || l1 === 'ORAL')) {
+        preset = 'set5';
+        inMax = Number(list[0].max) || 30;
+        exMax = Number(list[1].max) || 20;
+        totTarget = convTo;
+        inShow = list[0].show_in_class_sheet !== false;
+        exShow = list[1].show_in_class_sheet !== false;
+      } else if (convTo > 0 && list.length >= 2) {
         preset = 'set1';
         inMax = Number(list[0].max) || 15;
         exMax = Number(list[1].max) || 25;
         totTarget = convTo;
         inShow = list[0].show_in_class_sheet !== false;
         exShow = list[1].show_in_class_sheet !== false;
-      } else if (list.length === 1 && gradeOnly && Number(list[0].max) === 5 && String(list[0].label || '').toUpperCase() === 'RD') {
+      } else if (list.length === 1 && gradeOnly && Number(list[0].max) === 5 && l0 === 'RD') {
         preset = 'set4';
         exMax = 5;
         totTarget = 5;
+        exShow = list[0].show_in_class_sheet !== false;
+      } else if (list.length === 1 && gradeOnly && l0 === 'DR') {
+        preset = 'set6';
+        exMax = Number(list[0].max) || 100;
+        totTarget = exMax;
         exShow = list[0].show_in_class_sheet !== false;
       } else if (list.length === 1) {
         preset = 'set2';
@@ -4313,9 +4380,10 @@
       const isRdMode = (mkState.presetSet === 'set4');
       const effPass = isRdMode ? 0 : getTeacherPassMark(totMax);
       mkState.passMark = effPass;
+      const isDrMode = (mkState.presetSet === 'set6');
       document.getElementById('mk-exam-meta-pill').textContent = isRdMode
         ? `TOT(${totMax}) | Reading Only`
-        : `TOT(${totMax}) | Pass: ${effPass}`;
+        : (isDrMode ? `TOT(${totMax}) | Pass: ${effPass} | No Grand Total` : `TOT(${totMax}) | Pass: ${effPass}`);
       const pill = document.getElementById('mk-preset-formula-pill');
       if (pill) {
         const p = mkState.presetSet || 'set3';
@@ -4325,6 +4393,10 @@
           pill.textContent = `Set 2: EX(${comps[0].max}) → TOT(${totMax})`;
         } else if (p === 'set4') {
           pill.textContent = `Set 4: Reading (5) • only for reading marks • Not in Grand Total`;
+        } else if (p === 'set5' && comps.length >= 2) {
+          pill.textContent = `Set 5: WRIT(${comps[0].max}) + ORAL(${comps[1].max}) → TOT(${totMax})`;
+        } else if (p === 'set6' && comps.length >= 1) {
+          pill.textContent = `Set 6: Direct(${comps[0].max}) • Pass ${effPass} • Not in Grand Total`;
         } else if (comps.length >= 2) {
           pill.textContent = `Set 3: IN(${comps[0].max}) + EX(${comps[1].max}) = TOT(${totMax})`;
         }
@@ -4338,7 +4410,7 @@
         const exInp = document.getElementById('mk-ex-max-input');
         const totInp = document.getElementById('mk-tot-target-input');
         const goChk = document.getElementById('mk-grade-only-chk');
-        if (mkState.presetSet === 'set4' && p !== 'set4' && goChk) {
+        if ((mkState.presetSet === 'set4' || mkState.presetSet === 'set6') && p !== 'set4' && p !== 'set6' && goChk) {
           goChk.checked = false;
         }
         if (p === 'set1') {
@@ -4359,6 +4431,18 @@
           if (exInp) exInp.value = 5;
           if (totInp) totInp.value = 5;
           if (goChk) goChk.checked = false;
+        } else if (p === 'set5') {
+          if (inInp) inInp.value = 30;
+          if (exInp) exInp.value = 20;
+          if (totInp) totInp.value = 100;
+          const pm5 = document.getElementById('mk-pass-mark-input');
+          if (pm5 && Number(pm5.value) === 0) pm5.value = 35;
+        } else if (p === 'set6') {
+          if (exInp) exInp.value = 100;
+          if (totInp) totInp.value = 100;
+          if (goChk) goChk.checked = false;
+          const pm6 = document.getElementById('mk-pass-mark-input');
+          if (pm6) pm6.value = 35;
         }
         applyPresetFromUI(true);
       });
@@ -4439,7 +4523,7 @@
         mkState.passMark = initPass;
         const goChk = document.getElementById('mk-grade-only-chk');
         if (goChk) {
-          goChk.checked = (mkState.presetSet === 'set4') ? false : Boolean(res.grade_only);
+          goChk.checked = (mkState.presetSet === 'set4' || mkState.presetSet === 'set6') ? false : Boolean(res.grade_only);
           goChk.disabled = Boolean(mkState.deadlineLocked);
         }
         const naBtn = document.getElementById('mk-fill-na-btn');
@@ -4633,7 +4717,7 @@
           components: comps,
           pass_marks: passMarkVal,
           convert_total_to: getConvertTotalTo(),
-          grade_only: Boolean(mkState.presetSet === 'set4' || (document.getElementById('mk-grade-only-chk') && document.getElementById('mk-grade-only-chk').checked)),
+          grade_only: Boolean(mkState.presetSet === 'set4' || mkState.presetSet === 'set6' || (document.getElementById('mk-grade-only-chk') && document.getElementById('mk-grade-only-chk').checked)),
           records: mkState.entryRows.map((r) => ({
             student_id: r.id,
             roll_no: r.roll_no,
@@ -6581,7 +6665,7 @@
         filteredSubs.forEach((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
           const mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
-          if (s.grade_only || isReadingOnlySubject(s)) return;
+          if (s.grade_only || isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) return;
           const mvUp = mv.toUpperCase();
           if (mvUp === '' || mvUp === 'NA') return;
           const sMax = Number(s.total_max) || rawData.exam.max_marks;
@@ -6653,7 +6737,7 @@
         .slice(0, 3);
 
       // 2. Subject-wise Failures Name List
-      const subjectFailures = subs.filter((s) => !s.grade_only && !isReadingOnlySubject(s)).map((s) => {
+      const subjectFailures = subs.filter((s) => !s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s)).map((s) => {
         const failedList = [];
         students.forEach((st) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
@@ -6704,7 +6788,7 @@
       const repWrap = document.getElementById('mk-cs-reports-wrap');
 
       const subs = data.subjects || [];
-      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
+      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
       sumBar.classList.remove('hidden');
       document.getElementById('mk-cs-sum-ct').textContent = `Class Teacher: ${data.class_teacher_name}`;
       document.getElementById('mk-cs-sum-total').textContent = `Students: ${data.summary.total_students}`;
@@ -6715,8 +6799,8 @@
       const topSubCols = subs.map((s) => {
         const comps = (s.components && s.components.length) ? s.components : [];
         const span = comps.length > 0 ? (comps.length + 1) : 1;
-        const subMeta = isReadingOnlySubject(s) ? `Out of ${s.total_max} &bull; Reading Only` : `Out of ${s.total_max} &bull; Pass ${s.pass_marks}`;
-        return `<th colspan="${span}" class="px-2 py-2 font-extrabold text-center whitespace-nowrap border-r border-b border-violet-300">${escapeHtml(s.name)}<div class="text-[10px] font-bold ${isReadingOnlySubject(s) ? 'text-amber-700' : 'text-indigo-700'} normal-case">${subMeta}</div></th>`;
+        const subMeta = isReadingOnlySubject(s) ? `Out of ${s.total_max} &bull; Reading Only` : (isDirectNoTotalSubject(s) ? `Out of ${s.total_max} &bull; Direct` : `Out of ${s.total_max} &bull; Pass ${s.pass_marks}`);
+        return `<th colspan="${span}" class="px-2 py-2 font-extrabold text-center whitespace-nowrap border-r border-b border-violet-300">${escapeHtml(s.name)}<div class="text-[10px] font-bold ${(isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 'text-amber-700' : 'text-indigo-700'} normal-case">${subMeta}</div></th>`;
       }).join('');
 
       const subRowCols = subs.map((s) => {
@@ -6750,11 +6834,11 @@
       body.innerHTML = data.students.map((st) => {
         const subTds = subs.map((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '', grade: '' };
-          const mv = (s.grade_only && !isReadingOnlySubject(s)) ? (cell.grade || cell.marks || '') : cell.marks;
+          const mv = (s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s)) ? (cell.grade || cell.marks || '') : cell.marks;
           const mvUp = String(mv || '').toUpperCase();
-          const isFail = !s.grade_only && !isReadingOnlySubject(s) && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
+          const isFail = !s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
           const totCls = (mv === '' || mvUp === 'NA') ? 'text-slate-400 font-semibold' : (isFail ? 'text-rose-700 font-extrabold bg-rose-50/70' : 'text-indigo-950 font-extrabold bg-indigo-50/30');
-          const comps = (!s.grade_only && !isReadingOnlySubject(s) && s.components && s.components.length) ? s.components : [];
+          const comps = (!s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             const cTds = comps.map((c) => {
               const cv = getCompCellVal(cell, c);
@@ -6868,7 +6952,7 @@
         return;
       }
       const subs = data.subjects || [];
-      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
+      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
       const headerRow = ['Roll No', 'Student Name'];
       subs.forEach((s) => {
         const comps = (s.components && s.components.length) ? s.components : [];
@@ -6894,8 +6978,8 @@
         const row = [st.roll_no, st.name];
         subs.forEach((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || {};
-          const dispVal = (s.grade_only && !isReadingOnlySubject(s)) ? (cell.grade || cell.marks || '') : (cell.marks !== undefined ? cell.marks : '');
-          const comps = (!s.grade_only && !isReadingOnlySubject(s) && s.components && s.components.length) ? s.components : [];
+          const dispVal = (s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s)) ? (cell.grade || cell.marks || '') : (cell.marks !== undefined ? cell.marks : '');
+          const comps = (!s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             comps.forEach((c) => {
               const cv = getCompCellVal(cell, c);
@@ -6956,7 +7040,7 @@
         return;
       }
       const subs = data.subjects || [];
-      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
+      const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
       const topSubThs = subs.map((s) => {
         const comps = (s.components && s.components.length) ? s.components : [];
         const span = comps.length > 0 ? (comps.length + 1) : 1;
@@ -6973,10 +7057,10 @@
       const rowsHtml = data.students.map((st) => {
         const subCells = subs.map((s) => {
           const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '' };
-          const mv = (s.grade_only && !isReadingOnlySubject(s)) ? (cell.grade || cell.marks || '') : (cell.marks || '');
+          const mv = (s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s)) ? (cell.grade || cell.marks || '') : (cell.marks || '');
           const mvUp = String(mv || '').toUpperCase();
-          const isFail = !s.grade_only && !isReadingOnlySubject(s) && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
-          const comps = (!s.grade_only && !isReadingOnlySubject(s) && s.components && s.components.length) ? s.components : [];
+          const isFail = !s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
+          const comps = (!s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && s.components && s.components.length) ? s.components : [];
           if (comps.length > 0) {
             const cTds = comps.map((c) => {
               const cv = getCompCellVal(cell, c);
@@ -8160,7 +8244,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v80) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v81) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -8170,7 +8254,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v80</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
             </p>
           </div>
         </div>
@@ -8827,7 +8911,9 @@
       { id: 'set1', label: 'Set 1: IN + EX → TOT', desc: 'Convert combined mark to target total' },
       { id: 'set2', label: 'Set 2: EX → TOT', desc: 'Convert single exam mark to total' },
       { id: 'set3', label: 'Set 3: IN + EX = TOT', desc: 'Direct addition of IN + EX' },
-      { id: 'set4', label: 'Set 4: Reading (5)', desc: 'only for reading marks • Not in Grand Total' }
+      { id: 'set4', label: 'Set 4: Reading (5)', desc: 'only for reading marks • Not in Grand Total' },
+      { id: 'set5', label: 'Set 5: WRIT + ORAL → TOT', desc: 'KG FA • Add WRIT(30) + ORAL(20) & convert to TOT(100)' },
+      { id: 'set6', label: 'Set 6: Direct (100)', desc: 'KG Drawing • Direct mark (no Grand Total)' }
     ];
     const MK_CALC_REGISTRY = [
       { id: 'standard', label: 'Standard (Add / Convert)' },
@@ -8841,7 +8927,7 @@
       { id: 'no_grade', label: 'No Grade (Marks Only)' }
     ];
     const MK_DEFAULT_WINGS = [
-      { id: 'pre_primary', name: 'LKG & UKG', categories: ['Oral', 'Activity', 'Written', 'Term'] },
+      { id: 'pre_primary', name: 'LKG & UKG', categories: ['KG FA', 'Oral', 'Activity', 'Written', 'Term'] },
       { id: 'primary_middle', name: 'Grade 1–8', categories: ['FA', 'SA'] },
       { id: 'secondary', name: 'Grade 9–10', categories: ['Unit Test', 'Term', 'Mid-Term', 'Revision'] },
       { id: 'higher_secondary', name: 'Grade 11–12', categories: ['Unit Test', 'Quarterly', 'Half-Yearly', 'Practical'] }
@@ -8855,7 +8941,11 @@
         ? cfg.wings.map((w) => ({
             id: String(w.id || ''),
             name: String(w.name || ''),
-            categories: Array.isArray(w.categories) ? w.categories.slice() : []
+            categories: (() => {
+              const arr = Array.isArray(w.categories) ? w.categories.slice() : [];
+              if (String(w.id || '') === 'pre_primary' && !arr.some((c) => c.toLowerCase() === 'kg fa')) arr.unshift('KG FA');
+              return arr;
+            })()
           }))
         : MK_DEFAULT_WINGS.map((w) => ({ id: w.id, name: w.name, categories: w.categories.slice() }));
       return {
@@ -9177,7 +9267,7 @@
     }
 
     function applyMkWingPresetFilter(rerenderIfChanged = true, preserveCurrentIfSaved = false) {
-      const allPresets = ['set1', 'set2', 'set3', 'set4'];
+      const allPresets = ['set1', 'set2', 'set3', 'set4', 'set5', 'set6'];
       const eid = document.getElementById('mk-exam-select')?.value || '';
       const cid = document.getElementById('mk-class-select')?.value || '';
       const match = getActiveWingRuleForSelection(eid, cid);
@@ -9214,12 +9304,41 @@
         const nextRadio = document.querySelector(`input[name="mk-preset-set"][value="${nextPreset}"]`);
         if (nextRadio) {
           nextRadio.checked = true;
+          const inInpA = document.getElementById('mk-in-max-input');
+          const exInpA = document.getElementById('mk-ex-max-input');
+          const totInpA = document.getElementById('mk-tot-target-input');
+          const pmInpA = document.getElementById('mk-pass-mark-input');
+          const goChkA = document.getElementById('mk-grade-only-chk');
+          if (nextPreset === 'set5') {
+            if (inInpA) inInpA.value = 30;
+            if (exInpA) exInpA.value = 20;
+            if (totInpA) totInpA.value = 100;
+            if (pmInpA && Number(pmInpA.value) === 0) pmInpA.value = 35;
+          } else if (nextPreset === 'set6') {
+            if (exInpA) exInpA.value = 100;
+            if (totInpA) totInpA.value = 100;
+            if (pmInpA) pmInpA.value = 35;
+            if (goChkA) goChkA.checked = false;
+          } else if (nextPreset === 'set4') {
+            if (exInpA) exInpA.value = 5;
+            if (totInpA) totInpA.value = 5;
+            if (goChkA) goChkA.checked = false;
+          } else if (nextPreset === 'set1') {
+            if (inInpA && Number(inInpA.value) === 40 && exInpA && Number(exInpA.value) === 60) {
+              inInpA.value = 15;
+              exInpA.value = 25;
+            }
+            if (totInpA) totInpA.value = 100;
+          } else if (nextPreset === 'set2') {
+            if (exInpA && Number(exInpA.value) === 60) exInpA.value = 50;
+            if (totInpA) totInpA.value = 100;
+          }
           if (typeof applyPresetFromUI === 'function') applyPresetFromUI(rerenderIfChanged);
         }
       }
     }
 
-    // ==================== STOCK MANAGEMENT ENGINE (v80) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v81) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
