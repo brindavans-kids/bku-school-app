@@ -401,6 +401,7 @@
       teacher_subjects: meta.teacher_subjects || [],
       class_teachers: meta.class_teachers || [],
       subject_unlocks: meta.subject_unlocks || [],
+      wing_config: meta.wing_config || null,
       teachers: usersList,
       academic_years: settings.academic_years || [],
       current_year: curYear
@@ -1329,6 +1330,53 @@
       meta.class_subjects = meta.class_subjects.filter((x) => x.id !== String(mappingId));
       await saveYearMeta(curYear.year_id, { class_subjects: meta.class_subjects });
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+    },
+
+    async apiMarksheetSaveWingConfig(auth, wingConfig) {
+      const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
+      const curYear = resolveYear(settings, auth.year_id);
+      const raw = wingConfig && typeof wingConfig === 'object' ? wingConfig : {};
+      const cleanWings = Array.isArray(raw.wings) && raw.wings.length
+        ? raw.wings.map((w) => ({
+            id: String(w.id || '').trim().slice(0, 40),
+            name: String(w.name || '').trim().slice(0, 60),
+            categories: Array.isArray(w.categories)
+              ? Array.from(new Set(w.categories.map((c) => String(c || '').trim().slice(0, 40)).filter(Boolean)))
+              : []
+          })).filter((w) => w.id && w.name)
+        : [];
+      const cleanClassWings = {};
+      if (raw.class_wings && typeof raw.class_wings === 'object') {
+        Object.keys(raw.class_wings).forEach((cid) => {
+          const wid = String(raw.class_wings[cid] || '').trim();
+          if (cid && wid) cleanClassWings[String(cid)] = wid;
+        });
+      }
+      const cleanRules = Array.isArray(raw.exam_rules)
+        ? raw.exam_rules.map((r) => ({
+            id: String(r.id || uid('WR')).trim(),
+            exam_id: String(r.exam_id || '').trim(),
+            wing_id: String(r.wing_id || '').trim(),
+            category: String(r.category || '').trim().slice(0, 40),
+            allowed_presets: Array.isArray(r.allowed_presets)
+              ? Array.from(new Set(r.allowed_presets.map((p) => String(p || '').trim()).filter(Boolean)))
+              : [],
+            calc_method: String(r.calc_method || 'standard').trim(),
+            default_total: String(r.default_total || 'auto').trim(),
+            grade_scale: String(r.grade_scale || 'default_oe').trim(),
+            updated_at: nowIso()
+          })).filter((r) => r.exam_id && r.wing_id && r.category && r.allowed_presets.length > 0)
+        : [];
+      const clean = {
+        wings: cleanWings,
+        class_wings: cleanClassWings,
+        exam_rules: cleanRules,
+        filter_enabled: Boolean(raw.filter_enabled),
+        updated_by: user.teacher_name || user.username || 'Admin',
+        updated_at: nowIso()
+      };
+      await saveYearMeta(curYear.year_id, { wing_config: clean });
+      return { ok: true, wing_config: clean, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetTeacherAddSubject(auth, classId, subjectId) {
