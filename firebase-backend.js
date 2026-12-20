@@ -1665,6 +1665,21 @@
       if (!eid || !cid || !sid || !records.length) throw new Error('Exam, Class, Subject, and Student marks are required.');
 
       const meta = await getYearMeta(curYear.year_id);
+      const wCfg = meta.wing_config;
+      if (wCfg && wCfg.filter_enabled && Array.isArray(wCfg.exam_rules)) {
+        const exRules = wCfg.exam_rules.filter((r) => r.exam_id === eid && r.wing_id && Array.isArray(r.allowed_presets) && r.allowed_presets.length > 0);
+        if (exRules.length > 0) {
+          const clsWing = (wCfg.class_wings && wCfg.class_wings[cid]) ? wCfg.class_wings[cid] : '';
+          const allowedSet = new Set(exRules.map((r) => r.wing_id));
+          if (!clsWing || !allowedSet.has(clsWing)) {
+            const allowedNames = Array.from(allowedSet).map((wid) => {
+              const wo = Array.isArray(wCfg.wings) ? wCfg.wings.find((w) => w.id === wid) : null;
+              return wo ? wo.name : wid;
+            }).join(', ');
+            throw new Error(`This exam is restricted to ${allowedNames} wing(s) only. Selected class does not belong to an allowed wing.`);
+          }
+        }
+      }
       if (user.role !== 'admin') {
         const assignedList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
         if (assignedList.length && !assignedList.some((a) => a.teacher_id === user.id)) {

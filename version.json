@@ -1,5 +1,6 @@
 {
-  "version": "v81",
+  "version": "v82",
   "label": "v80",
-  "updated_at": "2026-12-17T13:41:00+05:30"
+  "updated_at": "2026-12-17T13:41:00+05:30",
+  "notes": "Wing-based Exam & Class dropdown filtering (Marks + Sheet tabs) + Backend Wing Guard for Save Marks"
 }

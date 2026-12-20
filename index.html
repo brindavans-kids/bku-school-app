@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=81"></script>
+  <script src="firebase-backend.js?v=82"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -493,7 +493,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
             </p>
           </div>
         </div>
@@ -942,7 +942,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
             </p>
           </div>
         </div>
@@ -3938,11 +3938,18 @@
       const mySubs = mkState.teacherSubjects.filter((ts) => ts.teacher_id === uid);
       const myClassSet = new Set(mySubs.map((ts) => ts.class_id));
 
-      // Filter classes by exam.class_ids (if set) + teacher's assigned classes (if toggle ON)
+      // Filter classes by exam.class_ids (if set) + Wing Rules (v82) + teacher's assigned classes (if toggle ON)
       let availClasses = mkState.classes.slice();
       if (exam && Array.isArray(exam.class_ids) && exam.class_ids.length > 0) {
         const exClsSet = new Set(exam.class_ids);
         availClasses = availClasses.filter((c) => exClsSet.has(c.id));
+      }
+      if (typeof getAllowedWingsForExam === 'function') {
+        const allowedWings = getAllowedWingsForExam(eid);
+        if (allowedWings) {
+          const cfgW = normalizeMkWingConfig(mkState.wingConfig);
+          availClasses = availClasses.filter((c) => allowedWings.has(cfgW.class_wings[c.id] || ''));
+        }
       }
       if (onlyMine && myClassSet.size > 0) {
         availClasses = availClasses.filter((c) => myClassSet.has(c.id));
@@ -3993,13 +4000,14 @@
       const stuClsSel = document.getElementById('mk-stu-filter-class');
       const pEx = exSel.value, pStu = stuClsSel.value;
 
-      exSel.innerHTML = mkState.exams.length
-        ? mkState.exams.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('')
+      const visibleExams = typeof getVisibleExamsForCurrentUser === 'function' ? getVisibleExamsForCurrentUser() : mkState.exams;
+      exSel.innerHTML = visibleExams.length
+        ? visibleExams.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('')
         : '<option value="">No exams (Admin must add)</option>';
       stuClsSel.innerHTML = '<option value="all">All Classes &amp; Sections</option>' +
         mkState.classes.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)}</option>`).join('');
 
-      if (pEx && mkState.exams.some((x) => x.id === pEx)) exSel.value = pEx;
+      if (pEx && visibleExams.some((x) => x.id === pEx)) exSel.value = pEx;
       if (pStu) stuClsSel.value = pStu;
 
       refreshMkClassAndSubjectSelects();
@@ -6519,25 +6527,35 @@
       const isAdmin = mkState.user && (mkState.user.role === 'admin' || (Array.isArray(mkState.user.allowed_tabs) && mkState.user.allowed_tabs.includes('classsheet')));
       const uid = mkState.user ? mkState.user.id : '';
       const myCtClassIds = new Set(mkState.classTeachers.filter((ct) => ct.teacher_id === uid).map((ct) => ct.class_id));
-      const allowedClasses = isAdmin
+      const baseAllowedClasses = isAdmin
         ? mkState.classes
         : mkState.classes.filter((c) => myCtClassIds.has(c.id));
 
       const admBadge = document.getElementById('mk-cs-admin-badge');
       if (admBadge) admBadge.classList.toggle('hidden', !isAdmin);
-      const blocked = !isAdmin && allowedClasses.length === 0;
+      const blocked = !isAdmin && baseAllowedClasses.length === 0;
       noCtBox.classList.toggle('hidden', !blocked);
       ctrlCard.classList.toggle('hidden', blocked);
       tblCard.classList.toggle('hidden', blocked);
 
       const pEx = exSel.value, pCls = clsSel.value;
-      exSel.innerHTML = mkState.exams.length
-        ? mkState.exams.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} (Max ${x.max_marks})</option>`).join('')
+      const visibleExams = typeof getVisibleExamsForCurrentUser === 'function' ? getVisibleExamsForCurrentUser() : mkState.exams;
+      exSel.innerHTML = visibleExams.length
+        ? visibleExams.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} (Max ${x.max_marks})</option>`).join('')
         : '<option value="">No exams</option>';
+      if (pEx && visibleExams.some((x) => x.id === pEx)) exSel.value = pEx;
+
+      let allowedClasses = baseAllowedClasses.slice();
+      if (typeof getAllowedWingsForExam === 'function') {
+        const allowedWings = getAllowedWingsForExam(exSel.value);
+        if (allowedWings) {
+          const cfgW = normalizeMkWingConfig(mkState.wingConfig);
+          allowedClasses = allowedClasses.filter((c) => allowedWings.has(cfgW.class_wings[c.id] || ''));
+        }
+      }
       clsSel.innerHTML = allowedClasses.length
         ? allowedClasses.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.class_name)} - ${escapeHtml(c.section_name)}</option>`).join('')
-        : '<option value="">No assigned class</option>';
-      if (pEx && mkState.exams.some((x) => x.id === pEx)) exSel.value = pEx;
+        : '<option value="">No matching class</option>';
       if (pCls && allowedClasses.some((c) => c.id === pCls)) clsSel.value = pCls;
     }
 
@@ -6546,7 +6564,18 @@
       if (!ctrlCard || ctrlCard.classList.contains('hidden')) return;
       const eid = document.getElementById('mk-cs-exam-select').value;
       const cid = document.getElementById('mk-cs-class-select').value;
-      if (!eid || !cid) return;
+      if (!eid || !cid) {
+        mkState.classSheetData = null;
+        const head = document.getElementById('mk-cs-table-head');
+        const body = document.getElementById('mk-cs-table-body');
+        const sumBar = document.getElementById('mk-cs-summary-bar');
+        const repWrap = document.getElementById('mk-cs-reports-wrap');
+        if (head) head.innerHTML = '';
+        if (body) body.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No matching class for this exam / wing.</td></tr>';
+        if (sumBar) sumBar.classList.add('hidden');
+        if (repWrap) repWrap.classList.add('hidden');
+        return;
+      }
       const csKey = `${(mkState.auth && mkState.auth.year_id) || ''}|${eid}|${cid}`;
       if (!forceRefresh && mkState.classSheetCache[csKey]) {
         mkState.classSheetData = mkState.classSheetCache[csKey];
@@ -7248,7 +7277,7 @@
 
     document.getElementById('mk-cs-goto-assign-btn').addEventListener('click', () => switchMarksheetTab('myprofile'));
     document.getElementById('mk-cs-load-btn').addEventListener('click', loadClassMarksheet);
-    document.getElementById('mk-cs-exam-select').addEventListener('change', loadClassMarksheet);
+    document.getElementById('mk-cs-exam-select').addEventListener('change', () => { populateClassSheetSelects(); loadClassMarksheet(); });
     document.getElementById('mk-cs-class-select').addEventListener('change', loadClassMarksheet);
     document.getElementById('mk-adm-unlock-exam').addEventListener('change', () => {
       const list = document.getElementById('mk-adm-unlock-list');
@@ -8244,7 +8273,7 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v81) ==================== -->
+  <!-- ==================== STOCK MANAGEMENT VIEW (v82) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -8254,7 +8283,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v81</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
             </p>
           </div>
         </div>
@@ -9251,6 +9280,50 @@
       }
     });
 
+    // ==================== V82: WING-BASED EXAM & CLASS FILTERING ====================
+    function getAllowedWingsForExam(examId) {
+      const cfg = normalizeMkWingConfig(mkState.wingConfig);
+      if (!cfg.filter_enabled) return null;
+      const eid = String(examId || '').trim();
+      if (!eid) return null;
+      const rules = cfg.exam_rules.filter((r) => r.exam_id === eid && r.wing_id && Array.isArray(r.allowed_presets) && r.allowed_presets.length > 0);
+      if (!rules.length) return null;
+      return new Set(rules.map((r) => r.wing_id));
+    }
+
+    function getCurrentUserWingIds() {
+      const cfg = normalizeMkWingConfig(mkState.wingConfig);
+      const uid = mkState.user ? mkState.user.id : '';
+      if (!uid) return new Set();
+      const myClassIds = new Set();
+      (mkState.teacherSubjects || []).forEach((ts) => { if (ts.teacher_id === uid && ts.class_id) myClassIds.add(ts.class_id); });
+      (mkState.classTeachers || []).forEach((ct) => { if (ct.teacher_id === uid && ct.class_id) myClassIds.add(ct.class_id); });
+      const wings = new Set();
+      myClassIds.forEach((cid) => {
+        const w = cfg.class_wings[cid];
+        if (w) wings.add(w);
+      });
+      return wings;
+    }
+
+    function getVisibleExamsForCurrentUser() {
+      const allExams = Array.isArray(mkState.exams) ? mkState.exams : [];
+      const cfg = normalizeMkWingConfig(mkState.wingConfig);
+      if (!cfg.filter_enabled) return allExams;
+      const isAdmin = mkState.user && mkState.user.role === 'admin';
+      if (isAdmin) return allExams;
+      const myWings = getCurrentUserWingIds();
+      if (!myWings.size) return allExams;
+      return allExams.filter((ex) => {
+        const allowedWings = getAllowedWingsForExam(ex.id);
+        if (!allowedWings) return true;
+        for (const w of allowedWings) {
+          if (myWings.has(w)) return true;
+        }
+        return false;
+      });
+    }
+
     // ==================== V77: MARK ENTRY HIDE-ONLY PRESET FILTER (PHASE 2) ====================
     function getActiveWingRuleForSelection(examId, classId) {
       const cfg = normalizeMkWingConfig(mkState.wingConfig);
@@ -9338,7 +9411,7 @@
       }
     }
 
-    // ==================== STOCK MANAGEMENT ENGINE (v81) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v82) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
