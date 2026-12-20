@@ -58,11 +58,159 @@
       outline: 2px solid #10b981;
       transition: background-color 0.4s ease;
     }
+
+    /* ==================== v87 HYBRID COMBO STYLISH MOTION & POP-UP UI (FIXED) ==================== */
+    /* Rich & Bouncy (340ms) for Modals, Login, Cards & Toasts + Snappy Spring (200ms) for Tabs & Buttons */
+    body { overflow-x: clip; }
+
+    @keyframes bkuBackdropFade {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes bkuModalSpringPop {
+      0% { opacity: 0; transform: translateY(18px) scale(0.88); }
+      68% { opacity: 1; transform: translateY(-3px) scale(1.022); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes bkuLoginZoomPop {
+      0% { opacity: 0; transform: translateY(20px) scale(0.92); }
+      65% { opacity: 1; transform: translateY(-2px) scale(1.015); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes bkuViewFadeIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes bkuTabSlideUp {
+      0% { opacity: 0; transform: translateY(10px) scale(0.992); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes bkuCardReveal {
+      0% { opacity: 0; transform: translateY(14px) scale(0.975); }
+      72% { opacity: 1; transform: translateY(-1.5px) scale(1.006); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes bkuAccordionDrop {
+      0% { opacity: 0; transform: translateY(-8px) scale(0.985); }
+      70% { opacity: 1; transform: translateY(1px) scale(1.004); }
+      100% { opacity: 1; transform: none; }
+    }
+    @keyframes bkuToastBounce {
+      0% { opacity: 0; transform: translateY(-14px) scale(0.9); }
+      65% { opacity: 1; transform: translateY(3px) scale(1.025); }
+      100% { opacity: 1; transform: none; }
+    }
+
+    /* 1. App Splash & Login Card (Rich & Bouncy 360ms, subtle Install button stagger) */
+    #login-view:not(.hidden) > div.glass-card {
+      animation: bkuLoginZoomPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    #login-view:not(.hidden) > #pwa-install-wrap {
+      animation: bkuLoginZoomPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 45ms both;
+    }
+    #att-login-pane:not(.hidden),
+    #mk-login-pane:not(.hidden),
+    #stk-login-pane:not(.hidden),
+    #pa-login-pane:not(.hidden) {
+      animation: bkuTabSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* 2. Portal Views Smooth Entry (Opacity-only so fixed modals/navs never lose viewport anchoring) */
+    #app-view:not(.hidden),
+    #marksheet-view:not(.hidden),
+    #stock-view:not(.hidden),
+    #pa-view:not(.hidden) {
+      animation: bkuViewFadeIn 260ms ease-out both;
+    }
+
+    /* 3. ALL 27 Pop-Up Modals: Blur Backdrop Fade + Rich Spring Pop-In (340ms) */
+    [id$="-modal"]:not(.hidden) {
+      animation: bkuBackdropFade 220ms ease-out both;
+    }
+    [id$="-modal"]:not(.hidden) > div {
+      animation: bkuModalSpringPop 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      will-change: transform, opacity;
+    }
+
+    /* 4. ALL Tab Panels (Attendance, Marksheet, Stock): Snappy Slide-Up + Fade (200ms) */
+    .tab-panel:not(.hidden),
+    .mk-tab-panel:not(.hidden),
+    .stk-tab-panel:not(.hidden) {
+      animation: bkuTabSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* 5. Cards: Rich Staggered Reveal (320ms) + Soft Hover Lift (Desktop only) */
+    .tab-panel:not(.hidden) > .glass-card,
+    .mk-tab-panel:not(.hidden) > .glass-card,
+    .stk-tab-panel:not(.hidden) > .glass-card {
+      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    }
+    .tab-panel:not(.hidden) > .glass-card:nth-child(2),
+    .mk-tab-panel:not(.hidden) > .glass-card:nth-child(2),
+    .stk-tab-panel:not(.hidden) > .glass-card:nth-child(2) { animation-delay: 45ms; }
+    .tab-panel:not(.hidden) > .glass-card:nth-child(3),
+    .mk-tab-panel:not(.hidden) > .glass-card:nth-child(3),
+    .stk-tab-panel:not(.hidden) > .glass-card:nth-child(3) { animation-delay: 90ms; }
+    .tab-panel:not(.hidden) > .glass-card:nth-child(4),
+    .mk-tab-panel:not(.hidden) > .glass-card:nth-child(4),
+    .stk-tab-panel:not(.hidden) > .glass-card:nth-child(4) { animation-delay: 135ms; }
+    .tab-panel:not(.hidden) > .glass-card:nth-child(n+5),
+    .mk-tab-panel:not(.hidden) > .glass-card:nth-child(n+5),
+    .stk-tab-panel:not(.hidden) > .glass-card:nth-child(n+5) { animation-delay: 165ms; }
+
+    /* Personal Assist: animate container once on portal entry (prevents sibling re-bounce on accordion toggle) */
+    #pa-view:not(.hidden) #pa-categories-container {
+      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    }
+
+    @media (hover: hover) {
+      .glass-card {
+        transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+      }
+      .glass-card:hover {
+        box-shadow: 0 14px 32px -12px rgba(30, 58, 138, 0.22);
+      }
+    }
+
+    /* 6. Personal Assist Accordion Drop-Down & Storage Meter Result Pop */
+    .bku-pa-expand,
+    #att-fb-storage-result:not(.hidden),
+    #mk-fb-storage-result:not(.hidden) {
+      animation: bkuAccordionDrop 300ms cubic-bezier(0.34, 1.45, 0.64, 1) both;
+    }
+
+    /* 7. Tactile Native-App Button Spring Press & Toast Bounce (excludes translated buttons like #stk-toggle-pwd) */
+    button:not(:disabled):not([class*="-translate-y"]),
+    a[role="button"] {
+      transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+    }
+    button:not(:disabled):not([class*="-translate-y"]):active,
+    a[role="button"]:active {
+      transform: scale(0.955);
+    }
+    #toast-container > * {
+      animation: bkuToastBounce 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    /* 8. Print & Reduced-Motion Safety Guards */
+    @media print {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=86"></script>
+  <script src="firebase-backend.js?v=87"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -518,7 +666,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v86</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
             </p>
           </div>
         </div>
@@ -1001,7 +1149,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v86</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
             </p>
           </div>
         </div>
@@ -7782,7 +7930,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 86;
+    const BKU_APP_VERSION = 87;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8397,7 +8545,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v86</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v87</span>
             </p>
           </div>
         </div>
@@ -8658,7 +8806,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v86</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
             </p>
           </div>
         </div>
@@ -11117,7 +11265,7 @@
                 <button type="button" data-pa-del-cat="${escapeHtml(cat.id)}" class="px-2 py-1 rounded-xl bg-white/20 hover:bg-rose-600 text-xs font-bold transition" title="Delete Category">&#128465;&#65039;</button>
               </div>
             </div>
-            <div class="${isExpanded ? 'p-3 sm:p-4 space-y-3' : 'hidden'}">${itemsHtml}</div>
+            <div class="${isExpanded ? 'bku-pa-expand p-3 sm:p-4 space-y-3' : 'hidden'}">${itemsHtml}</div>
           </section>`;
         }).join('');
 
