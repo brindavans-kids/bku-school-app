@@ -62,7 +62,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=82"></script>
+  <script src="firebase-backend.js?v=84"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -365,7 +365,7 @@
           BRINDAVAN'S KIDS UNIVERSITY
         </h1>
         <p class="text-xs font-bold uppercase tracking-widest text-rose-600 mt-0.5">Aim. Act.. Achieve...</p>
-        <div class="mt-3 grid grid-cols-3 gap-1 p-1 rounded-2xl bg-sky-100/90 border border-sky-200">
+        <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl bg-sky-100/90 border border-sky-200">
           <button type="button" id="portal-tab-attendance" class="py-2 px-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow transition">
             &#9989; Attendance
           </button>
@@ -374,6 +374,9 @@
           </button>
           <button type="button" id="portal-tab-stock" class="py-2 px-2 rounded-xl text-xs font-extrabold text-slate-700 hover:text-emerald-800 transition">
             &#128230; Stock
+          </button>
+          <button type="button" id="portal-tab-pa" class="py-2 px-2 rounded-xl text-xs font-extrabold text-slate-700 hover:text-fuchsia-800 transition">
+            &#128194; Personal Assist
           </button>
         </div>
       </div>
@@ -479,6 +482,28 @@
           </button>
         </div>
       </div>
+
+      <!-- PERSONAL ASSIST LOGIN PANE (v83) -->
+      <div id="pa-login-pane" class="hidden">
+        <div class="mb-4 rounded-2xl border-2 border-fuchsia-200 bg-gradient-to-r from-fuchsia-50 via-pink-50 to-amber-50 p-3 text-center">
+          <p class="text-xs font-extrabold text-fuchsia-900">&#128194; Personal Assist Vault (Drive + Notes)</p>
+          <p class="text-[11px] font-semibold text-fuchsia-700 mt-0.5">Use your Marksheet Portal Username &amp; Password (Teacher / Admin)</p>
+        </div>
+        <form id="pa-login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-fuchsia-900 mb-1">Username</label>
+            <input id="pa-login-username" type="text" required placeholder="Enter Marksheet username (or markadmin)" class="w-full rounded-xl border-2 border-fuchsia-200 bg-white/95 px-3.5 py-2.5 text-sm font-semibold focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-300 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-fuchsia-900 mb-1">Password</label>
+            <input id="pa-login-password" type="password" required placeholder="Enter password" class="w-full rounded-xl border-2 border-fuchsia-200 bg-white/95 px-3.5 py-2.5 text-sm font-semibold focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-300 outline-none" />
+          </div>
+          <p id="pa-login-error" class="text-sm font-medium text-rose-600 hidden"></p>
+          <button id="pa-login-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 hover:from-fuchsia-700 hover:via-pink-700 hover:to-amber-600 text-white font-extrabold text-sm shadow-lg transition">
+            Sign In to Personal Assist
+          </button>
+        </form>
+      </div>
     </div>
   </main>
 
@@ -493,7 +518,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v84</span>
             </p>
           </div>
         </div>
@@ -942,7 +967,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v84</span>
             </p>
           </div>
         </div>
@@ -3485,22 +3510,27 @@
     function setLoginPortal(portal) {
       const isMk = (portal === 'marksheet');
       const isStk = (portal === 'stock');
-      const isAtt = (!isMk && !isStk);
+      const isPa = (portal === 'personal_assist');
+      const isAtt = (!isMk && !isStk && !isPa);
       const attBtn = document.getElementById('portal-tab-attendance');
       const mkBtn = document.getElementById('portal-tab-marksheet');
       const stkBtn = document.getElementById('portal-tab-stock');
+      const paBtn = document.getElementById('portal-tab-pa');
       document.getElementById('att-login-pane')?.classList.toggle('hidden', !isAtt);
       document.getElementById('mk-login-pane')?.classList.toggle('hidden', !isMk);
       document.getElementById('stk-login-pane')?.classList.toggle('hidden', !isStk);
+      document.getElementById('pa-login-pane')?.classList.toggle('hidden', !isPa);
       const base = 'py-2 px-2 rounded-xl text-xs font-extrabold transition ';
       attBtn.className = base + (isAtt ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-blue-800');
       mkBtn.className = base + (isMk ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-violet-800');
       if (stkBtn) stkBtn.className = base + (isStk ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow' : 'text-slate-700 hover:text-emerald-800');
+      if (paBtn) paBtn.className = base + (isPa ? 'bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 text-white shadow' : 'text-slate-700 hover:text-fuchsia-800');
     }
 
     document.getElementById('portal-tab-attendance').addEventListener('click', () => setLoginPortal('attendance'));
     document.getElementById('portal-tab-marksheet').addEventListener('click', () => setLoginPortal('marksheet'));
     document.getElementById('portal-tab-stock')?.addEventListener('click', () => setLoginPortal('stock'));
+    document.getElementById('portal-tab-pa')?.addEventListener('click', () => setLoginPortal('personal_assist'));
 
     async function loadMarksheetLinkStatus() {
       if (state.user?.role !== 'admin') return;
@@ -7460,7 +7490,19 @@
       } catch (_) {}
 
       if (saved && saved.auth && saved.auth.username && saved.auth.password) {
-        if (saved.portal === 'marksheet') {
+        if (saved.portal === 'personal_assist') {
+          try {
+            const res = await runGas('apiPaLogin', saved.auth.username, saved.auth.password);
+            if (res && res.ok && typeof window.enterPersonalAssistApp === 'function') {
+              saveStoredSession(res.user, saved.auth, 'personal_assist');
+              window.enterPersonalAssistApp(res.user, saved.auth, res.data);
+              return;
+            }
+            clearStoredSession();
+          } catch (_) {
+            clearStoredSession();
+          }
+        } else if (saved.portal === 'marksheet') {
           try {
             const res = await runGas('apiMarksheetLogin', saved.auth.username, saved.auth.password, saved.auth.year_id || '');
             if (res && res.ok) {
@@ -8273,7 +8315,226 @@
     });
 </script>
 
-  <!-- ==================== STOCK MANAGEMENT VIEW (v82) ==================== -->
+  <!-- ==================== PERSONAL ASSIST VIEW (v84) ==================== -->
+  <div id="pa-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-fuchsia-50 via-rose-50 to-amber-50">
+    <!-- HEADER -->
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-fuchsia-700 via-pink-600 to-amber-500 text-white shadow-lg border-b-4 border-amber-200">
+      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center text-xl shadow shrink-0">&#128194;</div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
+            <p class="text-[11px] sm:text-xs text-pink-100 truncate">
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v84</span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button type="button" id="pa-privacy-btn" class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-extrabold transition" title="Hide or Show sensitive text">&#128065;&#65039; Hide</button>
+          <button type="button" id="pa-sync-btn" class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold transition" title="Sync latest data">&#128260; Sync</button>
+          <button type="button" id="pa-logout-btn" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-extrabold shadow transition">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4 pb-16">
+      <!-- GOOGLE DRIVE FOLDER LINK CARD (Exact Reference Sketch) -->
+      <section class="rounded-3xl bg-white/95 border-2 border-fuchsia-200 shadow-md p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <p class="text-xs sm:text-sm font-extrabold text-fuchsia-950 flex items-center gap-1.5">
+            <span>&#128193;</span> Create folder in Google Drive and attach link here
+          </p>
+          <a id="pa-drive-open-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-extrabold shadow-sm transition">
+            Open My Drive Folder &#8599;
+          </a>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="pa-drive-link-input" type="text" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 rounded-xl border-2 border-fuchsia-200 bg-fuchsia-50/40 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-fuchsia-500 focus:bg-white outline-none" />
+          <div class="flex gap-2 shrink-0">
+            <button type="button" id="pa-drive-add-btn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold shadow transition">
+              Add
+            </button>
+            <button type="button" id="pa-drive-remove-btn" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 border-2 border-rose-200 text-xs sm:text-sm font-extrabold transition">
+              &#10005; Remove
+            </button>
+          </div>
+        </div>
+        <p id="pa-drive-status" class="text-[11px] font-semibold text-slate-500 mt-1.5">Files are stored only in your Google Drive (0 KB in Firebase). Paste Drive links to organize &amp; share.</p>
+      </section>
+
+      <!-- TWO PRIMARY ACTION BUTTONS (Exact Reference Sketch) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button type="button" id="pa-open-add-cat-btn" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99]">
+          <span>&#127991;&#65039; Add Category</span>
+          <span class="w-6 h-6 rounded-full bg-white/25 flex items-center justify-center text-base leading-none">+</span>
+        </button>
+        <button type="button" id="pa-open-add-item-btn" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99]">
+          <span>&#128221; Add File / Text Info</span>
+          <span class="w-6 h-6 rounded-full bg-white/25 flex items-center justify-center text-base leading-none">+</span>
+        </button>
+      </section>
+
+      <!-- SEARCH + CATEGORY FILTER PILLS -->
+      <section class="rounded-2xl bg-white/90 border border-pink-200 shadow-sm p-3 space-y-2.5">
+        <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+          <div class="relative flex-1">
+            <input id="pa-search-input" type="text" placeholder="&#128269; Search text, category, or file name..." class="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm font-semibold focus:border-fuchsia-400 focus:bg-white outline-none" />
+          </div>
+          <div id="pa-stats-badge" class="px-3 py-2 rounded-xl bg-fuchsia-50 border border-fuchsia-200 text-xs font-extrabold text-fuchsia-800 text-center whitespace-nowrap">
+            0 Categories &bull; 0 Items
+          </div>
+        </div>
+        <div id="pa-cat-filter-pills" class="flex flex-wrap gap-1.5"></div>
+      </section>
+
+      <!-- CATEGORY SECTIONS & NUMBERED ITEMS -->
+      <div id="pa-categories-container" class="space-y-5"></div>
+    </main>
+  </div>
+
+  <!-- PA MODAL: ADD / EDIT CATEGORY -->
+  <div id="pa-cat-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-fuchsia-200 shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 id="pa-cat-modal-title" class="font-extrabold text-base">&#127991;&#65039; Add Category</h3>
+        <button type="button" id="pa-cat-modal-close" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">&#10005;</button>
+      </div>
+      <form id="pa-cat-form" class="p-5 space-y-4">
+        <input type="hidden" id="pa-cat-edit-id" value="" />
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">Category Name</label>
+          <input id="pa-cat-name-input" type="text" required maxlength="60" placeholder="e.g. Personal info, Aadhar detail, School Docs" class="w-full rounded-xl border-2 border-fuchsia-200 px-3.5 py-2.5 text-sm font-semibold focus:border-fuchsia-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-2">Card Colour Theme</label>
+          <div id="pa-cat-color-picker" class="grid grid-cols-4 gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="pa-cat-cancel-btn" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-slate-700 text-xs font-extrabold hover:bg-slate-100">Cancel</button>
+          <button type="submit" id="pa-cat-save-btn" class="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-extrabold shadow hover:from-violet-700 hover:to-fuchsia-700">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PA MODAL: ADD / EDIT FILE OR TEXT INFO (v84) -->
+  <div id="pa-item-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-white border-2 border-sky-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 px-5 py-3.5 text-white flex items-center justify-between shrink-0">
+        <h3 id="pa-item-modal-title" class="font-extrabold text-base">&#128221; Add File / Text Info</h3>
+        <button type="button" id="pa-item-modal-close" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">&#10005;</button>
+      </div>
+      <form id="pa-item-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="pa-item-edit-id" value="" />
+        <div>
+          <label class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">Category (Change to Move)</label>
+          <select id="pa-item-cat-select" required class="w-full rounded-xl border-2 border-sky-200 px-3.5 py-2.5 text-sm font-bold bg-white focus:border-sky-500 outline-none"></select>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-extrabold uppercase tracking-wide text-slate-700">Text Information (Optional if File attached)</label>
+            <span id="pa-item-char-count" class="text-[11px] font-bold text-slate-500">0 / 2000</span>
+          </div>
+          <textarea id="pa-item-text-input" rows="5" maxlength="2000" placeholder="Type your bank detail, Aadhar detail, notes, or text info here (max 2000 characters)..." class="w-full rounded-xl border-2 border-sky-200 px-3.5 py-2.5 text-sm font-semibold focus:border-sky-500 outline-none resize-y"></textarea>
+        </div>
+        <div class="rounded-2xl bg-sky-50/80 border border-sky-200 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-extrabold text-sky-900">&#128206; Optional Google Drive File Link (0 KB in Firebase)</p>
+            <a id="pa-item-drive-helper" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-extrabold text-emerald-700 hover:underline">Open My Drive &#8599;</a>
+          </div>
+          <input id="pa-item-filename-input" type="text" maxlength="100" placeholder="File Name (e.g. ICICI_Passbook.pdf)" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-sky-500" />
+          <input id="pa-item-fileurl-input" type="text" placeholder="Paste Google Drive File Link (https://drive.google.com/...)" class="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-sky-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="pa-item-cancel-btn" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-slate-700 text-xs font-extrabold hover:bg-slate-100">Cancel</button>
+          <button type="submit" id="pa-item-save-btn" class="px-5 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-xs font-extrabold shadow hover:from-sky-700 hover:to-indigo-700">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PA MODAL: ATTACH GOOGLE DRIVE LINK + OPTIONAL PHONE XEROX COPY (v84) -->
+  <div id="pa-attach-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-emerald-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 px-5 py-3.5 text-white flex items-center justify-between shrink-0">
+        <h3 class="font-extrabold text-base">&#128206; Attach File (Drive Link / Xerox Copy)</h3>
+        <button type="button" id="pa-attach-modal-close" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">&#10005;</button>
+      </div>
+      <form id="pa-attach-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="pa-attach-item-id" value="" />
+        <div id="pa-attach-drive-bar" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-emerald-900">Upload file in Drive, then paste link:</span>
+          <a id="pa-attach-drive-open" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0">Open Drive &#8599;</a>
+        </div>
+        <div class="space-y-2.5">
+          <p class="text-xs font-extrabold uppercase tracking-wide text-emerald-900">1. Google Drive File Link (Any Device)</p>
+          <input id="pa-attach-name-input" type="text" maxlength="100" placeholder="File Name (e.g. Wife_Aadhar.pdf)" class="w-full rounded-xl border-2 border-emerald-200 px-3.5 py-2 text-sm font-semibold focus:border-emerald-500 outline-none" />
+          <input id="pa-attach-url-input" type="text" placeholder="https://drive.google.com/file/d/..." class="w-full rounded-xl border-2 border-emerald-200 px-3.5 py-2 text-sm font-semibold focus:border-emerald-500 outline-none" />
+          <p class="text-[11px] font-semibold text-slate-500">Keep file Private in Drive for Download, or set &ldquo;Anyone with the link&rdquo; if sharing the Drive link.</p>
+        </div>
+
+        <div class="rounded-2xl bg-amber-50/90 border-2 border-amber-200 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-extrabold text-amber-950">&#128241; 2. Phone Xerox Copy (0 KB in Firebase)</p>
+            <button type="button" id="pa-attach-clear-local-btn" class="hidden px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-extrabold">Clear Copy</button>
+          </div>
+          <p class="text-[11px] font-semibold text-amber-900">Save PDF / Photo on <strong>this phone only</strong> for 1-Tap Direct WhatsApp / Xerox Share (without sharing any Drive link!).</p>
+          <div id="pa-attach-local-status" class="hidden rounded-xl bg-white border border-amber-300 px-3 py-2 text-xs font-extrabold text-emerald-800"></div>
+          <input id="pa-attach-local-file" type="file" accept="application/pdf,image/*,.doc,.docx" class="w-full text-xs font-semibold text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-amber-500 file:text-white hover:file:bg-amber-600 cursor-pointer" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="pa-attach-cancel-btn" class="px-4 py-2 rounded-xl border-2 border-slate-200 text-slate-700 text-xs font-extrabold hover:bg-slate-100">Cancel</button>
+          <button type="submit" id="pa-attach-save-btn" class="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-extrabold shadow">Save Attachment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PA MODAL: 3-WAY SHARE + XEROX DIRECT FILE SHARE (v84) -->
+  <div id="pa-share-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white border-2 border-teal-200 shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-5 py-3.5 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-base">&#128279; Share Options</h3>
+        <button type="button" id="pa-share-modal-close" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">&#10005;</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="pa-share-subtitle" class="text-xs font-extrabold text-slate-600 truncate"></p>
+
+        <button type="button" id="pa-share-actual-file-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-between transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>&#128196; Send Actual File (Xerox / WhatsApp &bull; No Link)</span>
+          <span id="pa-share-actual-badge" class="px-2 py-0.5 rounded-full bg-white/25 text-[10px]">Phone Copy</span>
+        </button>
+
+        <button type="button" id="pa-share-text-only-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-between transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>&#128221; Share Text Only</span>
+          <span class="text-xs opacity-90">&#10148;</span>
+        </button>
+
+        <button type="button" id="pa-share-file-only-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-between transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>&#128206; Share Drive File Link Only</span>
+          <span class="text-xs opacity-90">&#10148;</span>
+        </button>
+
+        <button type="button" id="pa-share-both-btn" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-extrabold text-xs sm:text-sm shadow flex items-center justify-between transition disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>&#128230; Share Text + Drive File Link</span>
+          <span class="text-xs opacity-90">&#10148;</span>
+        </button>
+
+        <div id="pa-share-drive-dl-wrap" class="hidden pt-1 border-t border-slate-100">
+          <a id="pa-share-drive-dl-btn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-2 transition">
+            <span>&#11015;&#65039; Download Private File from Google Drive</span>
+          </a>
+        </div>
+
+        <p class="text-[11px] font-semibold text-slate-500 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          &#128161; <strong>Xerox Privacy Tip:</strong> Xerox கடைக்கு Link அனுப்பாமல் <strong>Send Actual File</strong> (அல்லது <strong>Download Private File</strong>) பயன்படுத்தவும். Drive Link பகிர வேண்டுமானால் Drive-இல் &ldquo;Anyone with the link&rdquo; என அமைக்கவும்.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STOCK MANAGEMENT VIEW (v84) ==================== -->
   <div id="stock-view" class="hidden flex-1 flex-col min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
     <!-- HEADER -->
     <header class="sticky top-0 z-30 bg-gradient-to-r from-emerald-700 via-teal-700 to-cyan-700 text-white shadow-lg">
@@ -8283,7 +8544,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v82</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v84</span>
             </p>
           </div>
         </div>
@@ -9411,7 +9672,7 @@
       }
     }
 
-    // ==================== STOCK MANAGEMENT ENGINE (v82) ====================
+    // ==================== STOCK MANAGEMENT ENGINE (v84) ====================
     (function () {
       const STK_PENDING_MSG = 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan';
       const STK_ALL_TABS = ['dashboard', 'items', 'stockin', 'stockout', 'requests', 'assets', 'reports', 'users'];
@@ -10430,6 +10691,821 @@
       });
       document.getElementById('stk-voice-start-en')?.addEventListener('click', () => startStockVoice('en-IN'));
       document.getElementById('stk-voice-start-ta')?.addEventListener('click', () => startStockVoice('ta-IN'));
+    })();
+
+    // ==================== PERSONAL ASSIST ENGINE (v84) ====================
+    (function () {
+      const PA_MAX_CHARS = 2000;
+      const PA_IDB_NAME = 'bku_pa_local_files_v1';
+      const PA_IDB_STORE = 'files';
+      const PA_MAX_LOCAL_MB = 15;
+
+      const PA_COLORS = {
+        rose:    { label: 'Rose',    header: 'from-rose-600 to-pink-500',      border: 'border-rose-200',    bg: 'bg-rose-50/70',    pill: 'bg-rose-100 text-rose-800 border-rose-300',       dot: 'bg-rose-500' },
+        indigo:  { label: 'Indigo',  header: 'from-indigo-600 to-blue-500',    border: 'border-indigo-200',  bg: 'bg-indigo-50/70',  pill: 'bg-indigo-100 text-indigo-800 border-indigo-300', dot: 'bg-indigo-500' },
+        emerald: { label: 'Emerald', header: 'from-emerald-600 to-teal-500',   border: 'border-emerald-200', bg: 'bg-emerald-50/70', pill: 'bg-emerald-100 text-emerald-800 border-emerald-300', dot: 'bg-emerald-500' },
+        amber:   { label: 'Amber',   header: 'from-amber-500 to-orange-500',   border: 'border-amber-200',   bg: 'bg-amber-50/70',   pill: 'bg-amber-100 text-amber-900 border-amber-300',    dot: 'bg-amber-500' },
+        violet:  { label: 'Violet',  header: 'from-violet-600 to-purple-500',  border: 'border-violet-200',  bg: 'bg-violet-50/70',  pill: 'bg-violet-100 text-violet-800 border-violet-300', dot: 'bg-violet-500' },
+        sky:     { label: 'Sky',     header: 'from-sky-600 to-cyan-500',       border: 'border-sky-200',     bg: 'bg-sky-50/70',     pill: 'bg-sky-100 text-sky-800 border-sky-300',          dot: 'bg-sky-500' },
+        teal:    { label: 'Teal',    header: 'from-teal-600 to-emerald-500',   border: 'border-teal-200',    bg: 'bg-teal-50/70',    pill: 'bg-teal-100 text-teal-800 border-teal-300',       dot: 'bg-teal-500' },
+        fuchsia: { label: 'Fuchsia', header: 'from-fuchsia-600 to-pink-500',   border: 'border-fuchsia-200', bg: 'bg-fuchsia-50/70', pill: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-300', dot: 'bg-fuchsia-500' }
+      };
+
+      const paState = {
+        user: null,
+        auth: null,
+        data: { drive_folder_url: '', categories: [], items: [] },
+        activeCatFilter: 'all',
+        selectedColor: 'rose',
+        privacyBlur: false,
+        localFileMap: {}, // itemId -> { name, type, size }
+        shareItemId: ''
+      };
+
+      // ---- IndexedDB Local Phone Vault (0 KB in Firebase!) ----
+      function openPaIdb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('Local storage not supported on this browser.')); return; }
+          const req = indexedDB.open(PA_IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(PA_IDB_STORE)) {
+              db.createObjectStore(PA_IDB_STORE, { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('Failed to open local phone storage.'));
+        });
+      }
+
+      function paLocalKey(itemId) {
+        const uid = (paState.user && paState.user.id) ? String(paState.user.id) : 'anon';
+        return `${uid}::${String(itemId)}`;
+      }
+
+      async function paIdbPutFile(itemId, fileObj) {
+        const buf = await fileObj.arrayBuffer();
+        const db = await openPaIdb();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(PA_IDB_STORE, 'readwrite');
+          tx.objectStore(PA_IDB_STORE).put({
+            key: paLocalKey(itemId),
+            owner_id: String((paState.user && paState.user.id) || ''),
+            item_id: String(itemId),
+            name: fileObj.name || 'document',
+            type: fileObj.type || 'application/octet-stream',
+            size: fileObj.size || buf.byteLength || 0,
+            buffer: buf,
+            saved_at: new Date().toISOString()
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error || new Error('Could not save local copy.'));
+        });
+      }
+
+      async function paIdbGetFile(itemId) {
+        try {
+          const db = await openPaIdb();
+          return await new Promise((resolve) => {
+            const tx = db.transaction(PA_IDB_STORE, 'readonly');
+            const req = tx.objectStore(PA_IDB_STORE).get(paLocalKey(itemId));
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (_) { return null; }
+      }
+
+      async function paIdbDeleteFile(itemId) {
+        try {
+          const db = await openPaIdb();
+          await new Promise((resolve) => {
+            const tx = db.transaction(PA_IDB_STORE, 'readwrite');
+            tx.objectStore(PA_IDB_STORE).delete(paLocalKey(itemId));
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          });
+        } catch (_) {}
+        delete paState.localFileMap[String(itemId)];
+      }
+
+      async function paIdbRefreshMap() {
+        paState.localFileMap = {};
+        const uid = (paState.user && paState.user.id) ? String(paState.user.id) : '';
+        if (!uid) return;
+        try {
+          const db = await openPaIdb();
+          await new Promise((resolve) => {
+            const tx = db.transaction(PA_IDB_STORE, 'readonly');
+            const req = tx.objectStore(PA_IDB_STORE).getAll();
+            req.onsuccess = () => {
+              (req.result || []).forEach((rec) => {
+                if (rec && rec.owner_id === uid && rec.item_id) {
+                  paState.localFileMap[rec.item_id] = { name: rec.name, type: rec.type, size: rec.size };
+                }
+              });
+              resolve();
+            };
+            req.onerror = () => resolve();
+          });
+        } catch (_) {}
+      }
+
+      function extractGoogleDriveFileId(url) {
+        const s = String(url || '').trim();
+        if (!s) return '';
+        let m = s.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+        if (m) return m[1];
+        m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+        if (m) return m[1];
+        return '';
+      }
+
+      function getDriveDirectDownloadUrl(url) {
+        const fid = extractGoogleDriveFileId(url);
+        return fid ? `https://drive.google.com/uc?export=download&id=${fid}` : '';
+      }
+
+      function formatBytesShort(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function getPaColor(key) {
+        return PA_COLORS[key] || PA_COLORS.indigo;
+      }
+
+      function renderPaDriveBar() {
+        const url = (paState.data && paState.data.drive_folder_url) ? String(paState.data.drive_folder_url).trim() : '';
+        const inp = document.getElementById('pa-drive-link-input');
+        const openBtn = document.getElementById('pa-drive-open-btn');
+        const status = document.getElementById('pa-drive-status');
+        if (inp) inp.value = url;
+        if (openBtn) {
+          if (url) { openBtn.href = url; openBtn.classList.remove('hidden'); }
+          else { openBtn.href = '#'; openBtn.classList.add('hidden'); }
+        }
+        if (status) {
+          status.textContent = url
+            ? 'Google Drive Folder linked! Files stay Private in your Drive (0 KB in Firebase). Optional Phone Xerox Copy enables 1-Tap WhatsApp file sharing.'
+            : 'Files stay only in your Google Drive / Phone (0 KB in Firebase). Paste your Drive folder link above.';
+        }
+      }
+
+      function renderPaColorPicker() {
+        const wrap = document.getElementById('pa-cat-color-picker');
+        if (!wrap) return;
+        wrap.innerHTML = Object.keys(PA_COLORS).map((k) => {
+          const c = PA_COLORS[k];
+          const active = paState.selectedColor === k;
+          return `<button type="button" data-pa-color="${k}" class="pa-color-opt flex items-center gap-1.5 px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold transition ${active ? 'border-slate-900 bg-slate-100 shadow-sm scale-[1.02]' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+            <span class="w-3.5 h-3.5 rounded-full ${c.dot} shrink-0"></span>
+            <span class="truncate">${c.label}</span>
+          </button>`;
+        }).join('');
+        wrap.querySelectorAll('.pa-color-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            paState.selectedColor = btn.dataset.paColor;
+            renderPaColorPicker();
+          });
+        });
+      }
+
+      function renderPaAll() {
+        renderPaDriveBar();
+        const cats = Array.isArray(paState.data.categories) ? paState.data.categories : [];
+        const items = Array.isArray(paState.data.items) ? paState.data.items : [];
+        const q = (document.getElementById('pa-search-input')?.value || '').trim().toLowerCase();
+
+        const statsEl = document.getElementById('pa-stats-badge');
+        if (statsEl) statsEl.textContent = `${cats.length} Categories • ${items.length} Items`;
+
+        // Category Filter Pills
+        const pillsWrap = document.getElementById('pa-cat-filter-pills');
+        if (pillsWrap) {
+          if (paState.activeCatFilter !== 'all' && !cats.some((c) => c.id === paState.activeCatFilter)) {
+            paState.activeCatFilter = 'all';
+          }
+          const allActive = paState.activeCatFilter === 'all';
+          let pillsHtml = `<button type="button" data-pa-filter="all" class="pa-filter-pill px-3 py-1 rounded-full text-xs font-extrabold border transition ${allActive ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">All (${items.length})</button>`;
+          cats.forEach((c) => {
+            const cnt = items.filter((it) => it.category_id === c.id).length;
+            const col = getPaColor(c.color);
+            const isAct = paState.activeCatFilter === c.id;
+            pillsHtml += `<button type="button" data-pa-filter="${escapeHtml(c.id)}" class="pa-filter-pill px-3 py-1 rounded-full text-xs font-extrabold border transition ${isAct ? `bg-gradient-to-r ${col.header} text-white border-transparent shadow-sm` : `${col.pill} hover:opacity-90`}">${escapeHtml(c.name)} (${cnt})</button>`;
+          });
+          pillsWrap.innerHTML = pillsHtml;
+          pillsWrap.querySelectorAll('.pa-filter-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              paState.activeCatFilter = btn.dataset.paFilter;
+              renderPaAll();
+            });
+          });
+        }
+
+        const container = document.getElementById('pa-categories-container');
+        if (!container) return;
+
+        if (!cats.length) {
+          container.innerHTML = `<div class="rounded-3xl bg-white/95 border-2 border-dashed border-fuchsia-300 p-8 text-center">
+            <p class="text-base font-extrabold text-fuchsia-900">No Categories Yet</p>
+            <p class="text-xs font-semibold text-slate-500 mt-1">Tap &ldquo;Add Category +&rdquo; above to create your first colourful section (e.g., Personal info, Aadhar detail).</p>
+          </div>`;
+          return;
+        }
+
+        const visibleCats = paState.activeCatFilter === 'all'
+          ? cats
+          : cats.filter((c) => c.id === paState.activeCatFilter);
+
+        const sectionsHtml = visibleCats.map((cat) => {
+          const col = getPaColor(cat.color);
+          const catItems = items.filter((it) => {
+            if (it.category_id !== cat.id) return false;
+            if (!q) return true;
+            const loc = paState.localFileMap[it.id];
+            return (cat.name || '').toLowerCase().includes(q)
+              || (it.text || '').toLowerCase().includes(q)
+              || (it.file_name || '').toLowerCase().includes(q)
+              || (loc && (loc.name || '').toLowerCase().includes(q));
+          });
+          if (q && !catItems.length && !(cat.name || '').toLowerCase().includes(q)) return '';
+
+          const itemsHtml = catItems.length
+            ? catItems.map((it, idx) => {
+                const txt = String(it.text || '');
+                const hasDrive = Boolean(it.file_url && String(it.file_url).trim());
+                const locFile = paState.localFileMap[it.id] || null;
+                const hasAnyFile = hasDrive || Boolean(locFile);
+                const fileLabel = (it.file_name && String(it.file_name).trim()) ? it.file_name : 'Attached Drive File';
+                const dlUrl = hasDrive ? getDriveDirectDownloadUrl(it.file_url) : '';
+                const blurCls = paState.privacyBlur ? 'blur-sm select-none' : '';
+                return `<div class="rounded-2xl bg-white border-2 ${col.border} shadow-sm p-3 sm:p-4 flex flex-col md:flex-row gap-3 items-stretch" data-pa-item-card="${escapeHtml(it.id)}">
+                  <div class="flex-1 flex gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-xl bg-gradient-to-br ${col.header} text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm">${idx + 1}</div>
+                    <div class="flex-1 min-w-0 space-y-2">
+                      <!-- READ-ONLY SAFE DISPLAY BOX (Zero accidental edits while scrolling on mobile!) -->
+                      <div class="rounded-xl border-2 border-slate-200 bg-slate-50/70 px-3.5 py-2.5 min-h-[76px] text-sm font-semibold text-slate-800 whitespace-pre-wrap break-words ${blurCls}">${txt.trim() ? escapeHtml(txt) : '<span class="text-slate-400 italic font-normal">No text added (File-only entry). Tap Edit to add text.</span>'}</div>
+
+                      <!-- ATTACHED FILES BADGES (Drive Link + Direct Download + Phone Xerox Copy) -->
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${hasDrive ? `<a href="${escapeHtml(it.file_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-extrabold max-w-full truncate transition" title="Open in Google Drive">
+                          <span>&#128196;</span><span class="truncate max-w-[165px]">${escapeHtml(fileLabel)}</span><span>&#8599;</span>
+                        </a>` : ''}
+                        ${dlUrl ? `<a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-extrabold transition" title="Download private file from Drive">&#11015;&#65039; Download</a>` : ''}
+                        ${locFile ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-extrabold" title="Saved locally on this phone for 1-Tap Xerox WhatsApp Share">&#128241; Xerox Ready (${escapeHtml(formatBytesShort(locFile.size))})</span>` : ''}
+                        ${!hasAnyFile ? `<span class="text-[11px] font-semibold text-slate-400 italic">No file attached</span>` : ''}
+                      </div>
+
+                      <!-- BOTTOM QUICK CONTROLS -->
+                      <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span class="text-[11px] font-bold text-slate-400">${txt.length} / ${PA_MAX_CHARS}</span>
+                        <button type="button" data-pa-edit-item="${escapeHtml(it.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold transition">&#9999;&#65039; Edit Text</button>
+                        <button type="button" data-pa-copy-txt="${escapeHtml(it.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold transition">&#128203; Copy</button>
+                        <button type="button" data-pa-del-item="${escapeHtml(it.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold transition" title="Delete this entire entry">&#128465;&#65039;</button>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- RIGHT ACTION BUTTONS (Exact Reference Sketch: Attach File +, Remove File X, Share) -->
+                  <div class="flex flex-row md:flex-col justify-stretch gap-2 md:w-36 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-3">
+                    <button type="button" data-pa-attach-btn="${escapeHtml(it.id)}" class="flex-1 md:flex-none py-2 px-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs font-extrabold shadow-sm transition whitespace-nowrap">
+                      ${hasAnyFile ? 'Change File +' : 'Attach File +'}
+                    </button>
+                    <button type="button" data-pa-rmfile-btn="${escapeHtml(it.id)}" ${hasAnyFile ? '' : 'disabled'} class="flex-1 md:flex-none py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition whitespace-nowrap ${hasAnyFile ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700' : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'}">
+                      Remove File &#10005;
+                    </button>
+                    <button type="button" data-pa-share-btn="${escapeHtml(it.id)}" class="flex-1 md:flex-none py-2 px-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-extrabold shadow-sm transition whitespace-nowrap">
+                      Share &#128279;
+                    </button>
+                  </div>
+                </div>`;
+              }).join('')
+            : `<div class="rounded-2xl bg-white/75 border border-dashed ${col.border} p-5 text-center text-xs font-semibold text-slate-500">
+                No entries in <strong>${escapeHtml(cat.name)}</strong> yet. Click <strong>+ Add</strong> to add text or a file.
+              </div>`;
+
+          return `<section class="rounded-3xl ${col.bg} border-2 ${col.border} shadow-md overflow-hidden">
+            <div class="bg-gradient-to-r ${col.header} px-4 py-3 text-white flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <h2 class="text-sm sm:text-base font-extrabold tracking-tight truncate">${escapeHtml(cat.name)} :</h2>
+                <span class="px-2 py-0.5 rounded-full bg-white/25 text-[11px] font-black">${catItems.length}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-pa-quick-add="${escapeHtml(cat.id)}" class="px-2.5 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-extrabold transition">+ Add</button>
+                <button type="button" data-pa-edit-cat="${escapeHtml(cat.id)}" class="px-2 py-1 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-bold transition" title="Rename / Recolor Category">&#9998;</button>
+                <button type="button" data-pa-del-cat="${escapeHtml(cat.id)}" class="px-2 py-1 rounded-xl bg-white/20 hover:bg-rose-600 text-xs font-bold transition" title="Delete Category">&#128465;&#65039;</button>
+              </div>
+            </div>
+            <div class="p-3 sm:p-4 space-y-3">${itemsHtml}</div>
+          </section>`;
+        }).join('');
+
+        container.innerHTML = sectionsHtml || `<div class="rounded-3xl bg-white border border-slate-200 p-8 text-center text-sm font-bold text-slate-500">No matching entries found for &ldquo;${escapeHtml(q)}&rdquo;.</div>`;
+
+        // Wire card buttons
+        container.querySelectorAll('[data-pa-edit-item]').forEach((btn) => {
+          btn.addEventListener('click', () => openPaEditItemModal(btn.dataset.paEditItem));
+        });
+
+        container.querySelectorAll('[data-pa-copy-txt]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const item = items.find((x) => x.id === btn.dataset.paCopyTxt);
+            if (!item) return;
+            const parts = [];
+            if (item.text && item.text.trim()) parts.push(item.text.trim());
+            if (item.file_url) parts.push(`File (${item.file_name || 'Drive Link'}): ${item.file_url}`);
+            const out = parts.join('\n\n');
+            if (!out) { showToast('Nothing to copy.', 'error'); return; }
+            try {
+              await navigator.clipboard.writeText(out);
+              showToast('Copied to clipboard!');
+            } catch (_) {
+              showToast('Copy failed. Please copy manually.', 'error');
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-pa-del-item]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.paDelItem;
+            if (!confirm('Delete this entry permanently?')) return;
+            try {
+              const res = await runGas('apiPaDeleteItem', paState.auth, id);
+              await paIdbDeleteFile(id);
+              if (res && res.data) paState.data = res.data;
+              renderPaAll();
+              showToast('Entry deleted.');
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+
+        container.querySelectorAll('[data-pa-attach-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => openPaAttachModal(btn.dataset.paAttachBtn));
+        });
+
+        container.querySelectorAll('[data-pa-rmfile-btn]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.paRmfileBtn;
+            if (!confirm('Remove attached file link & phone Xerox copy from this entry? (Your actual file in Google Drive stays safe.)')) return;
+            try {
+              const item = items.find((x) => x.id === id);
+              if (item && item.file_url) {
+                const res = await runGas('apiPaAttachFile', paState.auth, id, '', '');
+                if (res && res.data) paState.data = res.data;
+              }
+              await paIdbDeleteFile(id);
+              renderPaAll();
+              showToast('Attached file removed.');
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+
+        container.querySelectorAll('[data-pa-share-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => openPaShareModal(btn.dataset.paShareBtn));
+        });
+
+        container.querySelectorAll('[data-pa-quick-add]').forEach((btn) => {
+          btn.addEventListener('click', () => openPaItemModal(btn.dataset.paQuickAdd));
+        });
+
+        container.querySelectorAll('[data-pa-edit-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cat = cats.find((c) => c.id === btn.dataset.paEditCat);
+            if (!cat) return;
+            document.getElementById('pa-cat-modal-title').textContent = 'Edit Category';
+            document.getElementById('pa-cat-edit-id').value = cat.id;
+            document.getElementById('pa-cat-name-input').value = cat.name;
+            paState.selectedColor = cat.color || 'indigo';
+            renderPaColorPicker();
+            document.getElementById('pa-cat-modal').classList.remove('hidden');
+          });
+        });
+
+        container.querySelectorAll('[data-pa-del-cat]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const cat = cats.find((c) => c.id === btn.dataset.paDelCat);
+            if (!cat) return;
+            const catItemIds = items.filter((it) => it.category_id === cat.id).map((it) => it.id);
+            const msg = catItemIds.length > 0
+              ? `Delete category "${cat.name}" and its ${catItemIds.length} item(s)?`
+              : `Delete category "${cat.name}"?`;
+            if (!confirm(msg)) return;
+            try {
+              const res = await runGas('apiPaDeleteCategory', paState.auth, cat.id);
+              for (const iid of catItemIds) await paIdbDeleteFile(iid);
+              if (res && res.data) paState.data = res.data;
+              renderPaAll();
+              showToast(`Category "${cat.name}" deleted.`);
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+      }
+
+      function populatePaItemCatSelect(selectedCatId) {
+        const cats = Array.isArray(paState.data.categories) ? paState.data.categories : [];
+        const sel = document.getElementById('pa-item-cat-select');
+        sel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+        if (selectedCatId && cats.some((c) => c.id === selectedCatId)) sel.value = selectedCatId;
+        const helper = document.getElementById('pa-item-drive-helper');
+        const drv = (paState.data && paState.data.drive_folder_url) ? String(paState.data.drive_folder_url).trim() : '';
+        if (helper) {
+          if (drv) { helper.href = drv; helper.classList.remove('hidden'); }
+          else { helper.classList.add('hidden'); }
+        }
+      }
+
+      function openPaItemModal(preselectCatId) {
+        const cats = Array.isArray(paState.data.categories) ? paState.data.categories : [];
+        if (!cats.length) {
+          showToast('Please create a Category first.', 'error');
+          document.getElementById('pa-open-add-cat-btn')?.click();
+          return;
+        }
+        document.getElementById('pa-item-modal-title').innerHTML = '&#128221; Add File / Text Info';
+        document.getElementById('pa-item-edit-id').value = '';
+        populatePaItemCatSelect(preselectCatId);
+        document.getElementById('pa-item-text-input').value = '';
+        document.getElementById('pa-item-char-count').textContent = `0 / ${PA_MAX_CHARS}`;
+        document.getElementById('pa-item-filename-input').value = '';
+        document.getElementById('pa-item-fileurl-input').value = '';
+        document.getElementById('pa-item-modal').classList.remove('hidden');
+      }
+
+      function openPaEditItemModal(itemId) {
+        const item = (paState.data.items || []).find((x) => x.id === itemId);
+        if (!item) return;
+        document.getElementById('pa-item-modal-title').innerHTML = '&#9999;&#65039; Edit Entry / Move Category';
+        document.getElementById('pa-item-edit-id').value = item.id;
+        populatePaItemCatSelect(item.category_id);
+        const txt = String(item.text || '');
+        document.getElementById('pa-item-text-input').value = txt;
+        document.getElementById('pa-item-char-count').textContent = `${txt.length} / ${PA_MAX_CHARS}`;
+        document.getElementById('pa-item-filename-input').value = item.file_name || '';
+        document.getElementById('pa-item-fileurl-input').value = item.file_url || '';
+        document.getElementById('pa-item-modal').classList.remove('hidden');
+      }
+
+      function openPaAttachModal(itemId) {
+        const item = (paState.data.items || []).find((x) => x.id === itemId);
+        if (!item) return;
+        document.getElementById('pa-attach-item-id').value = item.id;
+        document.getElementById('pa-attach-name-input').value = item.file_name || '';
+        document.getElementById('pa-attach-url-input').value = item.file_url || '';
+        const fInp = document.getElementById('pa-attach-local-file');
+        if (fInp) fInp.value = '';
+        const loc = paState.localFileMap[item.id];
+        const stEl = document.getElementById('pa-attach-local-status');
+        const clrBtn = document.getElementById('pa-attach-clear-local-btn');
+        if (loc) {
+          stEl.textContent = `Saved on Phone: ${loc.name} (${formatBytesShort(loc.size)})`;
+          stEl.classList.remove('hidden');
+          clrBtn.classList.remove('hidden');
+        } else {
+          stEl.classList.add('hidden');
+          clrBtn.classList.add('hidden');
+        }
+        const bar = document.getElementById('pa-attach-drive-bar');
+        const lnk = document.getElementById('pa-attach-drive-open');
+        const drv = (paState.data && paState.data.drive_folder_url) ? String(paState.data.drive_folder_url).trim() : '';
+        if (bar && lnk) {
+          if (drv) { lnk.href = drv; bar.classList.remove('hidden'); }
+          else { bar.classList.add('hidden'); }
+        }
+        document.getElementById('pa-attach-modal').classList.remove('hidden');
+      }
+
+      function openPaShareModal(itemId) {
+        const item = (paState.data.items || []).find((x) => x.id === itemId);
+        if (!item) return;
+        paState.shareItemId = item.id;
+        const cat = (paState.data.categories || []).find((c) => c.id === item.category_id);
+        const hasText = Boolean(item.text && item.text.trim());
+        const hasDrive = Boolean(item.file_url && String(item.file_url).trim());
+        const loc = paState.localFileMap[item.id] || null;
+        const dlUrl = hasDrive ? getDriveDirectDownloadUrl(item.file_url) : '';
+
+        const sub = document.getElementById('pa-share-subtitle');
+        if (sub) sub.textContent = `Category: ${(cat && cat.name) || 'Personal Assist'}`;
+
+        const actBtn = document.getElementById('pa-share-actual-file-btn');
+        const actBadge = document.getElementById('pa-share-actual-badge');
+        actBtn.disabled = !loc;
+        if (actBadge) actBadge.textContent = loc ? formatBytesShort(loc.size) : 'Not Saved on Phone';
+
+        document.getElementById('pa-share-text-only-btn').disabled = !hasText;
+        document.getElementById('pa-share-file-only-btn').disabled = !hasDrive;
+        document.getElementById('pa-share-both-btn').disabled = !(hasText && hasDrive);
+
+        const dlWrap = document.getElementById('pa-share-drive-dl-wrap');
+        const dlBtn = document.getElementById('pa-share-drive-dl-btn');
+        if (dlUrl) {
+          dlBtn.href = dlUrl;
+          dlWrap.classList.remove('hidden');
+        } else {
+          dlWrap.classList.add('hidden');
+        }
+
+        document.getElementById('pa-share-modal').classList.remove('hidden');
+      }
+
+      async function sharePaPayload(title, text) {
+        if (!text) { showToast('Nothing to share.', 'error'); return; }
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: title || 'Personal Assist', text });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Copied! Paste directly in WhatsApp or Email.');
+        } catch (_) {
+          window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        }
+      }
+
+      window.enterPersonalAssistApp = async function (user, auth, data) {
+        paState.user = user;
+        paState.auth = auth;
+        paState.data = data || { drive_folder_url: '', categories: [], items: [] };
+        paState.activeCatFilter = 'all';
+        document.getElementById('login-view')?.classList.add('hidden');
+        document.getElementById('app-view')?.classList.add('hidden');
+        document.getElementById('marksheet-view')?.classList.add('hidden');
+        document.getElementById('stock-view')?.classList.add('hidden');
+        const pv = document.getElementById('pa-view');
+        if (pv) { pv.classList.remove('hidden'); pv.classList.add('flex'); }
+        const nm = document.getElementById('pa-header-user-name');
+        if (nm) nm.textContent = user.teacher_name || user.username || 'User';
+        await paIdbRefreshMap();
+        renderPaAll();
+      };
+
+      // Login form
+      document.getElementById('pa-login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('pa-login-error');
+        const btn = document.getElementById('pa-login-submit-btn');
+        errEl.classList.add('hidden');
+        const u = document.getElementById('pa-login-username').value.trim();
+        const p = document.getElementById('pa-login-password').value;
+        try {
+          btn.disabled = true;
+          const res = await runGas('apiPaLogin', u, p);
+          if (!res || !res.ok) throw new Error((res && res.error) || 'Login failed.');
+          const authObj = { username: u, password: p };
+          saveStoredSession(res.user, authObj, 'personal_assist');
+          await window.enterPersonalAssistApp(res.user, authObj, res.data);
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Header buttons
+      document.getElementById('pa-logout-btn')?.addEventListener('click', () => {
+        clearStoredSession();
+        paState.user = null;
+        paState.auth = null;
+        paState.localFileMap = {};
+        const pv = document.getElementById('pa-view');
+        if (pv) { pv.classList.add('hidden'); pv.classList.remove('flex'); }
+        document.getElementById('login-view')?.classList.remove('hidden');
+        setLoginPortal('personal_assist');
+      });
+
+      document.getElementById('pa-sync-btn')?.addEventListener('click', async () => {
+        if (!paState.auth) return;
+        try {
+          const res = await runGas('apiPaGetData', paState.auth);
+          if (res && res.data) paState.data = res.data;
+          await paIdbRefreshMap();
+          renderPaAll();
+          showToast('Personal Assist synced!');
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.getElementById('pa-privacy-btn')?.addEventListener('click', (e) => {
+        paState.privacyBlur = !paState.privacyBlur;
+        e.currentTarget.innerHTML = paState.privacyBlur ? '&#128065;&#65039; Show' : '&#128065;&#65039; Hide';
+        renderPaAll();
+      });
+
+      // Drive Folder Link Add & Remove
+      document.getElementById('pa-drive-add-btn')?.addEventListener('click', async () => {
+        const val = (document.getElementById('pa-drive-link-input')?.value || '').trim();
+        if (!val) { showToast('Paste your Google Drive folder link first.', 'error'); return; }
+        try {
+          const res = await runGas('apiPaSaveDriveLink', paState.auth, val);
+          if (res && res.data) paState.data = res.data;
+          renderPaDriveBar();
+          showToast('Google Drive Folder link saved!');
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.getElementById('pa-drive-remove-btn')?.addEventListener('click', async () => {
+        if (!paState.data.drive_folder_url) { showToast('No Drive link to remove.', 'error'); return; }
+        if (!confirm('Remove saved Google Drive folder link?')) return;
+        try {
+          const res = await runGas('apiPaSaveDriveLink', paState.auth, '');
+          if (res && res.data) paState.data = res.data;
+          renderPaDriveBar();
+          showToast('Google Drive link removed.');
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.getElementById('pa-search-input')?.addEventListener('input', debounce(renderPaAll, 120));
+
+      // Open Modals
+      document.getElementById('pa-open-add-cat-btn')?.addEventListener('click', () => {
+        document.getElementById('pa-cat-modal-title').textContent = 'Add Category';
+        document.getElementById('pa-cat-edit-id').value = '';
+        document.getElementById('pa-cat-name-input').value = '';
+        const keys = Object.keys(PA_COLORS);
+        paState.selectedColor = keys[(paState.data.categories || []).length % keys.length];
+        renderPaColorPicker();
+        document.getElementById('pa-cat-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('pa-open-add-item-btn')?.addEventListener('click', () => {
+        openPaItemModal(paState.activeCatFilter !== 'all' ? paState.activeCatFilter : '');
+      });
+
+      // Close Modals
+      ['pa-cat-modal-close', 'pa-cat-cancel-btn'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => document.getElementById('pa-cat-modal').classList.add('hidden'));
+      });
+      ['pa-item-modal-close', 'pa-item-cancel-btn'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => document.getElementById('pa-item-modal').classList.add('hidden'));
+      });
+      ['pa-attach-modal-close', 'pa-attach-cancel-btn'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => document.getElementById('pa-attach-modal').classList.add('hidden'));
+      });
+      document.getElementById('pa-share-modal-close')?.addEventListener('click', () => {
+        document.getElementById('pa-share-modal').classList.add('hidden');
+      });
+      document.getElementById('pa-share-modal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden');
+      });
+
+      document.getElementById('pa-item-text-input')?.addEventListener('input', (e) => {
+        const cnt = document.getElementById('pa-item-char-count');
+        if (cnt) cnt.textContent = `${e.target.value.length} / ${PA_MAX_CHARS}`;
+      });
+
+      // Submit Category Form
+      document.getElementById('pa-cat-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('pa-cat-save-btn');
+        const id = document.getElementById('pa-cat-edit-id').value.trim();
+        const name = document.getElementById('pa-cat-name-input').value.trim();
+        if (!name) return;
+        try {
+          if (btn) btn.disabled = true;
+          const res = await runGas('apiPaSaveCategory', paState.auth, { id, name, color: paState.selectedColor });
+          if (res && res.data) paState.data = res.data;
+          document.getElementById('pa-cat-modal').classList.add('hidden');
+          renderPaAll();
+          showToast(id ? 'Category updated!' : `Category "${name}" added!`);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { if (btn) btn.disabled = false; }
+      });
+
+      // Submit Add / Edit Item Form
+      document.getElementById('pa-item-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('pa-item-save-btn');
+        const id = document.getElementById('pa-item-edit-id').value.trim();
+        const category_id = document.getElementById('pa-item-cat-select').value;
+        const text = document.getElementById('pa-item-text-input').value;
+        const file_name = document.getElementById('pa-item-filename-input').value.trim();
+        const file_url = document.getElementById('pa-item-fileurl-input').value.trim();
+        if (!text.trim() && !file_url) {
+          showToast('Enter text info or paste a Google Drive file link.', 'error');
+          return;
+        }
+        try {
+          if (btn) btn.disabled = true;
+          const res = await runGas('apiPaSaveItem', paState.auth, { id, category_id, text, file_name, file_url });
+          if (res && res.data) paState.data = res.data;
+          document.getElementById('pa-item-modal').classList.add('hidden');
+          renderPaAll();
+          showToast(id ? 'Entry updated!' : 'Entry added!');
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { if (btn) btn.disabled = false; }
+      });
+
+      // Clear local phone Xerox copy inside Attach modal
+      document.getElementById('pa-attach-clear-local-btn')?.addEventListener('click', async () => {
+        const itemId = document.getElementById('pa-attach-item-id').value;
+        if (!itemId) return;
+        await paIdbDeleteFile(itemId);
+        document.getElementById('pa-attach-local-status').classList.add('hidden');
+        document.getElementById('pa-attach-clear-local-btn').classList.add('hidden');
+        renderPaAll();
+        showToast('Phone Xerox copy cleared.');
+      });
+
+      // Submit Attach File Form (Drive Link + optional Phone IndexedDB Copy)
+      document.getElementById('pa-attach-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('pa-attach-save-btn');
+        const itemId = document.getElementById('pa-attach-item-id').value;
+        const curItem = (paState.data.items || []).find((x) => x.id === itemId);
+        const prevUrl = curItem ? String(curItem.file_url || '') : '';
+        const prevName = curItem ? String(curItem.file_name || '') : '';
+        const fileName = document.getElementById('pa-attach-name-input').value.trim();
+        const fileUrl = document.getElementById('pa-attach-url-input').value.trim();
+        const localInput = document.getElementById('pa-attach-local-file');
+        const pickedFile = (localInput && localInput.files && localInput.files[0]) ? localInput.files[0] : null;
+
+        if (!fileUrl && !prevUrl && !pickedFile && !paState.localFileMap[itemId]) {
+          showToast('Paste a Google Drive link or pick a Phone Xerox Copy.', 'error');
+          return;
+        }
+        if (pickedFile && pickedFile.size > PA_MAX_LOCAL_MB * 1024 * 1024) {
+          showToast(`Phone Xerox Copy must be under ${PA_MAX_LOCAL_MB} MB.`, 'error');
+          return;
+        }
+        try {
+          if (btn) btn.disabled = true;
+          const driveChanged = (fileUrl !== prevUrl) || (fileUrl && fileName !== prevName);
+          if (driveChanged) {
+            const effName = fileUrl ? (fileName || (pickedFile ? pickedFile.name : 'Drive File')) : '';
+            const res = await runGas('apiPaAttachFile', paState.auth, itemId, effName, fileUrl);
+            if (res && res.data) paState.data = res.data;
+          }
+          if (pickedFile) {
+            await paIdbPutFile(itemId, pickedFile);
+            await paIdbRefreshMap();
+          }
+          document.getElementById('pa-attach-modal').classList.add('hidden');
+          renderPaAll();
+          showToast(pickedFile ? 'Saved! Xerox Ready on this phone (0 KB in Firebase).' : (fileUrl ? 'Google Drive file updated!' : 'Drive file link cleared.'));
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { if (btn) btn.disabled = false; }
+      });
+
+      // 3-Way Share + Direct Actual File Share Buttons
+      document.getElementById('pa-share-actual-file-btn')?.addEventListener('click', async () => {
+        const rec = await paIdbGetFile(paState.shareItemId);
+        const rawData = rec ? (rec.buffer || rec.blob) : null;
+        if (!rec || !rawData) { showToast('No Phone Xerox Copy found on this device.', 'error'); return; }
+        const blob = new Blob([rawData], { type: rec.type || 'application/octet-stream' });
+        const file = new File([blob], rec.name || 'document.pdf', { type: rec.type || 'application/octet-stream' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: rec.name || 'Document' });
+            document.getElementById('pa-share-modal').classList.add('hidden');
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        // Fallback: instant local download so user can attach directly in WhatsApp
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = rec.name || 'document';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        showToast('File downloaded! Attach it directly in WhatsApp.');
+      });
+
+      document.getElementById('pa-share-text-only-btn')?.addEventListener('click', async () => {
+        const item = (paState.data.items || []).find((x) => x.id === paState.shareItemId);
+        if (!item || !item.text || !item.text.trim()) return;
+        const cat = (paState.data.categories || []).find((c) => c.id === item.category_id);
+        await sharePaPayload((cat && cat.name) || 'Personal Assist', item.text.trim());
+        document.getElementById('pa-share-modal').classList.add('hidden');
+      });
+
+      document.getElementById('pa-share-file-only-btn')?.addEventListener('click', async () => {
+        const item = (paState.data.items || []).find((x) => x.id === paState.shareItemId);
+        if (!item || !item.file_url) return;
+        const txt = `${item.file_name || 'Document'}: ${item.file_url}`;
+        await sharePaPayload(item.file_name || 'Drive File', txt);
+        document.getElementById('pa-share-modal').classList.add('hidden');
+      });
+
+      document.getElementById('pa-share-both-btn')?.addEventListener('click', async () => {
+        const item = (paState.data.items || []).find((x) => x.id === paState.shareItemId);
+        if (!item) return;
+        const cat = (paState.data.categories || []).find((c) => c.id === item.category_id);
+        const parts = [];
+        if (cat && cat.name) parts.push(`*${cat.name}*`);
+        if (item.text && item.text.trim()) parts.push(item.text.trim());
+        if (item.file_url) parts.push(`File (${item.file_name || 'Drive'}): ${item.file_url}`);
+        await sharePaPayload((cat && cat.name) || 'Personal Assist', parts.join('\n\n'));
+        document.getElementById('pa-share-modal').classList.add('hidden');
+      });
     })();
   </script>
 

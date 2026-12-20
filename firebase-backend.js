@@ -303,7 +303,7 @@
     return { user: { username: u.username, role: u.role, display_name: u.display_name }, settings };
   }
 
-  async function requireMkAuth(auth, requiredRole) {
+  async function requireMkAuth(auth, requiredRole, skipMaintenance = false) {
     if (!auth || !auth.username || !auth.password) throw new Error('Marksheet login required. Please sign in again.');
     const uDoc = await getUsersDoc();
     const u = (uDoc.mk_users || []).find(
@@ -327,7 +327,7 @@
       }
     }
     const settings = await getSettingsDoc();
-    if (settings.marksheet_maintenance && settings.marksheet_maintenance.enabled && u.role !== 'admin') {
+    if (!skipMaintenance && settings.marksheet_maintenance && settings.marksheet_maintenance.enabled && u.role !== 'admin') {
       throw new Error(settings.marksheet_maintenance.message || 'Marksheet Portal is under maintenance.');
     }
     return {
@@ -3242,6 +3242,184 @@
       if (next.length === p2.assets.length) throw new Error('Asset not found.');
       await this._saveStockPhase2({ assets: next });
       return { ok: true, message: 'Asset deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
+    },
+
+    // ===== PERSONAL ASSIST MODULE (v83 — Pure DBMS + Google Drive Links Only, 0 KB Files) =====
+    _paDefaultData(user) {
+      return {
+        owner_id: String(user.id),
+        owner_name: user.teacher_name || user.username || '',
+        drive_folder_url: '',
+        categories: [
+          { id: 'cat_personal', name: 'Personal info', color: 'rose' },
+          { id: 'cat_aadhar', name: 'Aadhar detail', color: 'indigo' }
+        ],
+        items: [],
+        updated_at: nowIso()
+      };
+    },
+
+    _paCleanUrl(raw, label) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      if (/^data:/i.test(u) || /^javascript:/i.test(u)) {
+        throw new Error(`${label} cannot be an embedded file. Please paste a Google Drive link (https://...).`);
+      }
+      if (/^(drive|docs)\.google\.com\//i.test(u)) {
+        u = 'https://' + u;
+      }
+      if (!/^https?:\/\//i.test(u)) {
+        throw new Error(`${label} must start with https:// or http://`);
+      }
+      if (u.length > 1000) throw new Error(`${label} URL is too long.`);
+      return u;
+    },
+
+    async _paGetDataDoc(user) {
+      const ref = getDb().collection('bku_personal_assist').doc(String(user.id));
+      const snap = await ref.get();
+      if (!snap.exists) return this._paDefaultData(user);
+      const d = snap.data() || {};
+      return {
+        owner_id: String(user.id),
+        owner_name: d.owner_name || user.teacher_name || user.username || '',
+        drive_folder_url: String(d.drive_folder_url || ''),
+        categories: Array.isArray(d.categories) ? d.categories : [],
+        items: Array.isArray(d.items) ? d.items : [],
+        updated_at: d.updated_at || ''
+      };
+    },
+
+    async _paSaveDataDoc(user, data) {
+      const clean = {
+        owner_id: String(user.id),
+        owner_name: user.teacher_name || user.username || '',
+        drive_folder_url: String(data.drive_folder_url || ''),
+        categories: Array.isArray(data.categories) ? data.categories : [],
+        items: Array.isArray(data.items) ? data.items : [],
+        updated_at: nowIso()
+      };
+      await getDb().collection('bku_personal_assist').doc(String(user.id)).set(clean);
+      return clean;
+    },
+
+    async apiPaLogin(username, password) {
+      const { user } = await requireMkAuth({ username, password }, null, true);
+      const data = await this._paGetDataDoc(user);
+      return { ok: true, user, data };
+    },
+
+    async apiPaGetData(auth) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const data = await this._paGetDataDoc(user);
+      return { ok: true, user, data };
+    },
+
+    async apiPaSaveDriveLink(auth, driveUrl) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const cleanUrl = this._paCleanUrl(driveUrl, 'Google Drive folder link');
+      const data = await this._paGetDataDoc(user);
+      data.drive_folder_url = cleanUrl;
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
+    },
+
+    async apiPaSaveCategory(auth, payload) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const p = payload || {};
+      const name = String(p.name || '').trim().slice(0, 60);
+      if (!name) throw new Error('Category name is required.');
+      const allowedColors = ['rose', 'indigo', 'emerald', 'amber', 'violet', 'sky', 'teal', 'fuchsia'];
+      const color = allowedColors.includes(String(p.color || '')) ? String(p.color) : 'indigo';
+      const data = await this._paGetDataDoc(user);
+      const editId = String(p.id || '').trim();
+      if (editId) {
+        const idx = data.categories.findIndex((c) => c.id === editId);
+        if (idx === -1) throw new Error('Category not found.');
+        data.categories[idx] = { ...data.categories[idx], name, color };
+      } else {
+        if (data.categories.length >= 40) throw new Error('Maximum 40 categories allowed.');
+        data.categories.push({ id: `cat_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name, color });
+      }
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
+    },
+
+    async apiPaDeleteCategory(auth, categoryId) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const cid = String(categoryId || '').trim();
+      const data = await this._paGetDataDoc(user);
+      data.categories = data.categories.filter((c) => c.id !== cid);
+      data.items = data.items.filter((it) => it.category_id !== cid);
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
+    },
+
+    async apiPaSaveItem(auth, payload) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const p = payload || {};
+      const catId = String(p.category_id || '').trim();
+      const text = String(p.text || '');
+      if (text.length > 2000) throw new Error('Text cannot exceed 2000 characters.');
+      const fileUrl = this._paCleanUrl(p.file_url, 'Google Drive file link');
+      const fileName = fileUrl ? String(p.file_name || 'Drive File').trim().slice(0, 100) : '';
+      if (!text.trim() && !fileUrl) throw new Error('Please enter text or attach a Google Drive file link.');
+
+      const data = await this._paGetDataDoc(user);
+      if (!data.categories.some((c) => c.id === catId)) throw new Error('Selected category not found.');
+      const editId = String(p.id || '').trim();
+      if (editId) {
+        const idx = data.items.findIndex((it) => it.id === editId);
+        if (idx === -1) throw new Error('Entry not found.');
+        data.items[idx] = {
+          ...data.items[idx],
+          category_id: catId,
+          text,
+          file_name: fileName,
+          file_url: fileUrl,
+          updated_at: nowIso()
+        };
+      } else {
+        if (data.items.length >= 250) throw new Error('Maximum 250 entries reached per Personal Assist account.');
+        data.items.push({
+          id: `pa_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          category_id: catId,
+          text,
+          file_name: fileName,
+          file_url: fileUrl,
+          created_at: nowIso(),
+          updated_at: nowIso()
+        });
+      }
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
+    },
+
+    async apiPaAttachFile(auth, itemId, fileName, fileUrl) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const iid = String(itemId || '').trim();
+      const cleanUrl = this._paCleanUrl(fileUrl, 'Google Drive file link');
+      const cleanName = cleanUrl ? String(fileName || 'Drive File').trim().slice(0, 100) : '';
+      const data = await this._paGetDataDoc(user);
+      const idx = data.items.findIndex((it) => it.id === iid);
+      if (idx === -1) throw new Error('Entry not found.');
+      data.items[idx] = {
+        ...data.items[idx],
+        file_name: cleanName,
+        file_url: cleanUrl,
+        updated_at: nowIso()
+      };
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
+    },
+
+    async apiPaDeleteItem(auth, itemId) {
+      const { user } = await requireMkAuth(auth, null, true);
+      const iid = String(itemId || '').trim();
+      const data = await this._paGetDataDoc(user);
+      data.items = data.items.filter((it) => it.id !== iid);
+      const saved = await this._paSaveDataDoc(user, data);
+      return { ok: true, data: saved };
     }
   };
 

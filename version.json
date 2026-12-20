@@ -1,6 +1,6 @@
 {
-  "version": "v82",
+  "version": "v84",
   "label": "v80",
   "updated_at": "2026-12-17T13:41:00+05:30",
-  "notes": "Wing-based Exam & Class dropdown filtering (Marks + Sheet tabs) + Backend Wing Guard for Save Marks"
+  "notes": "Personal Assist v84: Read-only safe cards + Edit/Move Category, 3-Way Share (Text Only / Drive Link Only / Both), Phone IndexedDB Xerox Copy (0 KB Firebase) for 1-Tap Direct File WhatsApp Share & Private Drive Download"
 }
