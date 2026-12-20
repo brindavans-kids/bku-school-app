@@ -3420,6 +3420,84 @@
       data.items = data.items.filter((it) => it.id !== iid);
       const saved = await this._paSaveDataDoc(user, data);
       return { ok: true, data: saved };
+    },
+
+    // ===== FIREBASE STORAGE USAGE METER (v86 — Admin Only) =====
+    async apiGetFirebaseStorageUsage(auth, portal) {
+      if (String(portal || '') === 'marksheet') {
+        await requireMkAuth(auth, 'admin', true);
+      } else {
+        await requireAttAuth(auth, 'admin');
+      }
+      const db = getDb();
+      const enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+      const byteLen = (str) => enc ? enc.encode(str).length : (str.length * 2);
+
+      const groups = [
+        { key: 'attendance', label: 'Attendance', cols: ['bku_attendance', 'bku_exam_attendance', 'bku_students'] },
+        { key: 'marksheet', label: 'Marksheet', cols: ['bku_marks', 'bku_years'] },
+        { key: 'stock', label: 'Stock', cols: ['bku_stock', 'bku_stock_txns'] },
+        { key: 'personal_assist', label: 'Personal Assist', cols: ['bku_personal_assist'] },
+        { key: 'global', label: 'Users & Config', cols: ['bku_global'] }
+      ];
+
+      const OVERHEAD_FACTOR = 1.25;
+      const LIMIT_BYTES = 1024 * 1024 * 1024; // 1 GiB Spark Free Plan
+      let totalDocs = 0;
+      let totalRawBytes = 0;
+
+      const failedCols = [];
+      const modules = await Promise.all(groups.map(async (g) => {
+        let gDocs = 0;
+        let gBytes = 0;
+        const snaps = await Promise.all(g.cols.map((c) =>
+          db.collection(c).get().catch((err) => {
+            failedCols.push(`${c}: ${(err && err.message) || 'read failed'}`);
+            return null;
+          })
+        ));
+        snaps.forEach((snap) => {
+          if (!snap) return;
+          snap.forEach((doc) => {
+            gDocs += 1;
+            let jsonStr = '{}';
+            try { jsonStr = JSON.stringify(doc.data() || {}); } catch (_) { jsonStr = '{}'; }
+            gBytes += byteLen(jsonStr) + 32 + String(doc.id || '').length;
+          });
+        });
+        totalDocs += gDocs;
+        totalRawBytes += gBytes;
+        return {
+          key: g.key,
+          label: g.label,
+          docs: gDocs,
+          raw_bytes: gBytes,
+          estimated_bytes: Math.round(gBytes * OVERHEAD_FACTOR)
+        };
+      }));
+
+      if (failedCols.length >= 9) {
+        throw new Error('Could not read Firebase collections (check internet connection or Firestore quota).');
+      }
+      const estimatedBytes = Math.round(totalRawBytes * OVERHEAD_FACTOR);
+      const usedMb = estimatedBytes / (1024 * 1024);
+      const remainingMb = Math.max(0, 1024 - usedMb);
+      const percentUsed = Math.min(100, (estimatedBytes / LIMIT_BYTES) * 100);
+
+      return {
+        ok: true,
+        total_docs: totalDocs,
+        raw_bytes: totalRawBytes,
+        estimated_bytes: estimatedBytes,
+        limit_bytes: LIMIT_BYTES,
+        used_mb: Math.round(usedMb * 100) / 100,
+        remaining_mb: Math.round(remainingMb * 100) / 100,
+        percent_used: Math.round(percentUsed * 100) / 100,
+        modules,
+        partial_errors: failedCols,
+        checked_at: nowIso(),
+        console_url: 'https://console.firebase.google.com/project/bku-school-app/firestore/usage'
+      };
     }
   };
 

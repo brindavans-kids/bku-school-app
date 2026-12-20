@@ -1,6 +1,6 @@
 {
-  "version": "v85",
-  "label": "v80",
-  "updated_at": "2026-12-17T13:41:00+05:30",
-  "notes": "Personal Assist v85: Collapsible/Expandable Categories + Category-level Multi-Select Share popup with checkboxes (Bulk Actual Xerox Files / Text Only / Drive Links / Both)"
+  "version": 86,
+  "label": "v86",
+  "updated_at": "2026-12-20T15:10:00+05:30",
+  "notes": "Admin-Only Live Firebase Free Storage Meter (1,024 MB Spark Limit, Used vs Remaining MB, Module Breakdown) in Attendance Admin & Marksheet Admin Setup"
 }
