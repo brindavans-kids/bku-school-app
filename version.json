@@ -1,6 +1,6 @@
 {
-  "version": 88,
-  "label": "v88",
-  "updated_at": "2026-12-21T15:00:00+05:30",
-  "notes": "BRINDAVAN'S AI CHUTTI (Fixed: Zero composite-index Firestore queries, 0 KB Temporary Auto-Clear Chat, Clear Button, TTS Icon fix)"
+  "version": 90,
+  "label": "v90",
+  "updated_at": "2026-12-21T17:08:00+05:30",
+  "notes": "Smart Exam Visibility by My Subjects & KG/Non-KG Auto-Hide (KG teachers see only KG Formative Assessment III, not regular Formative Assessment III)"
 }

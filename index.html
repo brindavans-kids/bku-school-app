@@ -244,7 +244,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=88"></script>
+  <script src="firebase-backend.js?v=90"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -728,7 +728,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
             </p>
           </div>
         </div>
@@ -1252,7 +1252,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
             </p>
           </div>
         </div>
@@ -8077,7 +8077,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 88;
+    const BKU_APP_VERSION = 90;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8692,7 +8692,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v88</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v90</span>
             </p>
           </div>
         </div>
@@ -8953,7 +8953,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
             </p>
           </div>
         </div>
@@ -9667,7 +9667,10 @@
         <div class="p-2.5 bg-white border-t border-slate-200 shrink-0 space-y-1.5">
           <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 px-1">
             <span id="ai-chutti-status-txt">Temporary only (0 KB saved) • Auto-clears on close</span>
-            <button id="ai-chutti-lang-btn" type="button" class="text-sky-700 font-extrabold underline">Mic: en-IN</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="ai-chutti-ai-mode-btn" type="button" class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold">Auto</button>
+              <button id="ai-chutti-lang-btn" type="button" class="text-sky-700 font-extrabold underline">Mic: en-IN</button>
+            </div>
           </div>
           <form id="ai-chutti-form" class="flex items-center gap-2">
             <button id="ai-chutti-mic-btn" type="button" class="w-10 h-10 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 flex items-center justify-center text-lg shrink-0 transition" title="Voice Input">&#127908;</button>
@@ -10051,22 +10054,103 @@
       return wings;
     }
 
+    function isKgClassName(clsObj) {
+      if (!clsObj) return false;
+      const raw = `${clsObj.class_name || ''} ${clsObj.label || ''} ${clsObj.class_section || ''}`.toUpperCase();
+      return /\b(PRE\s*KG|PREKG|LKG|UKG|KG|NURSERY|PLAY\s*GROUP|KINDERGARTEN)\b/.test(raw);
+    }
+
+    function isKgExamName(examObj) {
+      if (!examObj) return false;
+      const raw = String(examObj.name || examObj.exam_name || '').toUpperCase();
+      return /\b(PRE\s*KG|PREKG|LKG|UKG|KG)\b/.test(raw);
+    }
+
+    function stripKgPrefix(name) {
+      return String(name || '')
+        .toUpperCase()
+        .replace(/\b(PRE\s*KG|PREKG|LKG|UKG|KG)\b/g, ' ')
+        .replace(/[^A-Z0-9]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function getVisibleExamsForCurrentUser() {
       const allExams = Array.isArray(mkState.exams) ? mkState.exams : [];
-      const cfg = normalizeMkWingConfig(mkState.wingConfig);
-      if (!cfg.filter_enabled) return allExams;
       const isAdmin = mkState.user && mkState.user.role === 'admin';
       if (isAdmin) return allExams;
-      const myWings = getCurrentUserWingIds();
-      if (!myWings.size) return allExams;
-      return allExams.filter((ex) => {
-        const allowedWings = getAllowedWingsForExam(ex.id);
-        if (!allowedWings) return true;
-        for (const w of allowedWings) {
-          if (myWings.has(w)) return true;
+
+      const cfg = normalizeMkWingConfig(mkState.wingConfig);
+      const uid = mkState.user ? mkState.user.id : '';
+      const myClassIds = new Set();
+      const myCtClassIds = new Set();
+      const mySubjectPairs = new Set();
+      (mkState.teacherSubjects || []).forEach((ts) => {
+        if (ts.teacher_id === uid && ts.class_id) {
+          myClassIds.add(String(ts.class_id));
+          if (ts.subject_id) mySubjectPairs.add(`${ts.class_id}::${ts.subject_id}`);
         }
-        return false;
       });
+      (mkState.classTeachers || []).forEach((ct) => {
+        if (ct.teacher_id === uid && ct.class_id) {
+          myClassIds.add(String(ct.class_id));
+          myCtClassIds.add(String(ct.class_id));
+        }
+      });
+
+      const classById = {};
+      (mkState.classes || []).forEach((c) => { classById[String(c.id)] = c; });
+      let hasKgClass = false;
+      let hasNonKgClass = false;
+      myClassIds.forEach((cid) => {
+        if (isKgClassName(classById[cid])) hasKgClass = true;
+        else if (classById[cid]) hasNonKgClass = true;
+      });
+      const isKgOnlyTeacher = hasKgClass && !hasNonKgClass;
+      const isNonKgOnlyTeacher = hasNonKgClass && !hasKgClass;
+
+      // Pre-compute normalized base names of exams that have a dedicated KG version
+      const kgBaseExamNames = new Set(
+        allExams.filter(isKgExamName).map((e) => stripKgPrefix(e.name || e.exam_name)).filter(Boolean)
+      );
+
+      const myWings = getCurrentUserWingIds();
+      const csList = Array.isArray(mkState.classSubjects) ? mkState.classSubjects : [];
+
+      const filtered = allExams.filter((ex) => {
+        // 1. Wing Rule Check (if wing filter is enabled and exam has rules)
+        if (cfg.filter_enabled && myWings.size > 0) {
+          const allowedWings = getAllowedWingsForExam(ex.id);
+          if (allowedWings) {
+            let wingMatch = false;
+            for (const w of allowedWings) { if (myWings.has(w)) { wingMatch = true; break; } }
+            if (!wingMatch) return false;
+          }
+        }
+
+        // 2. My Subjects / Exam-Specific Class-Subject Mapping Check
+        const exSpecificCs = csList.filter((cs) => String(cs.exam_id || '') === String(ex.id));
+        if (exSpecificCs.length > 0 && myClassIds.size > 0) {
+          const matchesMyTeaching = exSpecificCs.some((cs) =>
+            myCtClassIds.has(String(cs.class_id)) || mySubjectPairs.has(`${cs.class_id}::${cs.subject_id}`)
+          );
+          if (!matchesMyTeaching) return false;
+        }
+
+        // 3. KG vs Non-KG Dedicated Exam Auto-Hide
+        const exIsKg = isKgExamName(ex);
+        const exBase = stripKgPrefix(ex.name || ex.exam_name);
+        if (isKgOnlyTeacher && !exIsKg && exBase && kgBaseExamNames.has(exBase)) {
+          return false;
+        }
+        if (isNonKgOnlyTeacher && exIsKg) {
+          return false;
+        }
+
+        return true;
+      });
+
+      return filtered;
     }
 
     // ==================== V77: MARK ENTRY HIDE-ONLY PRESET FILTER (PHASE 2) ====================
@@ -12259,6 +12343,7 @@
         meta: null,
         ttsOn: false,
         micLang: 'en-IN',
+        aiFirst: false,
         recognition: null,
         listening: false
       };
@@ -12303,7 +12388,22 @@
           wrap.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-gradient-to-r from-sky-600 to-teal-600 text-white px-3.5 py-2 text-xs sm:text-sm font-semibold shadow-sm">${escapeHtml(htmlBody)}</div>`;
         } else {
           wrap.className = 'flex justify-start';
-          wrap.innerHTML = `<div class="max-w-[94%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 text-slate-800 px-3.5 py-2.5 text-xs sm:text-sm shadow-sm space-y-1.5">${htmlBody}</div>`;
+          const actionsHtml = plainForSpeak ? `<div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100 mt-1">
+            <button type="button" data-chutti-copy="1" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold">Copy</button>
+            <button type="button" data-chutti-share="1" class="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold">Share</button>
+          </div>` : '';
+          wrap.innerHTML = `<div class="max-w-[94%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 text-slate-800 px-3.5 py-2.5 text-xs sm:text-sm shadow-sm space-y-1.5"><div class="bku-chutti-txt">${htmlBody}</div>${actionsHtml}</div>`;
+          const copyBtn = wrap.querySelector('[data-chutti-copy]');
+          const shareBtn = wrap.querySelector('[data-chutti-share]');
+          const getPlain = () => (wrap.querySelector('.bku-chutti-txt')?.innerText || '').trim();
+          copyBtn?.addEventListener('click', () => {
+            navigator.clipboard?.writeText(getPlain()).then(() => showToast('Copied!')).catch(() => {});
+          });
+          shareBtn?.addEventListener('click', async () => {
+            const txt = getPlain();
+            if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (_) {} }
+            navigator.clipboard?.writeText(txt).then(() => showToast('Copied for sharing!')).catch(() => {});
+          });
           if (plainForSpeak) speakText(plainForSpeak);
         }
         msgs.appendChild(wrap);
@@ -12321,8 +12421,47 @@
       }
 
       // Smart Local Intent Parser (0 Gemini API calls = Unlimited free queries!)
+      function normalizeSpokenQuery(raw) {
+        let s = String(raw || '').trim();
+        // Spoken class & exam cleanup (common Android voice-to-text outputs)
+        s = s
+          .replace(/\b(el\s*kay?\s*ji|l\s+k\s+g|ell\s*kg|lkg)\b/gi, 'LKG')
+          .replace(/\b(yu\s*kay?\s*ji|u\s+k\s+g|ukg)\b/gi, 'UKG')
+          .replace(/\b(pre\s*k\s*g|pre\s*kg|prekg)\b/gi, 'PREKG')
+          .replace(/\b(f\s*a|ef\s*ay|fa)\s*(one|1|won)\b/gi, 'FA1')
+          .replace(/\b(f\s*a|ef\s*ay|fa)\s*(two|2|to|too)\b/gi, 'FA2')
+          .replace(/\b(f\s*a|ef\s*ay|fa)\s*(three|3|tree)\b/gi, 'FA3')
+          .replace(/\b(f\s*a|ef\s*ay|fa)\s*(four|4|for)\b/gi, 'FA4')
+          .replace(/\b(s\s*a|es\s*ay|sa)\s*(one|1|won)\b/gi, 'SA1')
+          .replace(/\b(s\s*a|es\s*ay|sa)\s*(two|2|to|too)\b/gi, 'SA2')
+          .replace(/\b(first|1st|one)\b/gi, '1')
+          .replace(/\b(second|2nd)\b/gi, '2')
+          .replace(/\b(third|3rd)\b/gi, '3')
+          .replace(/\b(fourth|4th)\b/gi, '4')
+          .replace(/\b(fifth|5th)\b/gi, '5')
+          .replace(/\b(sixth|6th)\b/gi, '6')
+          .replace(/\b(seventh|7th)\b/gi, '7')
+          .replace(/\b(eighth|8th)\b/gi, '8')
+          .replace(/\b(ninth|9th)\b/gi, '9')
+          .replace(/\b(tenth|10th)\b/gi, '10')
+          .replace(/\b(eleventh|11th)\b/gi, '11')
+          .replace(/\b(twelfth|12th)\b/gi, '12')
+          .replace(/\b(five)\s+([a-d])\b/gi, '5$2')
+          .replace(/\b(six)\s+([a-d])\b/gi, '6$2')
+          .replace(/\b(seven)\s+([a-d])\b/gi, '7$2')
+          .replace(/\b(eight)\s+([a-d])\b/gi, '8$2')
+          .replace(/\b(nine)\s+([a-d])\b/gi, '9$2')
+          .replace(/\b(ten)\s+([a-d])\b/gi, '10$2')
+          .replace(/\b(upsent|app\s*sent|abcent|absend)\b/gi, 'absent')
+          .replace(/\b(in\s*nike|inaki|innaiku|inniku|inraiya|innakku)\b/gi, 'today')
+          .replace(/\b(nethu|netru|yester\s*day)\b/gi, 'yesterday')
+          .replace(/\b(varugai|attandance|attendence)\b/gi, 'attendance')
+          .replace(/\b(mark\s*solo)\b/gi, 'marks show').replace(/\b(solo|solunga|sollu\s*da|sollupa|sollu|solra|kaatu|kaami)\b/gi, 'show');
+        return s.replace(/\s+/g, ' ').trim();
+      }
+
       function parseLocally(rawQ) {
-        const q = String(rawQ || '').trim();
+        const q = normalizeSpokenQuery(rawQ);
         const low = q.toLowerCase();
         const classes = (st.meta && st.meta.classes) || [];
         const exams = (st.meta && st.meta.exams) || [];
@@ -12377,7 +12516,7 @@
         }
         nameCand = nameCand
           .replace(/\b(lkg|ukg|prekg|\d{1,2}\s*[a-z]?|fa\s*[1-4]|sa\s*[1-2]|term\s*[1-3]|mid\s*term|quarterly|half\s*yearly|annual|unit\s*[1-5])\b/gi, ' ')
-          .replace(/\b(oda|udaiya|mark|marks|score|scores|grade|result|results|report|attendance|attend|absent|absentees|present|leave|sollu|show|tell|get|give|please|class|exam|today|yesterday|innaikku|list|details|detail|student|students|info|check|find|search|what|is|the|of|for|in|all|top|topper|toppers|scorer|scorers|rank|ranks|weak|fail|failed|low|poor|focus|improve|summary|overview|school)\b/gi, ' ')
+          .replace(/\b(oda|udaiya|mark|marks|score|scores|grade|result|results|report|attendance|attend|absent|absentees|present|leave|sollu|show|tell|get|give|please|class|exam|today|yesterday|innaikku|list|details|detail|student|students|info|check|find|search|what|is|the|of|for|in|all|top|topper|toppers|scorer|scorers|rank|ranks|weak|fail|failed|low|poor|focus|improve|summary|overview|school|one|two|three|four|five|six|seven|eight|nine|ten|top|yaar|yaaru|ellarum|enna|evvalo|engae)\b/gi, ' ')
           .replace(/\b[a-zA-Z]\b/g, ' ')
           .replace(/[^a-zA-Z\s]/g, ' ')
           .replace(/\s+/g, ' ').trim();
@@ -12472,44 +12611,60 @@
         }
       }
 
-      async function handleAsk(question) {
+      async function handleAsk(question, opts) {
         const q = String(question || '').trim();
         if (!q || !st.code) return;
+        const fromVoice = Boolean(opts && opts.fromVoice);
+        const normQ = normalizeSpokenQuery(q);
         addBubble('user', q);
         setAvatarState('thinking');
-        if (statusTxt) statusTxt.textContent = 'Chutti is thinking...';
+        if (statusTxt) statusTxt.textContent = fromVoice ? 'Understanding voice...' : 'Chutti is thinking...';
         try {
-          // Step 1: Try Smart Local Parser first (0 Gemini API calls!)
           let spec = parseLocally(q);
           let usedGemini = false;
-          if ((!spec.confident || spec.intent === 'unknown') && st.meta && st.meta.has_gemini) {
+          const canGemini = Boolean(st.meta && st.meta.has_gemini);
+
+          // Use Gemini AI directly when AI-First mode is ON, voice input is used, or local parser is unsure
+          if (canGemini && (st.aiFirst || fromVoice || !spec.confident || spec.intent === 'unknown')) {
             const gRes = await runGas('apiAiChuttiAskGemini', st.code, {
+              mode: 'parse',
+              question: normQ,
+              classes: st.meta.classes || [],
+              exams: st.meta.exams || [],
+              today: todayIso()
+            });
+            if (gRes && gRes.ok && gRes.spec && gRes.spec.intent && gRes.spec.intent !== 'unknown') {
+              spec = gRes.spec;
+              usedGemini = true;
+            }
+          }
+          if (!spec || spec.intent === 'unknown') {
+            addBubble('bot', `<p class="text-xs font-semibold text-slate-700">Sariya puriyala sir/mam! Example-aa ipdi kelunga:</p>
+              <ul class="text-[11px] text-sky-800 font-bold list-disc pl-4 space-y-0.5">
+                <li>LKG A absent list</li>
+                <li>Class 8 A FA3 marks</li>
+                <li>5A Rakshan FA3 marks</li>
+                <li>Rakshan attendance</li>
+              </ul>`, '');
+            return;
+          }
+          let dataRes = await runGas('apiAiChuttiQueryData', st.code, spec);
+          // Auto-retry with Gemini once if local parser couldn't find the student
+          if (dataRes && dataRes.ok && dataRes.found === false && !usedGemini && canGemini) {
+            const gRetry = await runGas('apiAiChuttiAskGemini', st.code, {
               mode: 'parse',
               question: q,
               classes: st.meta.classes || [],
               exams: st.meta.exams || [],
               today: todayIso()
             });
-            if (gRes && gRes.ok && gRes.spec) {
-              spec = gRes.spec;
+            if (gRetry && gRetry.ok && gRetry.spec && gRetry.spec.intent !== 'unknown') {
               usedGemini = true;
+              dataRes = await runGas('apiAiChuttiQueryData', st.code, gRetry.spec);
             }
           }
-          if (!spec || spec.intent === 'unknown') {
-            addBubble('bot', `<p class="text-xs font-semibold text-slate-700">Puriyala sir/mam! Example-aa ipdi kelunga:</p>
-              <ul class="text-[11px] text-sky-800 font-bold list-disc pl-4 space-y-0.5">
-                <li>5A Rakshan FA3 marks</li>
-                <li>Innaikku absent list</li>
-                <li>5A FA3 top 3 scorers</li>
-                <li>Rakshan attendance</li>
-              </ul>`, 'Please try asking like 5A Rakshan FA3 marks or today absent list.');
-            return;
-          }
-          // Step 2: Fetch verified numbers from Firestore
-          const dataRes = await runGas('apiAiChuttiQueryData', st.code, spec);
-          // Step 3: Optional friendly Gemini summary only when Gemini parsed or user asks complex question
           let aiSummary = '';
-          if (usedGemini && dataRes && dataRes.ok && st.meta && st.meta.has_gemini) {
+          if (usedGemini && dataRes && dataRes.ok && canGemini && (dataRes.found !== false)) {
             const sRes = await runGas('apiAiChuttiAskGemini', st.code, { mode: 'summarize', question: q, data: dataRes });
             if (sRes && sRes.ok && sRes.text) aiSummary = sRes.text;
           }
@@ -12627,6 +12782,15 @@
         showToast(st.ttsOn ? 'Chutti voice reply ON' : 'Chutti voice reply OFF');
       });
 
+      document.getElementById('ai-chutti-ai-mode-btn')?.addEventListener('click', (e) => {
+        st.aiFirst = !st.aiFirst;
+        e.currentTarget.textContent = st.aiFirst ? '✨ AI' : 'Auto';
+        e.currentTarget.className = st.aiFirst
+          ? 'px-1.5 py-0.5 rounded bg-cyan-100 border border-cyan-300 text-cyan-900 font-extrabold'
+          : 'px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold';
+        showToast(st.aiFirst ? 'Gemini AI-First mode ON' : 'Auto Hybrid mode ON');
+      });
+
       document.getElementById('ai-chutti-lang-btn')?.addEventListener('click', (e) => {
         st.micLang = st.micLang === 'en-IN' ? 'ta-IN' : 'en-IN';
         e.currentTarget.textContent = `Mic: ${st.micLang}`;
@@ -12664,7 +12828,7 @@
         };
         rec.onresult = (ev) => {
           const transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-          if (transcript) handleAsk(transcript);
+          if (transcript) handleAsk(transcript, { fromVoice: true });
         };
         rec.onerror = () => { showToast('Could not hear clearly. Try again.', 'error'); };
         rec.onend = () => {

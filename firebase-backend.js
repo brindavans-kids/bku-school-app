@@ -3565,12 +3565,12 @@
         year_label: curYear.year_label || curYear.year_id,
         has_gemini: Boolean(String(d.gemini_api_key || '').trim()),
         gemini_model: String(d.gemini_model || 'gemini-3.5-flash-lite').trim(),
-        classes: (meta.classes || []).map((c) => ({
-          id: String(c.id || ''),
-          name: String(c.class_name || c.name || c.class_section || c.label || c.id || ''),
-          section: String(c.section || ''),
-          label: String(c.class_section || c.label || `${c.class_name || c.name || ''}${c.section ? ' - ' + c.section : ''}`).trim()
-        })),
+        classes: (meta.classes || []).map((c) => {
+          const cn = String(c.class_name || c.name || c.id || '').trim();
+          const sn = String(c.section_name || c.section || '').trim();
+          const lbl = String(c.class_section || (sn ? `${cn} - ${sn}` : cn)).trim();
+          return { id: String(c.id || ''), name: cn, section: sn, label: lbl };
+        }),
         exams: (meta.exams || []).map((e) => ({
           id: String(e.id || ''),
           name: String(e.exam_name || e.name || e.title || e.id || ''),
@@ -3603,9 +3603,9 @@
         userText = `Question: ${String(payload.question || '')}
 Verified Data: ${JSON.stringify(payload.data || {})}`;
       } else {
-        sysPrompt = `You are an intent parser for a School ERP assistant. Convert the teacher's question (Tamil, Tanglish, or English) into STRICT JSON only. No markdown fences.
-Available Classes: ${JSON.stringify((payload.classes || []).map((c) => c.label))}
-Available Exams: ${JSON.stringify((payload.exams || []).map((e) => e.name))}
+        sysPrompt = `You are an expert Tamil, Tanglish, and English voice-intent parser for BRINDAVAN'S KIDS UNIVERSITY School ERP. Teachers often speak casually or with speech-to-text typos (e.g. "FA three"="FA3", "el kay ji"="LKG", "fifth A"="5 - A", "upsent"="absent", "inaki"/"innaikku"="today"). Return STRICT JSON ONLY (no markdown).
+Available Classes (use exact label when possible): ${JSON.stringify((payload.classes || []).map((c) => c.label))}
+Available Exams (use exact name when possible): ${JSON.stringify((payload.exams || []).map((e) => e.name))}
 Today Date (YYYY-MM-DD): ${payload.today || ''}
 Return EXACT JSON schema:
 {
@@ -3667,7 +3667,46 @@ Return EXACT JSON schema:
       const intent = String(q.intent || 'school_overview');
 
       const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const clsLabel = (c) => String(c.class_section || c.label || `${c.class_name || c.name || ''}${c.section ? ' - ' + c.section : ''}`).trim();
+      const clsLabel = (c) => {
+        const cn = String(c.class_name || c.name || c.id || '').trim();
+        const sn = String(c.section_name || c.section || '').trim();
+        return String(c.class_section || (sn ? `${cn} - ${sn}` : cn)).trim();
+      };
+      const editDist = (a, b) => {
+        const s = String(a || ''); const t = String(b || '');
+        if (!s.length) return t.length; if (!t.length) return s.length;
+        const dp = Array.from({ length: s.length + 1 }, (_, i) => [i]);
+        for (let j = 1; j <= t.length; j++) dp[0][j] = j;
+        for (let i = 1; i <= s.length; i++) {
+          for (let j = 1; j <= t.length; j++) {
+            dp[i][j] = s[i - 1] === t[j - 1]
+              ? dp[i - 1][j - 1]
+              : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+          }
+        }
+        return dp[s.length][t.length];
+      };
+      const fuzzyFindInList = (list, rawHint) => {
+        const h = norm(rawHint);
+        if (!h) return null;
+        // 1. Exact/substring match first
+        const exact = list.find((s) => norm(s.name).includes(h) || (norm(s.name).length >= 3 && h.includes(norm(s.name))));
+        if (exact) return exact;
+        // 2. Phonetic/typo fuzzy match against first word or full name
+        let best = null; let bestScore = 0;
+        list.forEach((s) => {
+          const full = norm(s.name);
+          const first = norm(String(s.name || '').split(/[\s.]+/)[0] || '');
+          const candList = [full, first].filter((x) => x.length >= 2);
+          candList.forEach((cand) => {
+            const maxLen = Math.max(cand.length, h.length);
+            if (!maxLen) return;
+            const sim = 1 - (editDist(cand, h) / maxLen);
+            if (sim > bestScore) { bestScore = sim; best = s; }
+          });
+        });
+        return bestScore >= 0.62 ? best : null;
+      };
       const exName = (e) => String(e.exam_name || e.name || e.title || e.id || '').trim();
       const subName = (s) => String(s.subject_name || s.name || s.id || '').trim();
 
@@ -3779,7 +3818,7 @@ Return EXACT JSON schema:
         let foundCls = null;
         for (const c of searchClasses) {
           const list = await getStuCached(String(c.id || ''));
-          const hit = list.find((s) => norm(s.name).includes(sHint) || sHint.includes(norm(s.name)));
+          const hit = fuzzyFindInList(list, q.student_name);
           if (hit) { foundStu = hit; foundCls = c; break; }
         }
         if (!foundStu || !foundCls) {
@@ -3871,7 +3910,7 @@ Return EXACT JSON schema:
           let foundCls = null;
           for (const c of searchClasses) {
             const list = await getStuCached(String(c.id || ''));
-            const hit = list.find((s) => norm(s.name).includes(sHint) || sHint.includes(norm(s.name)));
+            const hit = fuzzyFindInList(list, q.student_name);
             if (hit) { foundStu = hit; foundCls = c; break; }
           }
           if (!foundStu || !foundCls) {
