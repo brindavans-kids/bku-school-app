@@ -206,11 +206,45 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* ==================== v88 BRINDAVAN'S AI CHUTTI STYLES ==================== */
+    @keyframes bkuChuttiBlink {
+      0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+      46%, 94% { transform: scaleY(0.12); }
+    }
+    @keyframes bkuChuttiGlow {
+      0%, 100% { box-shadow: 0 8px 28px -6px rgba(14, 165, 233, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 10px 34px -4px rgba(16, 185, 129, 0.6), 0 0 0 2px rgba(52, 211, 153, 0.7); }
+    }
+    @keyframes bkuChuttiListen {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px #22d3ee); }
+      50% { transform: scale(1.18); filter: drop-shadow(0 0 10px #34d399); }
+    }
+    @keyframes bkuChuttiThink {
+      0%, 100% { opacity: 0.45; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-2px); }
+    }
+    .bku-chutti-trigger {
+      animation: bkuChuttiGlow 3.2s ease-in-out infinite;
+    }
+    .bku-chutti-eye {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: bkuChuttiBlink 4.6s infinite;
+    }
+    .bku-chutti-listening .bku-chutti-eye {
+      animation: bkuChuttiListen 0.75s ease-in-out infinite !important;
+      fill: #34d399 !important;
+    }
+    .bku-chutti-thinking .bku-chutti-eye {
+      animation: bkuChuttiThink 0.65s ease-in-out infinite !important;
+      fill: #fbbf24 !important;
+    }
   </style>
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=87"></script>
+  <script src="firebase-backend.js?v=88"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -504,6 +538,34 @@
         &#128242; Install App
       </button>
     </div>
+    <!-- BRINDAVAN'S AI CHUTTI (v88 — Above Login Credentials) -->
+    <button id="bku-chutti-open-btn" type="button" class="bku-chutti-trigger w-full max-w-md rounded-2xl px-4 py-2.5 bg-gradient-to-r from-slate-900 via-sky-950 to-teal-950 hover:from-slate-800 hover:via-sky-900 hover:to-teal-900 text-white flex items-center justify-between gap-3 border border-cyan-300/60 shadow-xl transition text-left">
+      <div class="flex items-center gap-3 min-w-0">
+        <svg class="w-10 h-10 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <line x1="32" y1="6" x2="32" y2="14" stroke="#67e8f9" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="32" cy="5.5" r="3.8" fill="#34d399"/>
+        <rect x="10" y="15" width="44" height="36" rx="14" fill="url(#bkuRobotGrad)" stroke="#a5f3fc" stroke-width="2.5"/>
+        <rect x="16" y="24" width="32" height="16" rx="8" fill="#0f172a"/>
+        <ellipse class="bku-chutti-eye" cx="25" cy="32" rx="4.2" ry="5" fill="#22d3ee"/>
+        <ellipse class="bku-chutti-eye" cx="39" cy="32" rx="4.2" ry="5" fill="#22d3ee"/>
+        <path d="M25 45 Q32 49.5 39 45" stroke="#a5f3fc" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+        <defs>
+          <linearGradient id="bkuRobotGrad" x1="10" y1="15" x2="54" y2="51" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#0284c7"/>
+            <stop offset="1" stop-color="#0d9488"/>
+          </linearGradient>
+        </defs>
+      </svg>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-sm sm:text-[15px] font-black tracking-wide bg-gradient-to-r from-cyan-200 via-white to-emerald-200 bg-clip-text text-transparent">BRINDAVAN&apos;S AI CHUTTI</span>
+            <span class="px-1.5 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/60 text-[10px] font-extrabold text-emerald-200 uppercase">AI</span>
+          </div>
+          <p class="text-[11px] font-semibold text-cyan-100/90 truncate">Ask Marks &bull; FA3 &bull; Attendance &bull; Voice / Text</p>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 rounded-xl bg-cyan-400/20 border border-cyan-300/50 text-xs font-extrabold text-cyan-100 shrink-0">Ask &#10148;</span>
+    </button>
     <div class="w-full max-w-md glass-card rounded-3xl shadow-2xl p-6 sm:p-8 border-2 border-white/70">
       <div class="text-center mb-6">
         <div class="inline-flex items-center justify-center p-1.5 rounded-full bg-gradient-to-tr from-sky-400 via-blue-500 to-rose-500 shadow-lg mb-3">
@@ -666,7 +728,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
             </p>
           </div>
         </div>
@@ -934,6 +996,47 @@
             <div id="att-fb-storage-modules" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
           </div>
         </div>
+        <!-- BRINDAVAN'S AI CHUTTI Admin Settings (v88) -->
+        <div id="att-chutti-admin-card" class="glass-card rounded-2xl border-2 border-cyan-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-slate-900/[0.03] via-cyan-50/80 to-emerald-50/80">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">&#129302; BRINDAVAN&apos;S AI CHUTTI Settings (v88)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">Set Teachers Share Code &amp; optional Gemini Flash API Key (leave key empty for unlimited Smart Local Mode).</p>
+            </div>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-cyan-200 text-xs font-extrabold text-slate-800 cursor-pointer">
+              <input id="att-chutti-enabled" type="checkbox" checked class="w-4 h-4 accent-teal-600" />
+              Enabled
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Teachers Share Code (4–24 chars)</label>
+              <input id="att-chutti-code" type="text" maxlength="24" placeholder="BKU2026" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-extrabold uppercase tracking-wider text-slate-900 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key (Optional)</label>
+              <input id="att-chutti-apikey" type="password" placeholder="AIza... (paste from AI Studio)" autocomplete="off" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Gemini Model</label>
+              <select id="att-chutti-model" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:border-teal-500">
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast / Free)</option>
+                <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Free)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Smart / Free)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="att-chutti-load-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border-2 border-cyan-200 text-slate-800 text-xs font-extrabold transition">
+              &#128260; Load Saved Settings
+            </button>
+            <button id="att-chutti-save-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white text-xs font-extrabold shadow transition">
+              &#128190; Save AI Chutti Settings
+            </button>
+          </div>
+        </div>
         <!-- Firebase v32 Full Old Data Importer Card -->
         <div class="glass-card rounded-2xl border-2 border-orange-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-amber-50/90 to-orange-50/90">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1149,7 +1252,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
             </p>
           </div>
         </div>
@@ -1840,6 +1943,47 @@
               </div>
             </div>
             <div id="mk-fb-storage-modules" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+          </div>
+        </div>
+        <!-- BRINDAVAN'S AI CHUTTI Admin Settings (v88) -->
+        <div id="mk-chutti-admin-card" class="glass-card rounded-2xl border-2 border-cyan-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-slate-900/[0.03] via-cyan-50/80 to-emerald-50/80">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">&#129302; BRINDAVAN&apos;S AI CHUTTI Settings (v88)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">Set Teachers Share Code &amp; optional Gemini Flash API Key (leave key empty for unlimited Smart Local Mode).</p>
+            </div>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-cyan-200 text-xs font-extrabold text-slate-800 cursor-pointer">
+              <input id="mk-chutti-enabled" type="checkbox" checked class="w-4 h-4 accent-teal-600" />
+              Enabled
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Teachers Share Code (4–24 chars)</label>
+              <input id="mk-chutti-code" type="text" maxlength="24" placeholder="BKU2026" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-extrabold uppercase tracking-wider text-slate-900 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key (Optional)</label>
+              <input id="mk-chutti-apikey" type="password" placeholder="AIza... (paste from AI Studio)" autocomplete="off" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Gemini Model</label>
+              <select id="mk-chutti-model" class="w-full rounded-xl border-2 border-cyan-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:border-teal-500">
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast / Free)</option>
+                <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Free)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Smart / Free)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="mk-chutti-load-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border-2 border-cyan-200 text-slate-800 text-xs font-extrabold transition">
+              &#128260; Load Saved Settings
+            </button>
+            <button id="mk-chutti-save-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white text-xs font-extrabold shadow transition">
+              &#128190; Save AI Chutti Settings
+            </button>
           </div>
         </div>
       </section>
@@ -5764,8 +5908,11 @@
     }
 
     function renderMkSetup() {
+      const mkIsAdm = Boolean(mkState.user && mkState.user.role === 'admin');
       const mkStorageCard = document.getElementById('mk-fb-storage-card');
-      if (mkStorageCard) mkStorageCard.classList.toggle('hidden', !mkState.user || mkState.user.role !== 'admin');
+      if (mkStorageCard) mkStorageCard.classList.toggle('hidden', !mkIsAdm);
+      const mkChuttiCard = document.getElementById('mk-chutti-admin-card');
+      if (mkChuttiCard) mkChuttiCard.classList.toggle('hidden', !mkIsAdm);
       // 1. School Master Subjects List with Display Order Controls
       const subList = document.getElementById('mk-subjects-list');
       subList.innerHTML = mkState.subjects.length
@@ -7930,7 +8077,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 87;
+    const BKU_APP_VERSION = 88;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8545,7 +8692,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v87</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v88</span>
             </p>
           </div>
         </div>
@@ -8806,7 +8953,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v87</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v88</span>
             </p>
           </div>
         </div>
@@ -9452,6 +9599,81 @@
         <div class="flex gap-2 pt-1">
           <button type="button" id="stk-voice-start-en" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Speak (EN)</button>
           <button type="button" id="stk-voice-start-ta" class="flex-1 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold">Speak (தமிழ்)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BRINDAVAN'S AI CHUTTI POP-UP MODAL (v88) -->
+  <div id="ai-chutti-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4">
+    <div class="w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-300/70 bg-white">
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-slate-900 via-sky-900 to-teal-800 px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="ai-chutti-avatar" class="shrink-0">
+            <svg class="w-10 h-10" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <line x1="32" y1="6" x2="32" y2="14" stroke="#67e8f9" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="32" cy="5.5" r="3.8" fill="#34d399"/>
+              <rect x="10" y="15" width="44" height="36" rx="14" fill="#0284c7" stroke="#a5f3fc" stroke-width="2.5"/>
+              <rect x="16" y="24" width="32" height="16" rx="8" fill="#0f172a"/>
+              <ellipse class="bku-chutti-eye" cx="25" cy="32" rx="4.2" ry="5" fill="#22d3ee"/>
+              <ellipse class="bku-chutti-eye" cx="39" cy="32" rx="4.2" ry="5" fill="#22d3ee"/>
+              <path d="M25 45 Q32 49.5 39 45" stroke="#a5f3fc" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm sm:text-base font-black tracking-wide truncate">BRINDAVAN&apos;S AI CHUTTI</h2>
+            <p id="ai-chutti-mode-pill" class="text-[11px] font-bold text-cyan-200 truncate">Locked &bull; Teachers Share Code</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="ai-chutti-clear-btn" type="button" class="hidden w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs" title="Clear Temporary Chat">&#129529;</button>
+          <button id="ai-chutti-tts-btn" type="button" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm" title="Toggle Voice Read-Aloud">&#128263;</button>
+          <button id="ai-chutti-lock-btn" type="button" class="hidden w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs" title="Lock / Change Share Code">&#128274;</button>
+          <button id="ai-chutti-close-btn" type="button" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-sm font-black" title="Close">&#10005;</button>
+        </div>
+      </div>
+
+      <!-- Gate Pane: Teachers Share Code -->
+      <div id="ai-chutti-gate" class="p-6 text-center space-y-4 bg-gradient-to-b from-cyan-50/60 to-white">
+        <div class="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-teal-500 text-white flex items-center justify-center text-2xl shadow-lg">&#128272;</div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Enter Teachers Share Code</h3>
+          <p class="text-xs text-slate-600 mt-1">Student marks &amp; attendance விவரங்களைப் பாதுகாப்பாக அணுக School Admin வழங்கிய Share Code-ஐ உள்ளிடவும்.</p>
+        </div>
+        <form id="ai-chutti-gate-form" class="space-y-3 max-w-xs mx-auto">
+          <input id="ai-chutti-code-input" type="password" required autocomplete="off" placeholder="Enter Share Code" class="w-full text-center tracking-widest uppercase rounded-xl border-2 border-cyan-300 bg-white px-4 py-2.5 text-base font-black text-slate-900 focus:outline-none focus:border-teal-500" />
+          <p id="ai-chutti-gate-err" class="hidden text-xs font-bold text-rose-600"></p>
+          <button id="ai-chutti-unlock-btn" type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white text-sm font-extrabold shadow-lg transition">
+            Unlock AI Chutti &#10148;
+          </button>
+        </form>
+      </div>
+
+      <!-- Chat Pane -->
+      <div id="ai-chutti-chat-pane" class="hidden flex-1 flex flex-col min-h-0">
+        <!-- Quick Chips -->
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
+          <button type="button" data-chutti-q="Innaikku absent list" class="px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 text-[11px] font-extrabold whitespace-nowrap">&#128203; Today Absent</button>
+          <button type="button" data-chutti-q="Class top 3 scorers" class="px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-extrabold whitespace-nowrap">&#127942; Top 3 Scorers</button>
+          <button type="button" data-chutti-q="Weak students summary" class="px-2.5 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">&#128200; Needs Focus</button>
+          <button type="button" data-chutti-q="School overview" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-extrabold whitespace-nowrap">&#127979; Overview</button>
+        </div>
+
+        <!-- Messages -->
+        <div id="ai-chutti-msgs" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-gradient-to-b from-slate-50/70 to-white min-h-[240px]"></div>
+
+        <!-- Input Bar -->
+        <div class="p-2.5 bg-white border-t border-slate-200 shrink-0 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 px-1">
+            <span id="ai-chutti-status-txt">Temporary only (0 KB saved) • Auto-clears on close</span>
+            <button id="ai-chutti-lang-btn" type="button" class="text-sky-700 font-extrabold underline">Mic: en-IN</button>
+          </div>
+          <form id="ai-chutti-form" class="flex items-center gap-2">
+            <button id="ai-chutti-mic-btn" type="button" class="w-10 h-10 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 flex items-center justify-center text-lg shrink-0 transition" title="Voice Input">&#127908;</button>
+            <input id="ai-chutti-input" type="text" placeholder="e.g. 5A Rakshan FA3 marks / Today absent" class="flex-1 rounded-xl border-2 border-slate-200 focus:border-teal-500 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none" />
+            <button id="ai-chutti-send-btn" type="submit" class="px-3.5 h-10 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white text-sm font-extrabold shrink-0 shadow transition">&#10148;</button>
+          </form>
         </div>
       </div>
     </div>
@@ -12028,6 +12250,474 @@
       document.getElementById('att-fb-storage-btn')?.addEventListener('click', () => handleStorageCheck('att', 'attendance'));
       document.getElementById('mk-fb-storage-btn')?.addEventListener('click', () => handleStorageCheck('mk', 'marksheet'));
     })();
+
+    // ==================== BRINDAVAN'S AI CHUTTI ENGINE (v88) ====================
+    (function () {
+      const SKEY = 'bku_ai_chutti_code_v88';
+      const st = {
+        code: sessionStorage.getItem(SKEY) || '',
+        meta: null,
+        ttsOn: false,
+        micLang: 'en-IN',
+        recognition: null,
+        listening: false
+      };
+
+      const modal = document.getElementById('ai-chutti-modal');
+      const gate = document.getElementById('ai-chutti-gate');
+      const chatPane = document.getElementById('ai-chutti-chat-pane');
+      const msgs = document.getElementById('ai-chutti-msgs');
+      const modePill = document.getElementById('ai-chutti-mode-pill');
+      const lockBtn = document.getElementById('ai-chutti-lock-btn');
+      const avatar = document.getElementById('ai-chutti-avatar');
+      const statusTxt = document.getElementById('ai-chutti-status-txt');
+
+      function setAvatarState(mode) {
+        if (!avatar) return;
+        avatar.classList.remove('bku-chutti-listening', 'bku-chutti-thinking');
+        if (mode === 'listening') avatar.classList.add('bku-chutti-listening');
+        if (mode === 'thinking') avatar.classList.add('bku-chutti-thinking');
+      }
+
+      function todayIso() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function speakText(txt) {
+        if (!st.ttsOn || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(txt || '').slice(0, 260));
+          u.lang = /[஀-௿]/.test(txt) ? 'ta-IN' : 'en-IN';
+          u.rate = 1.02;
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      function addBubble(sender, htmlBody, plainForSpeak) {
+        if (!msgs) return;
+        const wrap = document.createElement('div');
+        if (sender === 'user') {
+          wrap.className = 'flex justify-end';
+          wrap.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-gradient-to-r from-sky-600 to-teal-600 text-white px-3.5 py-2 text-xs sm:text-sm font-semibold shadow-sm">${escapeHtml(htmlBody)}</div>`;
+        } else {
+          wrap.className = 'flex justify-start';
+          wrap.innerHTML = `<div class="max-w-[94%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 text-slate-800 px-3.5 py-2.5 text-xs sm:text-sm shadow-sm space-y-1.5">${htmlBody}</div>`;
+          if (plainForSpeak) speakText(plainForSpeak);
+        }
+        msgs.appendChild(wrap);
+        while (msgs.children.length > 10) msgs.removeChild(msgs.firstElementChild);
+        msgs.scrollTop = msgs.scrollHeight;
+      }
+
+      function clearTempChat() {
+        if (msgs) msgs.innerHTML = '';
+        if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+      }
+
+      function normSimple(s) {
+        return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      }
+
+      // Smart Local Intent Parser (0 Gemini API calls = Unlimited free queries!)
+      function parseLocally(rawQ) {
+        const q = String(rawQ || '').trim();
+        const low = q.toLowerCase();
+        const classes = (st.meta && st.meta.classes) || [];
+        const exams = (st.meta && st.meta.exams) || [];
+
+        let matchedCls = '';
+        for (const c of classes) {
+          const ln = normSimple(c.label);
+          if (ln && normSimple(q).includes(ln)) { matchedCls = c.label; break; }
+        }
+        if (!matchedCls) {
+          const cm = q.match(/\b(lkg|ukg|prekg|\d{1,2}\s*[a-z])\b/i);
+          if (cm) matchedCls = cm[1].replace(/\s+/g, '');
+        }
+
+        let matchedExam = '';
+        for (const e of exams) {
+          const en = normSimple(e.name);
+          if (en && normSimple(q).includes(en)) { matchedExam = e.name; break; }
+        }
+        if (!matchedExam) {
+          const em = q.match(/\b(fa\s*[1-4]|sa\s*[1-2]|term\s*[1-3]|mid\s*term|quarterly|half\s*yearly|annual|unit\s*[1-5])\b/i);
+          if (em) matchedExam = em[1].replace(/\s+/g, '');
+        }
+
+        const isAtt = /\b(attend|attendance|present|absent|absentees|leave)\b/i.test(low) || /(வருகை|இல்லாத|இன்றைய)/.test(low);
+        const isTop = /\b(top|topper|toppers|rank|ranks|first|highest|best|scorers)\b/i.test(low) || /(முதல்)/.test(low);
+        const isWeak = /\b(weak|fail|failed|low|poor|focus|improve)\b/i.test(low) || /(குறைவான)/.test(low);
+        const isOverview = (/\b(overview|summary|how many|total classes|total exams)\b/i.test(low) || /(எத்தனை)/.test(low)) && !matchedCls && !matchedExam && !isAtt && !isWeak && !isTop;
+        const isMarks = /\b(mark|marks|score|scores|grade|result|results|report)\b/i.test(low) || /(மதிப்பெண்)/.test(low) || Boolean(matchedExam);
+
+        let dateStr = todayIso();
+        if (/yesterday|நேற்று/i.test(low)) {
+          const d = new Date(Date.now() - 86400000);
+          dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        const dm = q.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        if (dm) dateStr = dm[1];
+
+        const topNm = q.match(/\btop\s*(\d{1,2})\b/i);
+        const topN = topNm ? Number(topNm[1]) : 3;
+
+        // Extract clean student name candidate by stripping class, exam & command keywords
+        let nameCand = q;
+        if (matchedCls) {
+          const clsWords = matchedCls.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+          const compactCls = clsWords.join('');
+          nameCand = nameCand.replace(new RegExp('\\b' + compactCls + '\\b', 'gi'), ' ');
+          nameCand = nameCand.replace(new RegExp('\\b' + clsWords.join('\\s*[-]?\\s*') + '\\b', 'gi'), ' ');
+        }
+        if (matchedExam) {
+          nameCand = nameCand.replace(new RegExp('\\b' + matchedExam.replace(/\s+/g, '\\s*') + '\\b', 'gi'), ' ');
+        }
+        nameCand = nameCand
+          .replace(/\b(lkg|ukg|prekg|\d{1,2}\s*[a-z]?|fa\s*[1-4]|sa\s*[1-2]|term\s*[1-3]|mid\s*term|quarterly|half\s*yearly|annual|unit\s*[1-5])\b/gi, ' ')
+          .replace(/\b(oda|udaiya|mark|marks|score|scores|grade|result|results|report|attendance|attend|absent|absentees|present|leave|sollu|show|tell|get|give|please|class|exam|today|yesterday|innaikku|list|details|detail|student|students|info|check|find|search|what|is|the|of|for|in|all|top|topper|toppers|scorer|scorers|rank|ranks|weak|fail|failed|low|poor|focus|improve|summary|overview|school)\b/gi, ' ')
+          .replace(/\b[a-zA-Z]\b/g, ' ')
+          .replace(/[^a-zA-Z\s]/g, ' ')
+          .replace(/\s+/g, ' ').trim();
+
+        if (isOverview) return { intent: 'school_overview', confident: true };
+        if (isAtt && !nameCand) return { intent: 'attendance_daily', class_label: matchedCls, date: dateStr, confident: true };
+        if (isAtt && nameCand) return { intent: 'student_attendance', student_name: nameCand, class_label: matchedCls, confident: true };
+        if (isTop) return { intent: 'class_toppers', class_label: matchedCls, exam_name: matchedExam, top_n: topN, confident: true };
+        if (isWeak) return { intent: 'class_weak', class_label: matchedCls, exam_name: matchedExam, top_n: 5, confident: true };
+        if (isMarks && nameCand) return { intent: 'student_marks', student_name: nameCand, class_label: matchedCls, exam_name: matchedExam, confident: true };
+        if (isMarks && matchedCls) return { intent: 'class_marks_summary', class_label: matchedCls, exam_name: matchedExam, confident: true };
+        return { intent: 'unknown', student_name: nameCand, class_label: matchedCls, exam_name: matchedExam, confident: false };
+      }
+
+      function renderDataResult(res, aiSummary) {
+        if (!res || !res.ok) {
+          addBubble('bot', `<p class="font-bold text-rose-600">${escapeHtml((res && res.error) || 'Could not fetch data.')}</p>`, 'Could not fetch data.');
+          return;
+        }
+        const sumHtml = aiSummary ? `<p class="text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 rounded-xl px-2.5 py-1.5 mb-2">${escapeHtml(aiSummary)}</p>` : '';
+
+        if (res.intent === 'school_overview') {
+          const h = `${sumHtml}<p class="font-extrabold text-slate-900">&#127979; School Overview (${escapeHtml(res.year_label)})</p>
+            <div class="grid grid-cols-3 gap-1.5 text-center mt-1">
+              <div class="rounded-lg bg-sky-50 p-1.5"><div class="text-base font-black text-sky-800">${res.total_classes}</div><div class="text-[10px] font-bold text-slate-600">Classes</div></div>
+              <div class="rounded-lg bg-violet-50 p-1.5"><div class="text-base font-black text-violet-800">${res.total_exams}</div><div class="text-[10px] font-bold text-slate-600">Exams</div></div>
+              <div class="rounded-lg bg-emerald-50 p-1.5"><div class="text-base font-black text-emerald-800">${res.total_subjects}</div><div class="text-[10px] font-bold text-slate-600">Subjects</div></div>
+            </div>
+            <p class="text-[11px] text-slate-600 mt-1"><strong>Exams:</strong> ${escapeHtml((res.exams || []).join(', ') || 'None')}</p>`;
+          addBubble('bot', h, aiSummary || `School has ${res.total_classes} classes and ${res.total_exams} exams.`);
+          return;
+        }
+
+        if (res.intent === 'attendance_daily') {
+          if (!res.marked_classes) {
+            addBubble('bot', `${sumHtml}<p class="font-bold text-amber-800">&#128203; Attendance for <strong>${escapeHtml(res.date)}</strong> (${escapeHtml(res.class_filter)}) is not marked yet.</p>`, `Attendance for ${res.date} is not marked yet.`);
+            return;
+          }
+          const rows = (res.classes || []).map((c) => `<div class="rounded-xl bg-slate-50 border border-slate-200 p-2">
+            <div class="flex items-center justify-between font-extrabold text-xs">
+              <span>${escapeHtml(c.class_label)}</span>
+              <span class="text-emerald-700">P: ${c.present} &bull; <span class="text-rose-600">A: ${c.absent}</span></span>
+            </div>
+            ${c.absentees.length ? `<p class="text-[11px] text-rose-700 mt-1"><strong>Absent:</strong> ${escapeHtml(c.absentees.join(', '))}</p>` : '<p class="text-[11px] text-emerald-700 mt-0.5">All Present &#10003;</p>'}
+          </div>`).join('');
+          addBubble('bot', `${sumHtml}<p class="font-extrabold text-slate-900">&#128203; Attendance &bull; ${escapeHtml(res.date)}</p>
+            <p class="text-[11px] font-bold text-slate-600">Total: ${res.total_students} | Present: <span class="text-emerald-700">${res.total_present}</span> | Absent: <span class="text-rose-600">${res.total_absent}</span></p>
+            <div class="space-y-1.5 mt-1">${rows}</div>`, aiSummary || `Total present ${res.total_present}, absent ${res.total_absent}.`);
+          return;
+        }
+
+        if (res.intent === 'student_attendance') {
+          if (!res.found) {
+            addBubble('bot', `<p class="font-bold text-amber-800">Student &ldquo;${escapeHtml(res.student_query)}&rdquo; not found.</p>`, 'Student not found.');
+            return;
+          }
+          const h = `${sumHtml}<p class="font-extrabold text-slate-900">&#128100; ${escapeHtml(res.student.name)} (${escapeHtml(res.student.class_label)})</p>
+            <p class="text-xs font-bold text-emerald-700">Attendance: ${res.percent}% (${res.present_days}/${res.total_days} days present)</p>
+            ${res.recent_absent_dates.length ? `<p class="text-[11px] text-rose-700"><strong>Recent Absent:</strong> ${escapeHtml(res.recent_absent_dates.join(', '))}</p>` : '<p class="text-[11px] text-emerald-700">Zero absences in recent records.</p>'}`;
+          addBubble('bot', h, aiSummary || `${res.student.name} attendance is ${res.percent} percent.`);
+          return;
+        }
+
+        if (res.intent === 'student_marks') {
+          if (!res.found) {
+            addBubble('bot', `<p class="font-bold text-amber-800">Student &ldquo;${escapeHtml(res.student_query)}&rdquo; not found for ${escapeHtml(res.exam_name)}.</p>`, 'Student not found.');
+            return;
+          }
+          const trs = (res.subjects || []).map((s) => `<tr class="border-t border-slate-100">
+            <td class="py-1 font-semibold">${escapeHtml(s.subject)}</td>
+            <td class="py-1 text-right font-black ${s.pass === false ? 'text-rose-600' : 'text-slate-900'}">${escapeHtml(String(s.marks))}${s.max !== '-' ? `/${escapeHtml(String(s.max))}` : ''}</td>
+            <td class="py-1 text-right font-extrabold text-indigo-700">${escapeHtml(String(s.grade))}</td>
+          </tr>`).join('');
+          const h = `${sumHtml}<p class="font-extrabold text-slate-900">&#127891; ${escapeHtml(res.student.name)} (${escapeHtml(res.student.class_label)}) &bull; ${escapeHtml(res.exam_name)}</p>
+            ${trs ? `<table class="w-full text-xs mt-1"><thead><tr class="text-slate-500"><th class="text-left">Subject</th><th class="text-right">Marks</th><th class="text-right">Grade</th></tr></thead><tbody>${trs}</tbody></table>
+            <p class="text-xs font-black text-teal-800 pt-1 border-t border-slate-200 mt-1">Total: ${res.total}/${res.max_total} (${res.percent}%)</p>` : '<p class="text-xs text-amber-700">Marks not entered yet for this exam.</p>'}`;
+          addBubble('bot', h, aiSummary || `${res.student.name} scored ${res.total} out of ${res.max_total} in ${res.exam_name}.`);
+          return;
+        }
+
+        if (res.intent === 'class_toppers' || res.intent === 'class_weak' || res.intent === 'class_marks_summary') {
+          const list = res.intent === 'class_weak' ? (res.weak_students || []) : (res.toppers || []);
+          const title = res.intent === 'class_weak' ? 'Needs Focus' : (res.intent === 'class_toppers' ? 'Top Scorers' : 'Class Marks Summary');
+          const rows = list.map((r, idx) => `<div class="flex items-center justify-between text-xs py-1 border-t border-slate-100">
+            <span class="font-bold text-slate-800">${idx + 1}. ${escapeHtml(r.name)}</span>
+            <span class="font-black ${res.intent === 'class_weak' ? 'text-rose-600' : 'text-emerald-700'}">${r.total}/${r.max_total} (${r.percent}%)</span>
+          </div>`).join('');
+          const h = `${sumHtml}<p class="font-extrabold text-slate-900">&#127942; ${escapeHtml(res.class_label)} &bull; ${escapeHtml(res.exam_name)} (${title})</p>
+            <p class="text-[11px] font-bold text-slate-600">Students: ${res.students_with_marks} | Avg: ${res.class_avg_percent}% | Subjects: ${res.subjects_saved}</p>
+            <div class="mt-1">${rows || '<p class="text-xs text-slate-500">No records matching this filter.</p>'}</div>`;
+          addBubble('bot', h, aiSummary || `${res.class_label} ${res.exam_name} average is ${res.class_avg_percent} percent.`);
+        }
+      }
+
+      async function handleAsk(question) {
+        const q = String(question || '').trim();
+        if (!q || !st.code) return;
+        addBubble('user', q);
+        setAvatarState('thinking');
+        if (statusTxt) statusTxt.textContent = 'Chutti is thinking...';
+        try {
+          // Step 1: Try Smart Local Parser first (0 Gemini API calls!)
+          let spec = parseLocally(q);
+          let usedGemini = false;
+          if ((!spec.confident || spec.intent === 'unknown') && st.meta && st.meta.has_gemini) {
+            const gRes = await runGas('apiAiChuttiAskGemini', st.code, {
+              mode: 'parse',
+              question: q,
+              classes: st.meta.classes || [],
+              exams: st.meta.exams || [],
+              today: todayIso()
+            });
+            if (gRes && gRes.ok && gRes.spec) {
+              spec = gRes.spec;
+              usedGemini = true;
+            }
+          }
+          if (!spec || spec.intent === 'unknown') {
+            addBubble('bot', `<p class="text-xs font-semibold text-slate-700">Puriyala sir/mam! Example-aa ipdi kelunga:</p>
+              <ul class="text-[11px] text-sky-800 font-bold list-disc pl-4 space-y-0.5">
+                <li>5A Rakshan FA3 marks</li>
+                <li>Innaikku absent list</li>
+                <li>5A FA3 top 3 scorers</li>
+                <li>Rakshan attendance</li>
+              </ul>`, 'Please try asking like 5A Rakshan FA3 marks or today absent list.');
+            return;
+          }
+          // Step 2: Fetch verified numbers from Firestore
+          const dataRes = await runGas('apiAiChuttiQueryData', st.code, spec);
+          // Step 3: Optional friendly Gemini summary only when Gemini parsed or user asks complex question
+          let aiSummary = '';
+          if (usedGemini && dataRes && dataRes.ok && st.meta && st.meta.has_gemini) {
+            const sRes = await runGas('apiAiChuttiAskGemini', st.code, { mode: 'summarize', question: q, data: dataRes });
+            if (sRes && sRes.ok && sRes.text) aiSummary = sRes.text;
+          }
+          renderDataResult(dataRes, aiSummary);
+        } catch (err) {
+          addBubble('bot', `<p class="text-xs font-bold text-rose-600">${escapeHtml(err.message || 'Error fetching data.')}</p>`);
+        } finally {
+          setAvatarState('idle');
+          if (statusTxt) statusTxt.textContent = 'Temporary only (0 KB saved) • Auto-clears on close';
+        }
+      }
+
+      async function unlockWithCode(codeVal) {
+        const errEl = document.getElementById('ai-chutti-gate-err');
+        const btn = document.getElementById('ai-chutti-unlock-btn');
+        if (errEl) errEl.classList.add('hidden');
+        try {
+          if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+          const res = await runGas('apiAiChuttiVerifyCode', codeVal);
+          st.code = String(codeVal).trim().toUpperCase();
+          st.meta = res;
+          sessionStorage.setItem(SKEY, st.code);
+          if (gate) gate.classList.add('hidden');
+          if (chatPane) chatPane.classList.remove('hidden');
+          if (lockBtn) lockBtn.classList.remove('hidden');
+          document.getElementById('ai-chutti-clear-btn')?.classList.remove('hidden');
+          if (modePill) {
+            modePill.textContent = res.has_gemini
+              ? `✨ Gemini AI Hybrid • ${res.year_label}`
+              : `⚡ Smart Local Mode • ${res.year_label}`;
+          }
+          if (msgs && !msgs.children.length) {
+            addBubble('bot', `<p class="font-extrabold text-slate-900">Vanakkam! Naan BRINDAVAN&apos;S AI CHUTTI &#129302;</p>
+              <p class="text-xs text-slate-600">Student marks, FA3 results, rank list, all-class absent details — Tamil, Tanglish, or English-la kelunga!</p>`);
+          }
+        } catch (err) {
+          if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+          st.code = '';
+          sessionStorage.removeItem(SKEY);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Unlock AI Chutti ➤'; }
+        }
+      }
+
+      function showWelcomeIfEmpty() {
+        if (msgs && !msgs.children.length) {
+          addBubble('bot', `<p class="font-extrabold text-slate-900">Vanakkam! Naan BRINDAVAN&apos;S AI CHUTTI &#129302;</p>
+            <p class="text-xs text-slate-600">Student marks, FA3 results, rank list, all-class absent details — Tamil, Tanglish, or English-la kelunga!</p>
+            <p class="text-[10px] font-bold text-emerald-700">&#128274; Zero Firebase Storage &bull; Chat auto-clears when closed.</p>`);
+        }
+      }
+
+      function openChutti() {
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (st.code && !st.meta) {
+          unlockWithCode(st.code);
+        } else if (st.code && st.meta) {
+          if (gate) gate.classList.add('hidden');
+          if (chatPane) chatPane.classList.remove('hidden');
+          if (lockBtn) lockBtn.classList.remove('hidden');
+          document.getElementById('ai-chutti-clear-btn')?.classList.remove('hidden');
+          showWelcomeIfEmpty();
+        } else {
+          if (gate) gate.classList.remove('hidden');
+          if (chatPane) chatPane.classList.add('hidden');
+          if (lockBtn) lockBtn.classList.add('hidden');
+        }
+      }
+
+      function closeChutti() {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        clearTempChat();
+        if (st.recognition && st.listening) {
+          try { st.recognition.stop(); } catch (_) {}
+        }
+      }
+
+      document.getElementById('bku-chutti-open-btn')?.addEventListener('click', openChutti);
+      document.getElementById('ai-chutti-close-btn')?.addEventListener('click', closeChutti);
+      modal?.addEventListener('click', (e) => { if (e.target === modal) closeChutti(); });
+
+      document.getElementById('ai-chutti-gate-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('ai-chutti-code-input')?.value || '';
+        unlockWithCode(val);
+      });
+
+      lockBtn?.addEventListener('click', () => {
+        st.code = '';
+        st.meta = null;
+        sessionStorage.removeItem(SKEY);
+        if (gate) gate.classList.remove('hidden');
+        if (chatPane) chatPane.classList.add('hidden');
+        clearTempChat();
+        lockBtn.classList.add('hidden');
+        document.getElementById('ai-chutti-clear-btn')?.classList.add('hidden');
+        if (modePill) modePill.textContent = 'Locked • Teachers Share Code';
+        const inp = document.getElementById('ai-chutti-code-input');
+        if (inp) inp.value = '';
+      });
+
+      document.getElementById('ai-chutti-clear-btn')?.addEventListener('click', () => {
+        clearTempChat();
+        showWelcomeIfEmpty();
+        showToast('Temporary chat cleared!');
+      });
+
+      document.getElementById('ai-chutti-tts-btn')?.addEventListener('click', (e) => {
+        st.ttsOn = !st.ttsOn;
+        e.currentTarget.textContent = st.ttsOn ? '🔊' : '🔇';
+        showToast(st.ttsOn ? 'Chutti voice reply ON' : 'Chutti voice reply OFF');
+      });
+
+      document.getElementById('ai-chutti-lang-btn')?.addEventListener('click', (e) => {
+        st.micLang = st.micLang === 'en-IN' ? 'ta-IN' : 'en-IN';
+        e.currentTarget.textContent = `Mic: ${st.micLang}`;
+      });
+
+      document.getElementById('ai-chutti-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('ai-chutti-input');
+        const q = inp ? inp.value.trim() : '';
+        if (!q) return;
+        inp.value = '';
+        handleAsk(q);
+      });
+
+      document.querySelectorAll('[data-chutti-q]').forEach((btn) => {
+        btn.addEventListener('click', () => handleAsk(btn.getAttribute('data-chutti-q')));
+      });
+
+      document.getElementById('ai-chutti-mic-btn')?.addEventListener('click', () => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { showToast('Voice input not supported in this browser.', 'error'); return; }
+        if (st.listening && st.recognition) {
+          try { st.recognition.stop(); } catch (_) {}
+          return;
+        }
+        const rec = new SR();
+        st.recognition = rec;
+        rec.lang = st.micLang;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+          st.listening = true;
+          setAvatarState('listening');
+          if (statusTxt) statusTxt.textContent = `Listening (${st.micLang})...`;
+        };
+        rec.onresult = (ev) => {
+          const transcript = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+          if (transcript) handleAsk(transcript);
+        };
+        rec.onerror = () => { showToast('Could not hear clearly. Try again.', 'error'); };
+        rec.onend = () => {
+          st.listening = false;
+          setAvatarState('idle');
+          if (statusTxt) statusTxt.textContent = 'Temporary only (0 KB saved) • Auto-clears on close';
+        };
+        rec.start();
+      });
+
+      // ---- Admin Settings Cards Wiring (Attendance & Marksheet) ----
+      async function loadAdminChuttiCfg(prefix, portal) {
+        const auth = portal === 'marksheet' ? mkState.auth : state.auth;
+        if (!auth) { showToast('Admin login required.', 'error'); return; }
+        try {
+          const res = await runGas('apiAiChuttiGetAdminConfig', auth, portal);
+          if (!res || !res.ok) return;
+          const en = document.getElementById(`${prefix}-chutti-enabled`);
+          const cd = document.getElementById(`${prefix}-chutti-code`);
+          const ak = document.getElementById(`${prefix}-chutti-apikey`);
+          const md = document.getElementById(`${prefix}-chutti-model`);
+          if (en) en.checked = res.enabled !== false;
+          if (cd) cd.value = res.share_code || 'BKU2026';
+          if (ak) ak.value = res.gemini_api_key || '';
+          if (md) md.value = res.gemini_model || 'gemini-3.5-flash-lite';
+          showToast('AI Chutti settings loaded!');
+        } catch (err) { showToast(err.message, 'error'); }
+      }
+
+      async function saveAdminChuttiCfg(prefix, portal) {
+        const auth = portal === 'marksheet' ? mkState.auth : state.auth;
+        if (!auth) { showToast('Admin login required.', 'error'); return; }
+        const btn = document.getElementById(`${prefix}-chutti-save-btn`);
+        const orig = btn ? btn.textContent : '';
+        try {
+          if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+          await runGas('apiAiChuttiSaveAdminConfig', auth, portal, {
+            enabled: Boolean(document.getElementById(`${prefix}-chutti-enabled`)?.checked),
+            share_code: document.getElementById(`${prefix}-chutti-code`)?.value || '',
+            gemini_api_key: document.getElementById(`${prefix}-chutti-apikey`)?.value || '',
+            gemini_model: document.getElementById(`${prefix}-chutti-model`)?.value || 'gemini-3.5-flash-lite'
+          });
+          showToast('AI Chutti settings saved!');
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+      }
+
+      document.getElementById('att-chutti-load-btn')?.addEventListener('click', () => loadAdminChuttiCfg('att', 'attendance'));
+      document.getElementById('att-chutti-save-btn')?.addEventListener('click', () => saveAdminChuttiCfg('att', 'attendance'));
+      document.getElementById('mk-chutti-load-btn')?.addEventListener('click', () => loadAdminChuttiCfg('mk', 'marksheet'));
+      document.getElementById('mk-chutti-save-btn')?.addEventListener('click', () => saveAdminChuttiCfg('mk', 'marksheet'));
+    })();
+
   </script>
 
 </body>

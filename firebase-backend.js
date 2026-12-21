@@ -3498,7 +3498,468 @@
         checked_at: nowIso(),
         console_url: 'https://console.firebase.google.com/project/bku-school-app/firestore/usage'
       };
+    },
+    // ===== BRINDAVAN'S AI CHUTTI (v88 — Hybrid Local + Gemini Flash API + Teachers Share Code) =====
+    async apiAiChuttiGetAdminConfig(auth, portal) {
+      if (String(portal || '') === 'marksheet') {
+        await requireMkAuth(auth, 'admin', true);
+      } else {
+        await requireAttAuth(auth, 'admin');
+      }
+      const ref = getDb().collection('bku_global').doc('ai_chutti');
+      const snap = await ref.get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      return {
+        ok: true,
+        enabled: d.enabled !== false,
+        share_code: String(d.share_code || 'BKU2026').trim(),
+        gemini_api_key: String(d.gemini_api_key || '').trim(),
+        gemini_model: String(d.gemini_model || 'gemini-3.5-flash-lite').trim(),
+        updated_at: String(d.updated_at || '')
+      };
+    },
+
+    async apiAiChuttiSaveAdminConfig(auth, portal, payload) {
+      if (String(portal || '') === 'marksheet') {
+        await requireMkAuth(auth, 'admin', true);
+      } else {
+        await requireAttAuth(auth, 'admin');
+      }
+      const p = payload || {};
+      const shareCode = String(p.share_code || '').trim().toUpperCase();
+      if (!shareCode || shareCode.length < 4 || shareCode.length > 24) {
+        throw new Error('Teachers Share Code must be 4 to 24 characters.');
+      }
+      const model = String(p.gemini_model || 'gemini-3.5-flash-lite').trim();
+      const apiKey = String(p.gemini_api_key || '').trim();
+      const cfg = {
+        enabled: p.enabled !== false,
+        share_code: shareCode,
+        gemini_api_key: apiKey,
+        gemini_model: model || 'gemini-3.5-flash-lite',
+        updated_at: nowIso()
+      };
+      await getDb().collection('bku_global').doc('ai_chutti').set(cfg, { merge: true });
+      return { ok: true, config: cfg };
+    },
+
+    async apiAiChuttiVerifyCode(shareCode) {
+      const code = String(shareCode || '').trim().toUpperCase();
+      if (!code) throw new Error('Please enter the Teachers Share Code.');
+      const ref = getDb().collection('bku_global').doc('ai_chutti');
+      const snap = await ref.get();
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if (d.enabled === false) {
+        throw new Error("BRINDAVAN'S AI CHUTTI is currently disabled by Admin.");
+      }
+      const expected = String(d.share_code || 'BKU2026').trim().toUpperCase();
+      if (code !== expected) {
+        throw new Error('Invalid Teachers Share Code. Please check with School Admin.');
+      }
+      const settings = await getSettingsDoc();
+      const curYear = resolveYear(settings, '');
+      const meta = await getYearMeta(curYear.year_id);
+      return {
+        ok: true,
+        year_id: curYear.year_id,
+        year_label: curYear.year_label || curYear.year_id,
+        has_gemini: Boolean(String(d.gemini_api_key || '').trim()),
+        gemini_model: String(d.gemini_model || 'gemini-3.5-flash-lite').trim(),
+        classes: (meta.classes || []).map((c) => ({
+          id: String(c.id || ''),
+          name: String(c.class_name || c.name || c.class_section || c.label || c.id || ''),
+          section: String(c.section || ''),
+          label: String(c.class_section || c.label || `${c.class_name || c.name || ''}${c.section ? ' - ' + c.section : ''}`).trim()
+        })),
+        exams: (meta.exams || []).map((e) => ({
+          id: String(e.id || ''),
+          name: String(e.exam_name || e.name || e.title || e.id || ''),
+          max_marks: Number(e.max_marks) || 100
+        })),
+        subjects: (meta.subjects || []).map((s) => ({
+          id: String(s.id || ''),
+          name: String(s.subject_name || s.name || s.id || '')
+        }))
+      };
+    },
+
+    async apiAiChuttiAskGemini(shareCode, payload) {
+      const code = String(shareCode || '').trim().toUpperCase();
+      const cfgSnap = await getDb().collection('bku_global').doc('ai_chutti').get();
+      const cfg = cfgSnap.exists ? (cfgSnap.data() || {}) : {};
+      if (cfg.enabled === false) throw new Error('AI Chutti is disabled by Admin.');
+      const expected = String(cfg.share_code || 'BKU2026').trim().toUpperCase();
+      if (!code || code !== expected) throw new Error('Invalid Teachers Share Code.');
+      const apiKey = String(cfg.gemini_api_key || '').trim();
+      if (!apiKey) return { ok: false, reason: 'no_key' };
+      const model = String(cfg.gemini_model || 'gemini-3.5-flash-lite').trim();
+      const mode = String((payload && payload.mode) || 'parse');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      let sysPrompt = '';
+      let userText = '';
+      if (mode === 'summarize') {
+        sysPrompt = "You are BRINDAVAN'S AI CHUTTI, a warm, concise school ERP assistant. Summarize ONLY the verified JSON facts provided below in natural, friendly Tanglish/English (or Tamil if the question is in Tamil). Never invent or alter any number, name, or grade. Keep it short (3-6 lines max).";
+        userText = `Question: ${String(payload.question || '')}
+Verified Data: ${JSON.stringify(payload.data || {})}`;
+      } else {
+        sysPrompt = `You are an intent parser for a School ERP assistant. Convert the teacher's question (Tamil, Tanglish, or English) into STRICT JSON only. No markdown fences.
+Available Classes: ${JSON.stringify((payload.classes || []).map((c) => c.label))}
+Available Exams: ${JSON.stringify((payload.exams || []).map((e) => e.name))}
+Today Date (YYYY-MM-DD): ${payload.today || ''}
+Return EXACT JSON schema:
+{
+  "intent": "student_marks" | "class_toppers" | "class_weak" | "class_marks_summary" | "attendance_daily" | "student_attendance" | "school_overview" | "unknown",
+  "student_name": "",
+  "class_label": "",
+  "exam_name": "",
+  "date": "",
+  "top_n": 3
+}`;
+        userText = String(payload.question || '');
+      }
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: userText }] }],
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          generationConfig: {
+            temperature: mode === 'summarize' ? 0.35 : 0.05,
+            maxOutputTokens: mode === 'summarize' ? 350 : 180
+          }
+        })
+      });
+      if (!resp.ok) {
+        const errTxt = await resp.text().catch(() => '');
+        return { ok: false, reason: `http_${resp.status}`, detail: errTxt.slice(0, 180) };
+      }
+      const data = await resp.json();
+      const text = (((data.candidates || [])[0] || {}).content || {}).parts
+        ? data.candidates[0].content.parts.map((p) => p.text || '').join('').trim()
+        : '';
+      if (mode === 'summarize') {
+        return { ok: true, text };
+      }
+      const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+      try {
+        return { ok: true, spec: JSON.parse(cleaned) };
+      } catch (_) {
+        return { ok: false, reason: 'bad_json', raw: cleaned.slice(0, 200) };
+      }
+    },
+
+    async apiAiChuttiQueryData(shareCode, querySpec) {
+      const code = String(shareCode || '').trim().toUpperCase();
+      const cfgSnap = await getDb().collection('bku_global').doc('ai_chutti').get();
+      const cfg = cfgSnap.exists ? (cfgSnap.data() || {}) : {};
+      if (cfg.enabled === false) throw new Error('AI Chutti is disabled by Admin.');
+      const expected = String(cfg.share_code || 'BKU2026').trim().toUpperCase();
+      if (!code || code !== expected) throw new Error('Invalid Teachers Share Code.');
+
+      const settings = await getSettingsDoc();
+      const curYear = resolveYear(settings, '');
+      const yr = curYear.year_id;
+      const meta = await getYearMeta(yr);
+      const db = getDb();
+      const q = querySpec || {};
+      const intent = String(q.intent || 'school_overview');
+
+      const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const clsLabel = (c) => String(c.class_section || c.label || `${c.class_name || c.name || ''}${c.section ? ' - ' + c.section : ''}`).trim();
+      const exName = (e) => String(e.exam_name || e.name || e.title || e.id || '').trim();
+      const subName = (s) => String(s.subject_name || s.name || s.id || '').trim();
+
+      const matchClass = (hint) => {
+        const h = norm(hint);
+        if (!h) return null;
+        return (meta.classes || []).find((c) => norm(clsLabel(c)) === h)
+          || (meta.classes || []).find((c) => norm(clsLabel(c)).includes(h) || h.includes(norm(clsLabel(c))));
+      };
+      const matchExam = (hint) => {
+        const h = norm(hint);
+        if (!h) return null;
+        return (meta.exams || []).find((e) => norm(exName(e)) === h)
+          || (meta.exams || []).find((e) => norm(exName(e)).includes(h) || h.includes(norm(exName(e))));
+      };
+
+      // Cache helper in memory per session (keeps Firebase reads super low)
+      if (!window.__bkuChuttiCache) window.__bkuChuttiCache = { ts: 0, studentsByClass: {} };
+      const cache = window.__bkuChuttiCache;
+      if (Date.now() - cache.ts > 5 * 60 * 1000) {
+        cache.studentsByClass = {};
+        cache.ts = Date.now();
+      }
+      async function getStuCached(cid) {
+        if (cache.studentsByClass[cid]) return cache.studentsByClass[cid];
+        const list = await getClassStudentsDoc(yr, cid);
+        cache.studentsByClass[cid] = list || [];
+        return cache.studentsByClass[cid];
+      }
+
+      // 1. SCHOOL OVERVIEW
+      if (intent === 'school_overview') {
+        return {
+          ok: true,
+          intent,
+          year_label: curYear.year_label || yr,
+          total_classes: (meta.classes || []).length,
+          total_exams: (meta.exams || []).length,
+          total_subjects: (meta.subjects || []).length,
+          exams: (meta.exams || []).map(exName),
+          classes: (meta.classes || []).map(clsLabel)
+        };
+      }
+
+      // 2. DAILY ATTENDANCE
+      if (intent === 'attendance_daily') {
+        const targetDate = normalizeDateStr(q.date || '');
+        const cObj = matchClass(q.class_label);
+        const targetClasses = cObj ? [cObj] : (meta.classes || []);
+        const results = [];
+        let totalPresent = 0;
+        let totalAbsent = 0;
+        let totalStudents = 0;
+
+        await Promise.all(targetClasses.map(async (c) => {
+          const cid = String(c.id || '');
+          const docId = `${yr}_${targetDate}_${cid}`;
+          const snap = await db.collection('bku_attendance').doc(docId).get().catch(() => null);
+          if (!snap || !snap.exists) return;
+          const d = snap.data() || {};
+          const records = d.records || {};
+          const stuList = await getStuCached(cid);
+          const stuMap = {};
+          stuList.forEach((s) => { stuMap[String(s.id)] = s; });
+          const absentees = [];
+          let pres = 0;
+          let abs = 0;
+          Object.keys(records).forEach((sid) => {
+            if (records[sid] === 'Absent') {
+              abs += 1;
+              absentees.push(stuMap[sid] ? `${stuMap[sid].name}${stuMap[sid].roll_no ? ' (#' + stuMap[sid].roll_no + ')' : ''}` : sid);
+            } else {
+              pres += 1;
+            }
+          });
+          totalPresent += pres;
+          totalAbsent += abs;
+          totalStudents += (pres + abs);
+          results.push({
+            class_label: clsLabel(c),
+            present: pres,
+            absent: abs,
+            total: pres + abs,
+            absentees
+          });
+        }));
+
+        results.sort((a, b) => a.class_label.localeCompare(b.class_label, undefined, { numeric: true }));
+        return {
+          ok: true,
+          intent,
+          date: targetDate,
+          class_filter: cObj ? clsLabel(cObj) : 'All Classes',
+          marked_classes: results.length,
+          total_students: totalStudents,
+          total_present: totalPresent,
+          total_absent: totalAbsent,
+          classes: results
+        };
+      }
+
+      // 3. STUDENT ATTENDANCE (scans up to 60 latest saved docs for student's class)
+      if (intent === 'student_attendance') {
+        const sHint = norm(q.student_name);
+        if (!sHint) return { ok: false, error: 'Please specify a student name for attendance.' };
+        const cObj = matchClass(q.class_label);
+        const searchClasses = cObj ? [cObj] : (meta.classes || []);
+        let foundStu = null;
+        let foundCls = null;
+        for (const c of searchClasses) {
+          const list = await getStuCached(String(c.id || ''));
+          const hit = list.find((s) => norm(s.name).includes(sHint) || sHint.includes(norm(s.name)));
+          if (hit) { foundStu = hit; foundCls = c; break; }
+        }
+        if (!foundStu || !foundCls) {
+          return { ok: true, intent, found: false, student_query: q.student_name, class_filter: cObj ? clsLabel(cObj) : '' };
+        }
+        const attSnap = await db.collection('bku_attendance')
+          .where('class_id', '==', String(foundCls.id))
+          .get().catch(() => null);
+        let pres = 0;
+        let abs = 0;
+        const absentDates = [];
+        if (attSnap) {
+          const docs = [];
+          attSnap.forEach((doc) => {
+            const d = doc.data() || {};
+            if (String(d.year_id || '') === yr) docs.push(d);
+          });
+          docs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+          docs.slice(0, 60).forEach((d) => {
+            const st = (d.records || {})[String(foundStu.id)];
+            if (st === 'Absent') { abs += 1; absentDates.push(d.date || ''); }
+            else if (st === 'Present') { pres += 1; }
+          });
+        }
+        absentDates.sort().reverse();
+        const tot = pres + abs;
+        return {
+          ok: true,
+          intent,
+          found: true,
+          student: { id: foundStu.id, name: foundStu.name, roll_no: foundStu.roll_no || '', class_label: clsLabel(foundCls) },
+          present_days: pres,
+          absent_days: abs,
+          total_days: tot,
+          percent: tot ? Math.round((pres / tot) * 1000) / 10 : 0,
+          recent_absent_dates: absentDates.slice(0, 10)
+        };
+      }
+
+      // 4. STUDENT MARKS / CLASS TOPPERS / WEAK / SUMMARY
+      if (intent === 'student_marks' || intent === 'class_toppers' || intent === 'class_weak' || intent === 'class_marks_summary') {
+        const exObj = matchExam(q.exam_name) || (meta.exams || [])[0] || null;
+        if (!exObj) return { ok: false, error: 'No exams configured yet for this academic year.' };
+        const eid = String(exObj.id || '');
+        const subMap = {};
+        (meta.subjects || []).forEach((s) => { subMap[String(s.id)] = subName(s); });
+
+        // Helper to load marks docs for a class+exam
+        async function loadClassExamMarks(c) {
+          const cid = String(c.id || '');
+          const stuList = await getStuCached(cid);
+          // Direct doc lookups (0 composite index required & minimal reads!)
+          const assignedSubIds = Array.from(new Set(
+            (meta.class_subjects || [])
+              .filter((cs) => String(cs.class_id) === cid)
+              .map((cs) => String(cs.subject_id))
+          ));
+          const subIdsToRead = assignedSubIds.length
+            ? assignedSubIds
+            : (meta.subjects || []).map((s) => String(s.id || '')).filter(Boolean);
+          const snaps = await Promise.all(
+            subIdsToRead.map((sid) =>
+              db.collection('bku_marks').doc(`${yr}_${eid}_${cid}_${sid}`).get().catch(() => null)
+            )
+          );
+          const subDocs = [];
+          snaps.forEach((snap) => {
+            if (!snap || !snap.exists) return;
+            const d = snap.data() || {};
+            subDocs.push({
+              subject_id: d.subject_id,
+              subject_name: subMap[String(d.subject_id)] || d.subject_id,
+              total_max: Number(d.convert_total_to) > 0 ? Number(d.convert_total_to) : (Number(d.total_max) || Number(exObj.max_marks) || 100),
+              pass_marks: Number(d.pass_marks) || 0,
+              grade_only: Boolean(d.grade_only),
+              marks_map: d.marks_map || {}
+            });
+          });
+          subDocs.sort((a, b) => a.subject_name.localeCompare(b.subject_name));
+          return { stuList, subDocs };
+        }
+
+        if (intent === 'student_marks') {
+          const sHint = norm(q.student_name);
+          if (!sHint) return { ok: false, error: 'Please specify a student name (e.g., "5A Rakshan FA3 marks").' };
+          const cObj = matchClass(q.class_label);
+          const searchClasses = cObj ? [cObj] : (meta.classes || []);
+          let foundStu = null;
+          let foundCls = null;
+          for (const c of searchClasses) {
+            const list = await getStuCached(String(c.id || ''));
+            const hit = list.find((s) => norm(s.name).includes(sHint) || sHint.includes(norm(s.name)));
+            if (hit) { foundStu = hit; foundCls = c; break; }
+          }
+          if (!foundStu || !foundCls) {
+            return { ok: true, intent, found: false, student_query: q.student_name, exam_name: exName(exObj), class_filter: cObj ? clsLabel(cObj) : '' };
+          }
+          const { subDocs } = await loadClassExamMarks(foundCls);
+          const subjects = [];
+          let grandTot = 0;
+          let grandMax = 0;
+          subDocs.forEach((sd) => {
+            const rec = sd.marks_map[String(foundStu.id)];
+            if (!rec) return;
+            const mv = rec.marks;
+            const numOk = mv !== '' && mv !== 'AB' && mv !== 'NA' && !isNaN(Number(mv));
+            if (numOk && !sd.grade_only) {
+              grandTot += Number(mv);
+              grandMax += Number(sd.total_max) || 0;
+            }
+            subjects.push({
+              subject: sd.subject_name,
+              marks: mv === '' ? '-' : mv,
+              max: sd.grade_only ? '-' : sd.total_max,
+              grade: rec.grade || '-',
+              pass: numOk ? (Number(mv) >= sd.pass_marks) : null
+            });
+          });
+          return {
+            ok: true,
+            intent,
+            found: true,
+            exam_name: exName(exObj),
+            student: { name: foundStu.name, roll_no: foundStu.roll_no || '', class_label: clsLabel(foundCls) },
+            subjects,
+            total: Math.round(grandTot * 100) / 100,
+            max_total: Math.round(grandMax * 100) / 100,
+            percent: grandMax ? Math.round((grandTot / grandMax) * 1000) / 10 : 0
+          };
+        }
+
+        // Class-level marks queries
+        const cObj = matchClass(q.class_label) || (meta.classes || [])[0] || null;
+        if (!cObj) return { ok: false, error: 'Please specify a class (e.g., "5A FA3 toppers").' };
+        const { stuList, subDocs } = await loadClassExamMarks(cObj);
+        const rows = stuList.map((stu) => {
+          let tot = 0; let maxT = 0; let fails = 0; let count = 0;
+          subDocs.forEach((sd) => {
+            if (sd.grade_only) return;
+            const rec = sd.marks_map[String(stu.id)];
+            if (!rec) return;
+            const mv = rec.marks;
+            if (mv !== '' && mv !== 'AB' && mv !== 'NA' && !isNaN(Number(mv))) {
+              const n = Number(mv);
+              tot += n; maxT += sd.total_max; count += 1;
+              if (n < sd.pass_marks) fails += 1;
+            }
+          });
+          return {
+            name: stu.name,
+            roll_no: stu.roll_no || '',
+            total: Math.round(tot * 100) / 100,
+            max_total: Math.round(maxT * 100) / 100,
+            percent: maxT ? Math.round((tot / maxT) * 1000) / 10 : 0,
+            fails,
+            subjects_counted: count
+          };
+        }).filter((r) => r.subjects_counted > 0);
+
+        const topN = Math.max(1, Math.min(20, Number(q.top_n) || 3));
+        const ranked = rows.slice().sort((a, b) => b.total - a.total);
+        const weak = rows.filter((r) => r.fails > 0 || r.percent < 50).sort((a, b) => a.percent - b.percent).slice(0, topN);
+        const avgPct = rows.length ? Math.round((rows.reduce((acc, r) => acc + r.percent, 0) / rows.length) * 10) / 10 : 0;
+
+        return {
+          ok: true,
+          intent,
+          exam_name: exName(exObj),
+          class_label: clsLabel(cObj),
+          students_with_marks: rows.length,
+          subjects_saved: subDocs.length,
+          class_avg_percent: avgPct,
+          toppers: ranked.slice(0, intent === 'class_marks_summary' ? 5 : topN),
+          weak_students: weak
+        };
+      }
+
+      return { ok: false, error: 'Sorry, could not understand that query.' };
     }
+
   };
 
   window.bkuFirebaseCall = async function (fnName, ...args) {
