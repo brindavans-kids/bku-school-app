@@ -240,11 +240,104 @@
       animation: bkuChuttiThink 0.65s ease-in-out infinite !important;
       fill: #fbbf24 !important;
     }
+
+    /* ==================== v91 BIG TALKING AI CHUTTI DOLL STAGE ==================== */
+    @keyframes bkuDollFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(1.2deg); }
+    }
+    @keyframes bkuDollPopIn {
+      0% { opacity: 0; transform: translateY(20px) scale(0.7); }
+      68% { opacity: 1; transform: translateY(-4px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes bkuDollWaveRing {
+      0% { transform: scale(0.9); opacity: 0.75; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+    @keyframes bkuDollLipTalk {
+      0%, 100% { transform: scaleY(0.32) scaleX(1.0); }
+      25% { transform: scaleY(1.15) scaleX(0.92); }
+      50% { transform: scaleY(0.55) scaleX(1.08); }
+      75% { transform: scaleY(1.28) scaleX(0.88); }
+    }
+    @keyframes bkuDollSpeakBounce {
+      0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+      50% { transform: translateY(-5px) rotate(1.5deg); }
+    }
+    @keyframes bkuDollHandWave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-18deg); }
+    }
+    #ai-chutti-stage:not(.hidden) {
+      animation: bkuDollPopIn 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .bku-doll-svg {
+      animation: bkuDollFloat 3.4s ease-in-out infinite;
+      filter: drop-shadow(0 12px 24px rgba(14, 165, 233, 0.45));
+      transform-origin: center;
+    }
+    .bku-doll-ring {
+      opacity: 0;
+      transform-origin: center;
+      pointer-events: none;
+    }
+    .bku-doll-mouth-open {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+    }
+    .bku-doll-mouth-smile {
+      transition: opacity 150ms ease;
+    }
+    .bku-doll-hand-r {
+      transform-box: fill-box;
+      transform-origin: top center;
+      animation: bkuDollHandWave 2.6s ease-in-out infinite;
+    }
+    /* LISTENING STATE */
+    #ai-chutti-stage.doll-listening .bku-doll-ring {
+      opacity: 1;
+      border-color: rgba(52, 211, 153, 0.75);
+      animation: bkuDollWaveRing 1.1s ease-out infinite;
+    }
+    #ai-chutti-stage.doll-listening .bku-doll-eye {
+      fill: #34d399 !important;
+      animation: bkuChuttiListen 0.7s ease-in-out infinite !important;
+    }
+    /* THINKING STATE */
+    #ai-chutti-stage.doll-thinking .bku-doll-eye {
+      fill: #fbbf24 !important;
+      animation: bkuChuttiThink 0.6s ease-in-out infinite !important;
+    }
+    #ai-chutti-stage.doll-thinking .bku-doll-antenna-dot {
+      fill: #fbbf24 !important;
+      filter: drop-shadow(0 0 8px #fbbf24);
+    }
+    /* SPEAKING STATE — LIVE LIP ACTION! */
+    #ai-chutti-stage.doll-speaking .bku-doll-svg {
+      animation: bkuDollSpeakBounce 0.36s ease-in-out infinite !important;
+    }
+    #ai-chutti-stage.doll-speaking .bku-doll-ring {
+      opacity: 1;
+      border-color: rgba(34, 211, 238, 0.8);
+      animation: bkuDollWaveRing 0.85s ease-out infinite;
+    }
+    #ai-chutti-stage.doll-speaking .bku-doll-mouth-smile {
+      opacity: 0;
+    }
+    #ai-chutti-stage.doll-speaking .bku-doll-mouth-open {
+      opacity: 1;
+      animation: bkuDollLipTalk 0.28s ease-in-out infinite;
+    }
+    @media (max-height: 680px) {
+      #ai-chutti-stage .bku-doll-svg { width: 88px; height: 88px; }
+    }
   </style>
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=90"></script>
+  <script src="firebase-backend.js?v=91"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -728,7 +821,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
             </p>
           </div>
         </div>
@@ -1252,7 +1345,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
             </p>
           </div>
         </div>
@@ -8077,7 +8170,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 90;
+    const BKU_APP_VERSION = 91;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8692,7 +8785,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v90</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v91</span>
             </p>
           </div>
         </div>
@@ -8953,7 +9046,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v90</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
             </p>
           </div>
         </div>
@@ -9604,9 +9697,68 @@
     </div>
   </div>
 
-  <!-- BRINDAVAN'S AI CHUTTI POP-UP MODAL (v88) -->
-  <div id="ai-chutti-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-3 sm:p-4">
-    <div class="w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-300/70 bg-white">
+  <!-- BRINDAVAN'S AI CHUTTI POP-UP MODAL (v91 — Big Talking Doll Stage) -->
+  <div id="ai-chutti-modal" class="fixed inset-0 z-[70] hidden flex-col items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4 gap-2">
+    <!-- BIG TALKING AI CHUTTI DOLL STAGE (Visible after Share Code unlock!) -->
+    <div id="ai-chutti-stage" class="hidden flex-col items-center justify-center shrink-0 select-none pointer-events-none relative">
+      <div class="relative flex items-center justify-center">
+        <span class="bku-doll-ring absolute w-24 h-24 rounded-full border-2 border-cyan-300"></span>
+        <svg class="bku-doll-svg w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 120 116" fill="none" aria-hidden="true">
+          <!-- Glowing Antenna -->
+          <line x1="60" y1="10" x2="60" y2="26" stroke="#67e8f9" stroke-width="5" stroke-linecap="round"/>
+          <circle class="bku-doll-antenna-dot" cx="60" cy="9" r="6" fill="#34d399"/>
+          <!-- Side Headphones / Ears -->
+          <rect x="8" y="45" width="12" height="24" rx="6" fill="#0ea5e9" stroke="#bae6fd" stroke-width="2"/>
+          <rect x="100" y="45" width="12" height="24" rx="6" fill="#0ea5e9" stroke="#bae6fd" stroke-width="2"/>
+          <!-- Waving Right Hand -->
+          <g class="bku-doll-hand-r">
+            <rect x="97" y="72" width="13" height="26" rx="6.5" fill="url(#bkuDollBody)" stroke="#a5f3fc" stroke-width="2"/>
+            <circle cx="103.5" cy="99" r="6" fill="#34d399"/>
+          </g>
+          <!-- Mini Left Arm -->
+          <rect x="10" y="76" width="12" height="22" rx="6" fill="url(#bkuDollBody)" stroke="#a5f3fc" stroke-width="2"/>
+          <!-- Round Doll Head -->
+          <rect x="18" y="25" width="84" height="62" rx="28" fill="url(#bkuDollHead)" stroke="#bae6fd" stroke-width="3.5"/>
+          <!-- Soft Forehead Shine -->
+          <path d="M36 33 Q60 27 84 33" stroke="white" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <!-- Dark Visor Face Screen -->
+          <rect x="27" y="38" width="66" height="40" rx="18" fill="#0f172a"/>
+          <!-- Cute Rosy Cheeks -->
+          <ellipse cx="36" cy="62" rx="5.5" ry="3.2" fill="#fb7185" fill-opacity="0.55"/>
+          <ellipse cx="84" cy="62" rx="5.5" ry="3.2" fill="#fb7185" fill-opacity="0.55"/>
+          <!-- Big Blinking AI Eyes -->
+          <ellipse class="bku-chutti-eye bku-doll-eye" cx="44" cy="52" rx="7.2" ry="8.5" fill="#22d3ee"/>
+          <ellipse class="bku-chutti-eye bku-doll-eye" cx="76" cy="52" rx="7.2" ry="8.5" fill="#22d3ee"/>
+          <!-- Eye Sparkle Dots -->
+          <circle cx="46.5" cy="48.5" r="2.3" fill="white" fill-opacity="0.9"/>
+          <circle cx="78.5" cy="48.5" r="2.3" fill="white" fill-opacity="0.9"/>
+          <!-- Warm Big Smile (Idle / Listening) -->
+          <path class="bku-doll-mouth-smile" d="M48 66 Q60 76 72 66" stroke="#67e8f9" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+          <!-- Animated Talking Lip Mouth (Speaking State!) -->
+          <g class="bku-doll-mouth-open">
+            <ellipse cx="60" cy="67" rx="11" ry="7" fill="#fb7185" stroke="#fde047" stroke-width="1.6"/>
+            <path d="M53 68 Q60 72 67 68" stroke="#be123c" stroke-width="2" stroke-linecap="round" fill="none"/>
+          </g>
+          <!-- Mini Torso Collar -->
+          <rect x="34" y="88" width="52" height="20" rx="10" fill="url(#bkuDollBody)" stroke="#a5f3fc" stroke-width="2.5"/>
+          <circle cx="60" cy="98" r="4.5" fill="#34d399"/>
+          <defs>
+            <linearGradient id="bkuDollHead" x1="18" y1="25" x2="102" y2="87" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#0284c7"/>
+              <stop offset="1" stop-color="#0d9488"/>
+            </linearGradient>
+            <linearGradient id="bkuDollBody" x1="34" y1="88" x2="86" y2="108" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#0369a1"/>
+              <stop offset="1" stop-color="#0f766e"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <span id="ai-chutti-doll-badge" class="-mt-1 px-3 py-0.5 rounded-full bg-slate-900/85 border border-cyan-300/60 text-[11px] font-extrabold text-cyan-200 shadow-lg">
+        Hi! I&apos;m Chutti &#128522;
+      </span>
+    </div>
+    <div class="w-full max-w-lg max-h-[72vh] flex flex-col rounded-3xl overflow-hidden shadow-2xl border-2 border-cyan-300/70 bg-white">
       <!-- Header -->
       <div class="bg-gradient-to-r from-slate-900 via-sky-900 to-teal-800 px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -12357,11 +12509,36 @@
       const avatar = document.getElementById('ai-chutti-avatar');
       const statusTxt = document.getElementById('ai-chutti-status-txt');
 
+      const stageEl = document.getElementById('ai-chutti-stage');
+      const dollBadge = document.getElementById('ai-chutti-doll-badge');
+      let speakTimer = null;
+      let currentAvatarMode = 'idle';
+
       function setAvatarState(mode) {
-        if (!avatar) return;
-        avatar.classList.remove('bku-chutti-listening', 'bku-chutti-thinking');
-        if (mode === 'listening') avatar.classList.add('bku-chutti-listening');
-        if (mode === 'thinking') avatar.classList.add('bku-chutti-thinking');
+        currentAvatarMode = mode || 'idle';
+        if (avatar) {
+          avatar.classList.remove('bku-chutti-listening', 'bku-chutti-thinking');
+          if (mode === 'listening') avatar.classList.add('bku-chutti-listening');
+          if (mode === 'thinking') avatar.classList.add('bku-chutti-thinking');
+        }
+        if (stageEl) {
+          stageEl.classList.remove('doll-listening', 'doll-thinking', 'doll-speaking');
+          if (mode === 'listening') stageEl.classList.add('doll-listening');
+          if (mode === 'thinking') stageEl.classList.add('doll-thinking');
+          if (mode === 'speaking') stageEl.classList.add('doll-speaking');
+        }
+        if (dollBadge) {
+          if (mode === 'listening') dollBadge.textContent = 'Listening... 🎤';
+          else if (mode === 'thinking') dollBadge.textContent = 'Thinking... ✨';
+          else if (mode === 'speaking') dollBadge.textContent = 'Speaking... 🗣️';
+          else dollBadge.textContent = "Hi! I'm Chutti 😊";
+        }
+      }
+
+      function pulseSpeakingLips(durationMs) {
+        if (speakTimer) clearTimeout(speakTimer);
+        setAvatarState('speaking');
+        speakTimer = setTimeout(() => { setAvatarState('idle'); }, durationMs || 2200);
       }
 
       function todayIso() {
@@ -12370,14 +12547,27 @@
       }
 
       function speakText(txt) {
-        if (!st.ttsOn || !('speechSynthesis' in window)) return;
+        if (!st.ttsOn || !('speechSynthesis' in window)) {
+          // Even when muted, show cute speaking lip action for 2.2s!
+          pulseSpeakingLips(2200);
+          return;
+        }
         try {
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(String(txt || '').slice(0, 260));
           u.lang = /[஀-௿]/.test(txt) ? 'ta-IN' : 'en-IN';
           u.rate = 1.02;
+          setAvatarState('speaking');
+          u.onstart = () => setAvatarState('speaking');
+          u.onend = () => { if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; } setAvatarState('idle'); };
+          u.onerror = () => { if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; } setAvatarState('idle'); };
           window.speechSynthesis.speak(u);
-        } catch (_) {}
+          // Safety fallback in case mobile browser doesn't fire onend
+          if (speakTimer) clearTimeout(speakTimer);
+          speakTimer = setTimeout(() => setAvatarState('idle'), 9000);
+        } catch (_) {
+          pulseSpeakingLips(2000);
+        }
       }
 
       function addBubble(sender, htmlBody, plainForSpeak) {
@@ -12672,7 +12862,7 @@
         } catch (err) {
           addBubble('bot', `<p class="text-xs font-bold text-rose-600">${escapeHtml(err.message || 'Error fetching data.')}</p>`);
         } finally {
-          setAvatarState('idle');
+          if (currentAvatarMode === 'thinking') setAvatarState('idle');
           if (statusTxt) statusTxt.textContent = 'Temporary only (0 KB saved) • Auto-clears on close';
         }
       }
@@ -12689,6 +12879,7 @@
           sessionStorage.setItem(SKEY, st.code);
           if (gate) gate.classList.add('hidden');
           if (chatPane) chatPane.classList.remove('hidden');
+          if (stageEl) { stageEl.classList.remove('hidden'); stageEl.classList.add('flex'); }
           if (lockBtn) lockBtn.classList.remove('hidden');
           document.getElementById('ai-chutti-clear-btn')?.classList.remove('hidden');
           if (modePill) {
@@ -12726,12 +12917,14 @@
         } else if (st.code && st.meta) {
           if (gate) gate.classList.add('hidden');
           if (chatPane) chatPane.classList.remove('hidden');
+          if (stageEl) { stageEl.classList.remove('hidden'); stageEl.classList.add('flex'); }
           if (lockBtn) lockBtn.classList.remove('hidden');
           document.getElementById('ai-chutti-clear-btn')?.classList.remove('hidden');
           showWelcomeIfEmpty();
         } else {
           if (gate) gate.classList.remove('hidden');
           if (chatPane) chatPane.classList.add('hidden');
+          if (stageEl) { stageEl.classList.add('hidden'); stageEl.classList.remove('flex'); }
           if (lockBtn) lockBtn.classList.add('hidden');
         }
       }
@@ -12741,6 +12934,8 @@
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         clearTempChat();
+        if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+        setAvatarState('idle');
         if (st.recognition && st.listening) {
           try { st.recognition.stop(); } catch (_) {}
         }
@@ -12762,7 +12957,10 @@
         sessionStorage.removeItem(SKEY);
         if (gate) gate.classList.remove('hidden');
         if (chatPane) chatPane.classList.add('hidden');
+          if (stageEl) { stageEl.classList.add('hidden'); stageEl.classList.remove('flex'); }
         clearTempChat();
+        if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+        setAvatarState('idle');
         lockBtn.classList.add('hidden');
         document.getElementById('ai-chutti-clear-btn')?.classList.add('hidden');
         if (modePill) modePill.textContent = 'Locked • Teachers Share Code';
@@ -12772,6 +12970,8 @@
 
       document.getElementById('ai-chutti-clear-btn')?.addEventListener('click', () => {
         clearTempChat();
+        if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+        setAvatarState('idle');
         showWelcomeIfEmpty();
         showToast('Temporary chat cleared!');
       });
