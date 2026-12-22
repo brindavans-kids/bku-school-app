@@ -136,14 +136,14 @@
     .tab-panel:not(.hidden),
     .mk-tab-panel:not(.hidden),
     .stk-tab-panel:not(.hidden) {
-      animation: bkuTabSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: bkuTabSlideUp 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     }
 
     /* 5. Cards: Rich Staggered Reveal (320ms) + Soft Hover Lift (Desktop only) */
     .tab-panel:not(.hidden) > .glass-card,
     .mk-tab-panel:not(.hidden) > .glass-card,
     .stk-tab-panel:not(.hidden) > .glass-card {
-      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
     }
     .tab-panel:not(.hidden) > .glass-card:nth-child(2),
     .mk-tab-panel:not(.hidden) > .glass-card:nth-child(2),
@@ -160,7 +160,7 @@
 
     /* Personal Assist: animate container once on portal entry (prevents sibling re-bounce on accordion toggle) */
     #pa-view:not(.hidden) #pa-categories-container {
-      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+      animation: bkuCardReveal 320ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
     }
 
     @media (hover: hover) {
@@ -1915,7 +1915,7 @@
         </div>
 
         <!-- Floating Excel Autofill Dropdown (repositioned dynamically under active cell) -->
-        <div id="mk-grid-autocomplete" class="hidden fixed z-50 bg-white border-2 border-violet-400 rounded-xl shadow-2xl max-h-56 overflow-y-auto min-w-[180px] py-1"></div>
+        <div id="mk-grid-autocomplete" class="hidden fixed z-[60] bg-white border-2 border-violet-400 rounded-xl shadow-2xl max-h-56 overflow-y-auto min-w-[180px] py-1"></div>
 
         <!-- V76: WINGS & EXAM RULES SETUP (PHASE 1 — ADMIN ONLY) -->
         <div id="mk-wings-rules-section" class="glass-card rounded-2xl border-2 border-indigo-300 shadow-lg p-5 space-y-5 mt-4">
@@ -5631,6 +5631,10 @@
     function openMkGridAutocomplete(inp) {
       const box = document.getElementById('mk-grid-autocomplete');
       if (!box) return;
+      // V92 fix: always mount autocomplete directly under <body> so ancestor transform/backdrop-filter never offsets position:fixed!
+      if (box.parentElement !== document.body) {
+        document.body.appendChild(box);
+      }
       mkGridState.activeInput = inp;
       const q = inp.value.trim().toLowerCase();
       const tr = inp.closest('tr');
@@ -5670,15 +5674,18 @@
       }
 
       const rect = inp.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      box.style.width = Math.max(rect.width, 190) + 'px';
-      box.style.left = Math.min(rect.left, window.innerWidth - Math.max(rect.width, 190) - 8) + 'px';
-      if (spaceBelow < 180 && rect.top > 200) {
-        box.style.top = (rect.top - Math.min(220, box.scrollHeight || 180) - 4) + 'px';
-      } else {
-        box.style.top = (rect.bottom + 2) + 'px';
-      }
+      const boxW = Math.max(rect.width, 190);
+      box.style.width = boxW + 'px';
+      box.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - boxW - 8)) + 'px';
+      // Unhide first so scrollHeight/offsetHeight measures exact dropdown height
       box.classList.remove('hidden');
+      const boxH = Math.min(224, box.offsetHeight || box.scrollHeight || 180);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < boxH + 8 && rect.top > boxH + 12) {
+        box.style.top = Math.max(8, rect.top - boxH - 4) + 'px';
+      } else {
+        box.style.top = Math.max(8, Math.min(rect.bottom + 2, window.innerHeight - boxH - 8)) + 'px';
+      }
 
       box.querySelectorAll('.mk-ac-opt').forEach((opt) => {
         opt.addEventListener('mousedown', (ev) => {
@@ -7124,6 +7131,17 @@
         }
       }
     });
+    // V92 fix: keep autocomplete anchored by closing on scroll/resize (ignore scroll inside dropdown itself)
+    window.addEventListener('scroll', (ev) => {
+      const box = document.getElementById('mk-grid-autocomplete');
+      if (!box || box.classList.contains('hidden')) return;
+      if (ev.target && ev.target.closest && ev.target.closest('#mk-grid-autocomplete')) return;
+      closeMkGridAutocomplete();
+    }, true);
+    window.addEventListener('resize', () => {
+      closeMkGridAutocomplete();
+    });
+
 
     // Teacher Self-Service Listeners (v18)
     document.getElementById('mk-ts-class-select').addEventListener('change', (e) => {
