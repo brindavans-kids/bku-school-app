@@ -1,5 +1,5 @@
 {
-  "version": 93,
-  "label": "v93",
-  "notes": "v93: Fixed Senior Rules auth.token -> auth.username so Load/Save/Students work + fixed Excel Grid autocomplete position:fixed + auto PWA update"
+  "version": 94,
+  "label": "v94",
+  "notes": "v94: Group-wise separate Rank, Max Total (e.g. Science 1000 / Commerce 800), Pass/Fail/Avg banners in Consolidated Class Sheet"
 }

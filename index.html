@@ -337,7 +337,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=93"></script>
+  <script src="firebase-backend.js?v=94"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -821,7 +821,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v94</span>
             </p>
           </div>
         </div>
@@ -1345,7 +1345,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v94</span>
             </p>
           </div>
         </div>
@@ -2111,7 +2111,7 @@
         <div id="mk-senior-rules-card" class="glass-card rounded-2xl border-2 border-amber-300 shadow-md p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 class="text-base font-extrabold text-amber-950 flex items-center gap-2">&#127891; Senior Rules: Merged Electives &amp; Student Groups (v93)</h2>
+              <h2 class="text-base font-extrabold text-amber-950 flex items-center gap-2">&#127891; Senior Rules: Merged Electives &amp; Student Groups (v94)</h2>
               <p class="text-xs text-slate-600 mt-0.5">Teachers enter elective marks separately (e.g. Comp &amp; PE); Consolidated Sheet merges them into <strong>VI-SUBJECT</strong> and groups <strong>Commerce / Computer / Humanities</strong> students below Main.</p>
             </div>
             <button id="mk-sr-reload-btn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold transition">
@@ -7383,26 +7383,64 @@
         };
       });
 
-      const ranked = newStudents
-        .filter((x) => x.result === 'PASS' && x.total_obtained !== '')
-        .sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
-      let curRank = 0, lastScore = null;
-      ranked.forEach((r, idx) => {
-        if (lastScore === null || Number(r.total_obtained) < lastScore) { curRank = idx + 1; lastScore = Number(r.total_obtained); }
-        r.rank = curRank;
+      // V94 fix: preserve group-wise separate ranking & recompute group_summary when columns are customized
+      const cGroupCounts = {};
+      newStudents.forEach((st) => {
+        const g = st.group || 'Main';
+        cGroupCounts[g] = (cGroupCounts[g] || 0) + 1;
       });
+      const cHasMulti = Object.keys(cGroupCounts).some((k) => k.toLowerCase() !== 'main');
+      if (cHasMulti) {
+        Object.keys(cGroupCounts).forEach((grpName) => {
+          const gRanked = newStudents
+            .filter((x) => (x.group || 'Main') === grpName && x.result === 'PASS' && x.total_obtained !== '')
+            .sort((a, b) => Number(b.percentage) - Number(a.percentage) || Number(b.total_obtained) - Number(a.total_obtained));
+          let gRank = 0, gLast = null;
+          gRanked.forEach((r, idx) => {
+            const k = Number(r.percentage);
+            if (gLast === null || k < gLast) { gRank = idx + 1; gLast = k; }
+            r.rank = gRank;
+          });
+        });
+      } else {
+        const ranked = newStudents
+          .filter((x) => x.result === 'PASS' && x.total_obtained !== '')
+          .sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
+        let curRank = 0, lastScore = null;
+        ranked.forEach((r, idx) => {
+          if (lastScore === null || Number(r.total_obtained) < lastScore) { curRank = idx + 1; lastScore = Number(r.total_obtained); }
+          r.rank = curRank;
+        });
+      }
 
       let passed = 0, failed = 0, pctSum = 0, pctCnt = 0;
+      const cGroupSummary = {};
       newStudents.forEach((st) => {
         if (st.result === 'PASS') passed++;
         else if (st.result === 'FAIL') failed++;
         if (st.percentage !== '') { pctSum += Number(st.percentage); pctCnt++; }
+        const g = st.group || 'Main';
+        if (!cGroupSummary[g]) cGroupSummary[g] = { count: 0, passed: 0, failed: 0, pctSum: 0, pctCnt: 0, max_total: 0 };
+        cGroupSummary[g].count++;
+        if (st.result === 'PASS') cGroupSummary[g].passed++;
+        else if (st.result === 'FAIL') cGroupSummary[g].failed++;
+        if (st.percentage !== '') { cGroupSummary[g].pctSum += Number(st.percentage); cGroupSummary[g].pctCnt++; }
+        if (Number(st.total_max) > cGroupSummary[g].max_total) cGroupSummary[g].max_total = Number(st.total_max);
+      });
+      Object.keys(cGroupSummary).forEach((g) => {
+        const gs = cGroupSummary[g];
+        gs.avg_percentage = gs.pctCnt ? Math.round((gs.pctSum / gs.pctCnt) * 10) / 10 : 0;
+        delete gs.pctSum;
+        delete gs.pctCnt;
       });
 
       return {
         ...rawData,
         subjects: filteredSubs,
         students: newStudents,
+        group_counts: cGroupCounts,
+        group_summary: cGroupSummary,
+        has_groups: cHasMulti,
         summary: {
           total_students: newStudents.length,
           passed: passed,
@@ -7420,7 +7458,7 @@
       const toppers = students
         .filter((st) => st.result === 'PASS' && st.total_obtained !== '')
         .slice()
-        .sort((a, b) => (Number(b.total_obtained) - Number(a.total_obtained)) || (Number(b.percentage) - Number(a.percentage)))
+        .sort((a, b) => (data && data.has_groups ? ((Number(b.percentage) - Number(a.percentage)) || (Number(b.total_obtained) - Number(a.total_obtained))) : ((Number(b.total_obtained) - Number(a.total_obtained)) || (Number(b.percentage) - Number(a.percentage)))))
         .slice(0, 3);
 
       // 2. Subject-wise Failures Name List
@@ -7478,7 +7516,10 @@
       const grandMax = subs.reduce((acc, s) => acc + ((s.grade_only || isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 0 : (Number(s.total_max) || data.exam.max_marks)), 0);
       sumBar.classList.remove('hidden');
       document.getElementById('mk-cs-sum-ct').textContent = `Class Teacher: ${data.class_teacher_name}`;
-      document.getElementById('mk-cs-sum-total').textContent = `Students: ${data.summary.total_students}`;
+      const grpKeys = Object.keys(data.group_counts || {});
+      const hasMultiGrp = grpKeys.some((k) => k.toLowerCase() !== 'main');
+      const grpTxt = hasMultiGrp ? ` (${grpKeys.map((k) => `${k === 'Main' ? 'Main/Sci' : k}: ${data.group_counts[k]}`).join(', ')})` : '';
+      document.getElementById('mk-cs-sum-total').textContent = `Students: ${data.summary.total_students}${grpTxt}`;
       document.getElementById('mk-cs-sum-pass').textContent = `Pass: ${data.summary.passed}`;
       document.getElementById('mk-cs-sum-fail').textContent = `Fail: ${data.summary.failed}`;
       document.getElementById('mk-cs-sum-avg').textContent = `Class Avg: ${data.summary.avg_percentage}%`;
@@ -7504,7 +7545,7 @@
           <th rowspan="2" class="px-2.5 py-2 font-bold whitespace-nowrap border-r border-violet-300">Roll</th>
           <th rowspan="2" class="px-2.5 py-2 font-bold whitespace-nowrap border-r border-violet-300">Student Name</th>
           ${topSubCols}
-          <th rowspan="2" class="px-2.5 py-2 font-extrabold text-center whitespace-nowrap border-r border-violet-300 bg-indigo-100/80">Grand Total<div class="text-[10px] font-bold text-indigo-800 normal-case">Out of ${grandMax}</div></th>
+          <th rowspan="2" class="px-2.5 py-2 font-extrabold text-center whitespace-nowrap border-r border-violet-300 bg-indigo-100/80">Grand Total<div class="text-[10px] font-bold text-indigo-800 normal-case">${hasMultiGrp ? 'Per-Group Max' : `Out of ${grandMax}`}</div></th>
           <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap border-r border-violet-200 bg-indigo-100/70">%</th>
           <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap border-r border-violet-200 bg-indigo-100/70">Grade</th>
           <th rowspan="2" class="px-2 py-2 font-bold text-center whitespace-nowrap bg-emerald-100/80">Attendance<div class="text-[10px] font-bold text-emerald-800 normal-case">(e.g. 85/90)</div></th>
@@ -7523,12 +7564,21 @@
       body.innerHTML = data.students.map((st, idx) => {
         const curGroup = String(st.group || 'Main').trim() || 'Main';
         let dividerRow = '';
-        if (idx > 0 && curGroup.toLowerCase() !== prevGroup.toLowerCase() && curGroup.toLowerCase() !== 'main') {
-          const gCnt = groupCounts[curGroup] || data.students.filter((x) => (String(x.group || 'Main').trim().toLowerCase()) === curGroup.toLowerCase()).length;
-          dividerRow = `<tr class="bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 border-y-2 border-amber-400"><td colspan="${totalColsCount}" class="px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-950 uppercase tracking-wide">&#127891; ${escapeHtml(curGroup)} Group (${gCnt} ${gCnt === 1 ? 'Student' : 'Students'})</td></tr>`;
-        } else if (idx === 0 && curGroup.toLowerCase() !== 'main') {
-          const gCnt = groupCounts[curGroup] || data.students.filter((x) => (String(x.group || 'Main').trim().toLowerCase()) === curGroup.toLowerCase()).length;
-          dividerRow = `<tr class="bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 border-y-2 border-amber-400"><td colspan="${totalColsCount}" class="px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-950 uppercase tracking-wide">&#127891; ${escapeHtml(curGroup)} Group (${gCnt} ${gCnt === 1 ? 'Student' : 'Students'})</td></tr>`;
+        const isGroupBoundary = hasMultiGrp && (idx === 0 || curGroup.toLowerCase() !== prevGroup.toLowerCase());
+        if (isGroupBoundary) {
+          const gSum = (data.group_summary && data.group_summary[curGroup]) || {};
+          const gCnt = gSum.count || groupCounts[curGroup] || data.students.filter((x) => (String(x.group || 'Main').trim().toLowerCase()) === curGroup.toLowerCase()).length;
+          const gPass = gSum.passed || 0;
+          const gFail = gSum.failed || 0;
+          const gAvg = gSum.avg_percentage || 0;
+          const gMax = gSum.max_total || '';
+          const gLabel = curGroup.toLowerCase() === 'main' ? 'MAIN / SCIENCE GROUP' : `${curGroup.toUpperCase()} GROUP`;
+          const isMain = curGroup.toLowerCase() === 'main';
+          const bgCls = isMain
+            ? 'bg-gradient-to-r from-indigo-100 via-violet-100 to-indigo-100 border-y-2 border-indigo-400 text-indigo-950'
+            : 'bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 border-y-2 border-amber-400 text-amber-950';
+          const maxPill = gMax ? ` &bull; Max: ${gMax}` : '';
+          dividerRow = `<tr class="${bgCls}"><td colspan="${totalColsCount}" class="px-3 py-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide">&#127891; ${escapeHtml(gLabel)} (${gCnt} ${gCnt === 1 ? 'Student' : 'Students'})${maxPill} &bull; Pass: ${gPass} &bull; Fail: ${gFail} &bull; Avg: ${gAvg}% <span class="ml-1 text-[10px] font-bold normal-case opacity-80">(Separate Rank)</span></td></tr>`;
         }
         prevGroup = curGroup;
         const subTds = subs.map((s) => {
@@ -7559,7 +7609,7 @@
             ${subTds}
             <td class="px-2.5 py-2 text-center font-extrabold text-indigo-950 border-r border-violet-200 bg-indigo-50/40">${st.total_obtained !== '' ? `${st.total_obtained} / ${st.total_max}` : '-'}</td>
             <td class="px-2 py-2 text-center font-bold text-indigo-900 border-r border-violet-100 bg-indigo-50/40">${st.percentage !== '' ? `${st.percentage}%` : '-'}</td>
-            <td class="px-2 py-2 text-center font-extrabold border-r border-violet-100 ${gradeCls}">${escapeHtml(st.overall_grade || '-')}</td>
+            <td class="px-2 py-2 text-center font-extrabold border-r border-violet-100 ${gradeCls}">${escapeHtml(st.overall_grade || '-')}${hasMultiGrp && st.rank && st.rank !== '-' ? `<div class="text-[9px] font-bold text-indigo-700 leading-tight mt-0.5">Rank #${escapeHtml(st.rank)}</div>` : ''}</td>
             <td class="px-1.5 py-1.5 text-center bg-emerald-50/40">
               <input type="text" data-att-sid="${escapeHtml(st.id)}" value="${escapeHtml(attVal)}" placeholder="85/90" class="mk-cs-att-input w-20 text-center rounded-lg border border-emerald-300 bg-white px-1.5 py-1 text-xs font-bold text-emerald-950 focus:border-emerald-600 focus:outline-none" />
             </td>
@@ -8354,7 +8404,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 93;
+    const BKU_APP_VERSION = 94;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8969,7 +9019,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v93</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v94</span>
             </p>
           </div>
         </div>
@@ -9230,7 +9280,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v94</span>
             </p>
           </div>
         </div>

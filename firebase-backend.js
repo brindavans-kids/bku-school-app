@@ -2026,17 +2026,48 @@
         groupCounts[g] = (groupCounts[g] || 0) + 1;
       });
 
-      const ranked = rowsOut.filter((r) => r.result === 'PASS' && r.total_obtained !== '').sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
-      let curRank = 0, lastScore = null;
-      ranked.forEach((r, idx) => {
-        if (lastScore === null || Number(r.total_obtained) < lastScore) { curRank = idx + 1; lastScore = Number(r.total_obtained); }
-        r.rank = curRank;
-      });
+      // V94: Group-wise Ranking (e.g. Science /1000 ranked separately from Commerce /800)
+      const hasMultiGroup = Object.keys(groupCounts).some((k) => k.toLowerCase() !== 'main');
+      if (hasMultiGroup) {
+        const distinctGroups = Object.keys(groupCounts);
+        distinctGroups.forEach((grpName) => {
+          const gRanked = rowsOut
+            .filter((r) => (r.group || 'Main') === grpName && r.result === 'PASS' && r.total_obtained !== '')
+            .sort((a, b) => Number(b.percentage) - Number(a.percentage) || Number(b.total_obtained) - Number(a.total_obtained));
+          let gRank = 0, gLast = null;
+          gRanked.forEach((r, idx) => {
+            const scoreKey = Number(r.percentage);
+            if (gLast === null || scoreKey < gLast) { gRank = idx + 1; gLast = scoreKey; }
+            r.rank = gRank;
+          });
+        });
+      } else {
+        const ranked = rowsOut.filter((r) => r.result === 'PASS' && r.total_obtained !== '').sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
+        let curRank = 0, lastScore = null;
+        ranked.forEach((r, idx) => {
+          if (lastScore === null || Number(r.total_obtained) < lastScore) { curRank = idx + 1; lastScore = Number(r.total_obtained); }
+          r.rank = curRank;
+        });
+      }
 
       let passed = 0, failed = 0, pctSum = 0, pctCnt = 0;
+      const groupSummary = {};
       rowsOut.forEach((r) => {
         if (r.result === 'PASS') passed++; else if (r.result === 'FAIL') failed++;
         if (r.percentage !== '') { pctSum += Number(r.percentage); pctCnt++; }
+        const g = r.group || 'Main';
+        if (!groupSummary[g]) groupSummary[g] = { count: 0, passed: 0, failed: 0, pctSum: 0, pctCnt: 0, max_total: 0 };
+        groupSummary[g].count++;
+        if (r.result === 'PASS') groupSummary[g].passed++;
+        else if (r.result === 'FAIL') groupSummary[g].failed++;
+        if (r.percentage !== '') { groupSummary[g].pctSum += Number(r.percentage); groupSummary[g].pctCnt++; }
+        if (Number(r.total_max) > groupSummary[g].max_total) groupSummary[g].max_total = Number(r.total_max);
+      });
+      Object.keys(groupSummary).forEach((g) => {
+        const gs = groupSummary[g];
+        gs.avg_percentage = gs.pctCnt ? Math.round((gs.pctSum / gs.pctCnt) * 10) / 10 : 0;
+        delete gs.pctSum;
+        delete gs.pctCnt;
       });
 
       return {
@@ -2048,7 +2079,8 @@
         class_teacher_name: ctRec ? ctRec.teacher_name : 'Not Assigned',
         subjects: displaySubjects,
         group_counts: groupCounts,
-        has_groups: Object.keys(groupCounts).some((k) => k.toLowerCase() !== 'main'),
+        group_summary: groupSummary,
+        has_groups: hasMultiGroup,
         students: rowsOut,
         summary: {
           total_students: rowsOut.length, passed, failed,
