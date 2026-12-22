@@ -337,7 +337,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=92"></script>
+  <script src="firebase-backend.js?v=93"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -821,7 +821,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
             </p>
           </div>
         </div>
@@ -1345,7 +1345,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
             </p>
           </div>
         </div>
@@ -2111,7 +2111,7 @@
         <div id="mk-senior-rules-card" class="glass-card rounded-2xl border-2 border-amber-300 shadow-md p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 class="text-base font-extrabold text-amber-950 flex items-center gap-2">&#127891; Senior Rules: Merged Electives &amp; Student Groups (v92)</h2>
+              <h2 class="text-base font-extrabold text-amber-950 flex items-center gap-2">&#127891; Senior Rules: Merged Electives &amp; Student Groups (v93)</h2>
               <p class="text-xs text-slate-600 mt-0.5">Teachers enter elective marks separately (e.g. Comp &amp; PE); Consolidated Sheet merges them into <strong>VI-SUBJECT</strong> and groups <strong>Commerce / Computer / Humanities</strong> students below Main.</p>
             </div>
             <button id="mk-sr-reload-btn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold transition">
@@ -8354,7 +8354,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 92;
+    const BKU_APP_VERSION = 93;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8969,7 +8969,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v92</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v93</span>
             </p>
           </div>
         </div>
@@ -9230,7 +9230,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v93</span>
             </p>
           </div>
         </div>
@@ -13372,7 +13372,7 @@
 
       async function loadSeniorRules(silent) {
         const auth = getAuth();
-        if (!auth || !auth.token) {
+        if (!auth || !auth.username) {
           if (!silent) toast('Sign in to Marksheet Admin first.', 'error');
           return;
         }
@@ -13391,7 +13391,7 @@
 
       async function saveSeniorRules(kind) {
         const auth = getAuth();
-        if (!auth || !auth.token) { toast('Sign in to Marksheet Admin first.', 'error'); return; }
+        if (!auth || !auth.username) { toast('Sign in to Marksheet Admin first.', 'error'); return; }
         const payload = kind === 'groups'
           ? { student_groups: srState.student_groups }
           : { merged_subjects: srState.merged_subjects };
@@ -13409,7 +13409,7 @@
         const cid = document.getElementById('mk-sr-grp-class')?.value || '';
         const box = document.getElementById('mk-sr-grp-students');
         if (!cid) { toast('Select a Class first.', 'error'); return; }
-        if (!auth || !auth.token) return;
+        if (!auth || !auth.username) return;
         if (box) box.innerHTML = '<div class="p-3 text-slate-500 text-center">Loading students...</div>';
         try {
           const res = await runGas('apiMarksheetGetClassStudents', auth, cid);
