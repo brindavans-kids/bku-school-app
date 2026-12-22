@@ -3,7 +3,7 @@
  * Network-First strategy: Users always get the latest GitHub update immediately,
  * while enabling Android/iOS Home Screen installation ("Install App").
  */
-const CACHE_NAME = 'bku-school-app-v91';
+const CACHE_NAME = 'bku-school-app-v92';
 const SHELL_ASSETS = [
   './',
   './index.html',

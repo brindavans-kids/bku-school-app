@@ -217,7 +217,9 @@
         teacher_subjects: Array.isArray(d.teacher_subjects) ? d.teacher_subjects : [],
         class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers : [],
         subject_unlocks: Array.isArray(d.subject_unlocks) ? d.subject_unlocks : [],
-        wing_config: (d.wing_config && typeof d.wing_config === 'object') ? d.wing_config : null
+        wing_config: (d.wing_config && typeof d.wing_config === 'object') ? d.wing_config : null,
+        merged_subjects: Array.isArray(d.merged_subjects) ? d.merged_subjects : [],
+        student_groups: (d.student_groups && typeof d.student_groups === 'object') ? d.student_groups : {}
       };
     }
     const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [], wing_config: null };
@@ -1333,6 +1335,74 @@
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
+    
+    // ===== V92: Senior Rules (Merged Elective Subjects like VI-SUBJECT + Student Department Groups) =====
+    async apiMarksheetGetSeniorRules(auth) {
+      const { user, settings } = await requireMkAuth(auth, 'setup');
+      const curYear = resolveYear(settings, auth.year_id);
+      const meta = await getYearMeta(curYear.year_id);
+      return {
+        ok: true,
+        academic_year: curYear.year_label,
+        year_id: curYear.year_id,
+        merged_subjects: meta.merged_subjects || [],
+        student_groups: meta.student_groups || {},
+        classes: (meta.classes || []).map((c) => ({ id: c.id, class_name: c.class_name, section_name: c.section_name })),
+        subjects: (meta.subjects || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map((s) => ({ id: s.id, name: s.name }))
+      };
+    },
+
+    async apiMarksheetSaveSeniorRules(auth, payload) {
+      const { user, settings } = await requireMkAuth(auth, 'setup');
+      const curYear = resolveYear(settings, auth.year_id);
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const ref = getDb().collection('bku_years').doc(String(curYear.year_id));
+      const updates = { updated_at: nowIso() };
+      if (Array.isArray(p.merged_subjects)) {
+        updates.merged_subjects = p.merged_subjects
+          .map((r) => ({
+            id: String((r && r.id) || ('ms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))).trim().slice(0, 60),
+            label: String((r && r.label) || '').trim().slice(0, 40),
+            source_subject_ids: Array.isArray(r && r.source_subject_ids)
+              ? Array.from(new Set(r.source_subject_ids.map((x) => String(x || '').trim()).filter(Boolean)))
+              : [],
+            class_ids: Array.isArray(r && r.class_ids)
+              ? Array.from(new Set(r.class_ids.map((x) => String(x || '').trim()).filter(Boolean)))
+              : []
+          }))
+          .filter((r) => r.label && r.source_subject_ids.length >= 1);
+      }
+      if (p.student_groups && typeof p.student_groups === 'object') {
+        const cleanGrp = {};
+        Object.keys(p.student_groups).forEach((sid) => {
+          const val = String(p.student_groups[sid] || '').trim().slice(0, 40);
+          if (sid && val && val.toLowerCase() !== 'main') cleanGrp[String(sid).trim()] = val;
+        });
+        updates.student_groups = cleanGrp;
+      }
+      await ref.set(updates, { merge: true });
+      return {
+        ok: true,
+        merged_subjects: updates.merged_subjects,
+        student_groups: updates.student_groups
+      };
+    },
+
+    async apiMarksheetGetClassStudents(auth, classId) {
+      const { user, settings } = await requireMkAuth(auth, 'setup');
+      const curYear = resolveYear(settings, auth.year_id);
+      const cid = String(classId || '').trim();
+      if (!cid) return { ok: true, students: [] };
+      const list = await getClassStudentsDoc(curYear.year_id, cid);
+      return {
+        ok: true,
+        students: list
+          .slice()
+          .sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }))
+          .map((s) => ({ id: s.id, roll_no: s.roll_no, name: s.name }))
+      };
+    },
+
     async apiMarksheetSaveWingConfig(auth, wingConfig) {
       const { user, settings, uDoc } = await requireMkAuth(auth, 'setup');
       const curYear = resolveYear(settings, auth.year_id);
@@ -1812,6 +1882,42 @@
         };
       });
 
+      // V92: Apply Merged Elective Subject Rules (e.g., VI-SUBJECT = Comp + PE)
+      const mergedRules = (meta.merged_subjects || []).filter((r) => {
+        if (!r || !r.label || !Array.isArray(r.source_subject_ids) || r.source_subject_ids.length < 1) return false;
+        if (Array.isArray(r.class_ids) && r.class_ids.length > 0 && !r.class_ids.includes(cid)) return false;
+        return true;
+      });
+      const hiddenSubIds = new Set();
+      const mergedByFirstId = {};
+      mergedRules.forEach((rule) => {
+        const matched = subjects.filter((s) => rule.source_subject_ids.includes(s.id) && !hiddenSubIds.has(s.id));
+        if (matched.length < 2) return; // V92 fix: only merge when 2+ source subjects exist in class
+        const first = matched[0];
+        const mId = `merged_${rule.id || String(rule.label).replace(/[^a-zA-Z0-9_]/g, '_')}`;
+        mergedByFirstId[first.id] = {
+          id: mId,
+          name: String(rule.label).trim(),
+          total_max: first.total_max,
+          pass_marks: first.pass_marks,
+          grade_only: false,
+          is_reading_only: false,
+          is_direct_no_total: false,
+          is_merged: true,
+          merged_source_ids: matched.map((m) => m.id),
+          merged_source_names: matched.map((m) => m.name),
+          components: []
+        };
+        matched.slice(1).forEach((m) => hiddenSubIds.add(m.id));
+      });
+      const displaySubjects = [];
+      subjects.forEach((s) => {
+        if (hiddenSubIds.has(s.id)) return;
+        if (mergedByFirstId[s.id]) displaySubjects.push(mergedByFirstId[s.id]);
+        else displaySubjects.push(s);
+      });
+
+      const studentGroupsMap = (meta.student_groups && typeof meta.student_groups === 'object') ? meta.student_groups : {};
       const clsStudents = (await getClassStudentsDoc(curYear.year_id, cid))
         .slice()
         .sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }));
@@ -1824,17 +1930,56 @@
       const rowsOut = clsStudents.map((st) => {
         const subjectMarks = {};
         let totObt = 0, totMax = 0, anyEnt = false, anyFail = false;
-        subjects.forEach((s) => {
-          const mDoc = docBySub[s.id];
-          const cell = (mDoc && mDoc.marks_map && mDoc.marks_map[st.id]) || { comp_values: null, marks: '', grade: '' };
-          let mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
-          let mvGrade = cell.grade || '';
-          if (mv !== '' && !['AB', 'NA', 'O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(mv.toUpperCase()) && !isNaN(Number(mv))) {
-            const roundedMv = Math.round(Number((Number(mv) + 1e-9).toFixed(6)));
-            mv = String(roundedMv);
-            mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
+        displaySubjects.forEach((s) => {
+          let cell = { comp_values: null, marks: '', grade: '' };
+          let mv = '';
+          let mvGrade = '';
+          let mergedSource = '';
+          if (s.is_merged && Array.isArray(s.merged_source_ids)) {
+            let bestNum = null;
+            let hasAb = false;
+            let hasNa = false;
+            s.merged_source_ids.forEach((srcId, idx) => {
+              const srcDoc = docBySub[srcId];
+              const srcCell = (srcDoc && srcDoc.marks_map && srcDoc.marks_map[st.id]) || null;
+              if (!srcCell) return;
+              const rawV = String(srcCell.marks !== undefined && srcCell.marks !== null ? srcCell.marks : '').trim();
+              if (rawV === '') return;
+              const rawUp = rawV.toUpperCase();
+              const srcName = (s.merged_source_names && s.merged_source_names[idx]) || srcId;
+              if (rawUp === 'NA') { hasNa = true; return; }
+              if (rawUp === 'AB') { hasAb = true; if (!mergedSource) mergedSource = srcName; return; }
+              const n = Number(rawV);
+              if (!isNaN(n)) {
+                const rn = Math.round(Number((n + 1e-9).toFixed(6)));
+                if (bestNum === null || rn > bestNum) {
+                  bestNum = rn;
+                  mergedSource = srcName;
+                }
+              }
+            });
+            if (bestNum !== null) {
+              mv = String(bestNum);
+              mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
+            } else if (hasAb) {
+              mv = 'AB';
+              mvGrade = 'F';
+            } else if (hasNa) {
+              mv = 'NA';
+              mvGrade = '';
+            }
+          } else {
+            const mDoc = docBySub[s.id];
+            cell = (mDoc && mDoc.marks_map && mDoc.marks_map[st.id]) || { comp_values: null, marks: '', grade: '' };
+            mv = String(cell.marks !== undefined && cell.marks !== null ? cell.marks : '').trim();
+            mvGrade = cell.grade || '';
+            if (mv !== '' && !['AB', 'NA', 'O', 'E', 'A', 'B', 'C', 'D', 'F'].includes(mv.toUpperCase()) && !isNaN(Number(mv))) {
+              const roundedMv = Math.round(Number((Number(mv) + 1e-9).toFixed(6)));
+              mv = String(roundedMv);
+              mvGrade = computeGrade(mv, s.total_max, s.pass_marks);
+            }
           }
-          subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade };
+          subjectMarks[s.id] = { comp_values: cell.comp_values || null, marks: mv, grade: mvGrade, merged_source: mergedSource };
           if (s.grade_only || s.is_reading_only || s.is_direct_no_total) return; // Grade-only & Reading subjects excluded from Grand Total
           const mvUp = mv.toUpperCase();
           if (mvUp === '' || mvUp === 'NA') return; // Optional/unassigned language excluded from student's Grand Total
@@ -1853,8 +1998,10 @@
         const pct = (anyEnt && totMax > 0) ? Math.round((totObt / totMax) * 1000) / 10 : '';
         if (pct !== '' && Number(pct) < 40) anyFail = true;
         const overallGrade = anyEnt ? (anyFail ? 'F' : computeGrade(pct, 100, 40)) : '';
+        const grp = String(studentGroupsMap[st.id] || 'Main').trim() || 'Main';
         return {
           id: st.id, roll_no: st.roll_no, name: st.name,
+          group: grp,
           subject_marks: subjectMarks,
           total_obtained: anyEnt ? Math.round(Number((totObt + 1e-9).toFixed(6))) : '',
           total_max: totMax,
@@ -1864,6 +2011,19 @@
           result: !anyEnt ? 'PENDING' : (anyFail ? 'FAIL' : 'PASS'),
           rank: '-'
         };
+      });
+
+      // V92: Group ordering — Main / Science on top, then Commerce / Computer / Humanities at bottom
+      rowsOut.sort((a, b) => {
+        const ga = (a.group || 'Main').toLowerCase() === 'main' ? '' : (a.group || '').toLowerCase();
+        const gb = (b.group || 'Main').toLowerCase() === 'main' ? '' : (b.group || '').toLowerCase();
+        if (ga !== gb) return ga.localeCompare(gb);
+        return String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true });
+      });
+      const groupCounts = {};
+      rowsOut.forEach((r) => {
+        const g = r.group || 'Main';
+        groupCounts[g] = (groupCounts[g] || 0) + 1;
       });
 
       const ranked = rowsOut.filter((r) => r.result === 'PASS' && r.total_obtained !== '').sort((a, b) => Number(b.total_obtained) - Number(a.total_obtained));
@@ -1886,7 +2046,9 @@
         class_id: cid,
         class_section: clsLabel,
         class_teacher_name: ctRec ? ctRec.teacher_name : 'Not Assigned',
-        subjects,
+        subjects: displaySubjects,
+        group_counts: groupCounts,
+        has_groups: Object.keys(groupCounts).some((k) => k.toLowerCase() !== 'main'),
         students: rowsOut,
         summary: {
           total_students: rowsOut.length, passed, failed,

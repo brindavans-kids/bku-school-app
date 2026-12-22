@@ -337,7 +337,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=91"></script>
+  <script src="firebase-backend.js?v=92"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -821,7 +821,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
             </p>
           </div>
         </div>
@@ -1345,7 +1345,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
             </p>
           </div>
         </div>
@@ -1488,6 +1488,33 @@
                   <div class="text-xs sm:text-sm font-extrabold text-pink-950">Set 6: Direct (100)</div>
                   <div class="text-[11px] font-bold text-pink-700 mt-0.5">KG Drawing &bull; No Grand Total</div>
                   <p class="text-[11px] text-slate-600 mt-1 leading-snug">Direct mark entry out of <strong>100</strong>. Shows numeric marks (e.g. 85, 92).<br><span class="text-rose-700 font-semibold">Not added to Grand Total</span></p>
+                </div>
+              </label>
+
+              <label id="mk-preset-card-set7" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-cyan-500 transition shadow-sm">
+                <input type="radio" name="mk-preset-set" value="set7" class="mk-preset-radio mt-0.5 w-4 h-4 accent-cyan-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-cyan-950">Set 7: 25 &rarr; 100</div>
+                  <div class="text-[11px] font-bold text-cyan-700 mt-0.5">EX(25) &rarr; TOT(100) &bull; Round Off</div>
+                  <p class="text-[11px] text-slate-600 mt-1 leading-snug">Enter out of <strong>25</strong>. Auto-converts &amp; rounds to <strong>100</strong>.<br><span class="text-cyan-800 font-semibold">round((EX &divide; 25) &times; 100)</span></p>
+                </div>
+              </label>
+
+              <label id="mk-preset-card-set8" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-teal-500 transition shadow-sm">
+                <input type="radio" name="mk-preset-set" value="set8" class="mk-preset-radio mt-0.5 w-4 h-4 accent-teal-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-teal-950">Set 8: 80 &rarr; 100</div>
+                  <div class="text-[11px] font-bold text-teal-700 mt-0.5">EX(80) &rarr; TOT(100) &bull; Round Off</div>
+                  <p class="text-[11px] text-slate-600 mt-1 leading-snug">Enter out of <strong>80</strong>. Auto-converts &amp; rounds to <strong>100</strong>.<br><span class="text-teal-800 font-semibold">round((EX &divide; 80) &times; 100)</span></p>
+                </div>
+              </label>
+
+              <label id="mk-preset-card-set9" class="mk-preset-card flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-slate-200 cursor-pointer hover:border-emerald-500 transition shadow-sm">
+                <input type="radio" name="mk-preset-set" value="set9" class="mk-preset-radio mt-0.5 w-4 h-4 accent-emerald-600 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-extrabold text-emerald-950">Set 9: Direct 100</div>
+                  <div class="text-[11px] font-bold text-emerald-700 mt-0.5">EX(100) &bull; In Grand Total</div>
+                  <p class="text-[11px] text-slate-600 mt-1 leading-snug">Direct mark entry out of <strong>100</strong>, Pass <strong>35</strong>.<br><span class="text-emerald-800 font-semibold">Included in Grand Total</span></p>
                 </div>
               </label>
             </div>
@@ -2077,6 +2104,67 @@
             <button id="mk-chutti-save-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white text-xs font-extrabold shadow transition">
               &#128190; Save AI Chutti Settings
             </button>
+          </div>
+        </div>
+
+        <!-- V92: SENIOR RULES (ADMIN ONLY) — VI-SUBJECT MERGED ELECTIVES & STUDENT DEPARTMENT GROUPS -->
+        <div id="mk-senior-rules-card" class="glass-card rounded-2xl border-2 border-amber-300 shadow-md p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-amber-950 flex items-center gap-2">&#127891; Senior Rules: Merged Electives &amp; Student Groups (v92)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">Teachers enter elective marks separately (e.g. Comp &amp; PE); Consolidated Sheet merges them into <strong>VI-SUBJECT</strong> and groups <strong>Commerce / Computer / Humanities</strong> students below Main.</p>
+            </div>
+            <button id="mk-sr-reload-btn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold transition">
+              &#128260; Load Rules
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- A: Merged Elective Subject Rules -->
+            <div class="rounded-xl bg-white/95 border border-amber-200 p-3.5 space-y-3">
+              <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wide">A. Merged Subject Column (e.g. VI-SUBJECT)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Display Column Name</label>
+                  <input id="mk-sr-merge-label" type="text" value="VI-SUBJECT" placeholder="e.g. VI-SUBJECT" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Applies To Class (Optional)</label>
+                  <select id="mk-sr-merge-class" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">
+                    <option value="">All Classes (with these subjects)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div class="text-[11px] font-bold text-slate-700 mb-1">Pick Source Subjects to Merge (2 or more)</div>
+                <div id="mk-sr-sub-checks" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+                  <span class="text-slate-400">Click Load Rules to load subjects...</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="mk-sr-add-merge-btn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm transition">+ Add Rule</button>
+                <button id="mk-sr-save-merge-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">&#128190; Save Merge Rules</button>
+              </div>
+              <div id="mk-sr-merge-list" class="space-y-1.5 text-xs"></div>
+            </div>
+
+            <!-- B: Student Department / Group Tagging -->
+            <div class="rounded-xl bg-white/95 border border-amber-200 p-3.5 space-y-3">
+              <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wide">B. Student Department Split (Commerce / etc.)</div>
+              <div class="flex flex-wrap items-end gap-2">
+                <div class="flex-1 min-w-[160px]">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Select Class / Section</label>
+                  <select id="mk-sr-grp-class" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">
+                    <option value="">-- Select Class --</option>
+                  </select>
+                </div>
+                <button id="mk-sr-grp-load-btn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition">Load Students</button>
+                <button id="mk-sr-grp-save-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">&#128190; Save Groups</button>
+              </div>
+              <div id="mk-sr-grp-students" class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 text-xs">
+                <div class="p-3 text-slate-400 text-center">Select a class and click Load Students.</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -4703,7 +4791,7 @@
       const inShow = inShowChk ? !!inShowChk.checked : true;
       const exShow = exShowChk ? !!exShowChk.checked : true;
 
-      ['set1', 'set2', 'set3', 'set4', 'set5', 'set6'].forEach((s) => {
+      ['set1', 'set2', 'set3', 'set4', 'set5', 'set6', 'set7', 'set8', 'set9'].forEach((s) => {
         const card = document.getElementById(`mk-preset-card-${s}`);
         if (!card) return;
         card.classList.toggle('border-violet-500', s === preset);
@@ -4712,7 +4800,7 @@
         card.classList.toggle('bg-white', s !== preset);
       });
 
-      if (inWrap) inWrap.classList.toggle('hidden', preset === 'set2' || preset === 'set4' || preset === 'set6');
+      if (inWrap) inWrap.classList.toggle('hidden', preset === 'set2' || preset === 'set4' || preset === 'set6' || preset === 'set7' || preset === 'set8' || preset === 'set9');
       const inLblEl = document.getElementById('mk-in-label-txt');
       const exLblEl = document.getElementById('mk-ex-label-txt');
       if (inLblEl) inLblEl.textContent = (preset === 'set5') ? 'WRIT(' : 'IN(';
@@ -4762,6 +4850,30 @@
         if (goChk6) goChk6.checked = false;
         mkState.components = [
           { key: 'c1', label: 'DR', max: exMax, mode: 'add', convert_to: exMax, show_in_class_sheet: exShow }
+        ];
+        mkState.convertTotalTo = 0;
+      } else if (preset === 'set7') {
+        // Set 7: 25 → 100 (auto round-off, included in Grand Total)
+        if (exInp) exInp.disabled = false;
+        if (totInp) { totInp.value = 100; totInp.disabled = true; }
+        mkState.components = [
+          { key: 'c1', label: 'EX', max: exMax || 25, mode: 'convert', convert_to: 100, show_in_class_sheet: exShow }
+        ];
+        mkState.convertTotalTo = 0;
+      } else if (preset === 'set8') {
+        // Set 8: 80 → 100 (auto round-off, included in Grand Total)
+        if (exInp) exInp.disabled = false;
+        if (totInp) { totInp.value = 100; totInp.disabled = true; }
+        mkState.components = [
+          { key: 'c1', label: 'EX', max: exMax || 80, mode: 'convert', convert_to: 100, show_in_class_sheet: exShow }
+        ];
+        mkState.convertTotalTo = 0;
+      } else if (preset === 'set9') {
+        // Set 9: Direct 100 (included in Grand Total, Pass 35)
+        if (exInp) exInp.disabled = false;
+        if (totInp) { totInp.value = exMax || 100; totInp.disabled = true; }
+        mkState.components = [
+          { key: 'c1', label: 'EX', max: exMax || 100, mode: 'add', convert_to: exMax || 100, show_in_class_sheet: exShow }
         ];
         mkState.convertTotalTo = 0;
       } else {
@@ -4828,6 +4940,21 @@
         exMax = Number(list[0].max) || 100;
         totTarget = exMax;
         exShow = list[0].show_in_class_sheet !== false;
+      } else if (list.length === 1 && list[0].mode === 'convert' && Number(list[0].max) === 25 && Number(list[0].convert_to) === 100) {
+        preset = 'set7';
+        exMax = 25;
+        totTarget = 100;
+        exShow = list[0].show_in_class_sheet !== false;
+      } else if (list.length === 1 && list[0].mode === 'convert' && Number(list[0].max) === 80 && Number(list[0].convert_to) === 100) {
+        preset = 'set8';
+        exMax = 80;
+        totTarget = 100;
+        exShow = list[0].show_in_class_sheet !== false;
+      } else if (list.length === 1 && !gradeOnly && Number(list[0].max) === 100 && list[0].mode !== 'convert') {
+        preset = 'set9';
+        exMax = 100;
+        totTarget = 100;
+        exShow = list[0].show_in_class_sheet !== false;
       } else if (list.length === 1) {
         preset = 'set2';
         exMax = Number(list[0].max) || 50;
@@ -4889,6 +5016,12 @@
           pill.textContent = `Set 5: WRIT(${comps[0].max}) + ORAL(${comps[1].max}) → TOT(${totMax})`;
         } else if (p === 'set6' && comps.length >= 1) {
           pill.textContent = `Set 6: Direct(${comps[0].max}) • Pass ${effPass} • Not in Grand Total`;
+        } else if (p === 'set7' && comps.length >= 1) {
+          pill.textContent = `Set 7: EX(${comps[0].max}) → TOT(100) • Round Off`;
+        } else if (p === 'set8' && comps.length >= 1) {
+          pill.textContent = `Set 8: EX(${comps[0].max}) → TOT(100) • Round Off`;
+        } else if (p === 'set9' && comps.length >= 1) {
+          pill.textContent = `Set 9: Direct(${comps[0].max}) • Pass ${effPass} • Grand Total`;
         } else if (comps.length >= 2) {
           pill.textContent = `Set 3: IN(${comps[0].max}) + EX(${comps[1].max}) = TOT(${totMax})`;
         }
@@ -4935,6 +5068,24 @@
           if (goChk) goChk.checked = false;
           const pm6 = document.getElementById('mk-pass-mark-input');
           if (pm6) pm6.value = 35;
+        } else if (p === 'set7') {
+          if (exInp) exInp.value = 25;
+          if (totInp) totInp.value = 100;
+          if (goChk) goChk.checked = false;
+          const pm7 = document.getElementById('mk-pass-mark-input');
+          if (pm7) pm7.value = 35;
+        } else if (p === 'set8') {
+          if (exInp) exInp.value = 80;
+          if (totInp) totInp.value = 100;
+          if (goChk) goChk.checked = false;
+          const pm8 = document.getElementById('mk-pass-mark-input');
+          if (pm8) pm8.value = 35;
+        } else if (p === 'set9') {
+          if (exInp) exInp.value = 100;
+          if (totInp) totInp.value = 100;
+          if (goChk) goChk.checked = false;
+          const pm9 = document.getElementById('mk-pass-mark-input');
+          if (pm9) pm9.value = 35;
         }
         applyPresetFromUI(true);
       });
@@ -7317,7 +7468,7 @@
       const topSubCols = subs.map((s) => {
         const comps = (s.components && s.components.length) ? s.components : [];
         const span = comps.length > 0 ? (comps.length + 1) : 1;
-        const subMeta = isReadingOnlySubject(s) ? `Out of ${s.total_max} &bull; Reading Only` : (isDirectNoTotalSubject(s) ? `Out of ${s.total_max} &bull; Direct` : `Out of ${s.total_max} &bull; Pass ${s.pass_marks}`);
+        const subMeta = s.is_merged ? `Out of ${s.total_max} &bull; ${escapeHtml((s.merged_source_names || []).join(' / '))}` : (isReadingOnlySubject(s) ? `Out of ${s.total_max} &bull; Reading Only` : (isDirectNoTotalSubject(s) ? `Out of ${s.total_max} &bull; Direct` : `Out of ${s.total_max} &bull; Pass ${s.pass_marks}`));
         return `<th colspan="${span}" class="px-2 py-2 font-extrabold text-center whitespace-nowrap border-r border-b border-violet-300">${escapeHtml(s.name)}<div class="text-[10px] font-bold ${(isReadingOnlySubject(s) || isDirectNoTotalSubject(s)) ? 'text-amber-700' : 'text-indigo-700'} normal-case">${subMeta}</div></th>`;
       }).join('');
 
@@ -7349,9 +7500,21 @@
         return;
       }
 
-      body.innerHTML = data.students.map((st) => {
+      let prevGroup = 'Main';
+      const groupCounts = data.group_counts || {};
+      body.innerHTML = data.students.map((st, idx) => {
+        const curGroup = String(st.group || 'Main').trim() || 'Main';
+        let dividerRow = '';
+        if (idx > 0 && curGroup.toLowerCase() !== prevGroup.toLowerCase() && curGroup.toLowerCase() !== 'main') {
+          const gCnt = groupCounts[curGroup] || data.students.filter((x) => (String(x.group || 'Main').trim().toLowerCase()) === curGroup.toLowerCase()).length;
+          dividerRow = `<tr class="bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 border-y-2 border-amber-400"><td colspan="${totalColsCount}" class="px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-950 uppercase tracking-wide">&#127891; ${escapeHtml(curGroup)} Group (${gCnt} ${gCnt === 1 ? 'Student' : 'Students'})</td></tr>`;
+        } else if (idx === 0 && curGroup.toLowerCase() !== 'main') {
+          const gCnt = groupCounts[curGroup] || data.students.filter((x) => (String(x.group || 'Main').trim().toLowerCase()) === curGroup.toLowerCase()).length;
+          dividerRow = `<tr class="bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 border-y-2 border-amber-400"><td colspan="${totalColsCount}" class="px-3 py-2 text-xs sm:text-sm font-extrabold text-amber-950 uppercase tracking-wide">&#127891; ${escapeHtml(curGroup)} Group (${gCnt} ${gCnt === 1 ? 'Student' : 'Students'})</td></tr>`;
+        }
+        prevGroup = curGroup;
         const subTds = subs.map((s) => {
-          const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '', grade: '' };
+          const cell = (st.subject_marks && st.subject_marks[s.id]) || { internal: '', external: '', comp_values: null, marks: '', grade: '', merged_source: '' };
           const mv = (s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s)) ? (cell.grade || cell.marks || '') : cell.marks;
           const mvUp = String(mv || '').toUpperCase();
           const isFail = !s.grade_only && !isReadingOnlySubject(s) && !isDirectNoTotalSubject(s) && (mvUp === 'AB' || (mv !== '' && mvUp !== 'NA' && !isNaN(Number(mv)) && Number(mv) < s.pass_marks));
@@ -7364,11 +7527,14 @@
             }).join('');
             return cTds + `<td class="px-2 py-2 text-center border-r border-violet-200 ${totCls}">${mv !== '' ? escapeHtml(mv) : '-'}</td>`;
           }
-          return `<td class="px-2.5 py-2 text-center border-r border-violet-200 ${totCls}">${mv !== '' ? escapeHtml(mv) : '-'}</td>`;
+          const srcTag = (s.is_merged && cell.merged_source && mv !== '' && mvUp !== 'NA')
+            ? `<div class="text-[9px] font-bold text-indigo-600 leading-tight mt-0.5">${escapeHtml(String(cell.merged_source).slice(0, 10))}</div>`
+            : '';
+          return `<td class="px-2.5 py-2 text-center border-r border-violet-200 ${totCls}">${mv !== '' ? escapeHtml(mv) : '-'}${srcTag}</td>`;
         }).join('');
         const gradeCls = st.overall_grade === 'F' ? 'text-rose-700 bg-rose-50/70' : 'text-violet-900 bg-indigo-50/40';
         const attVal = String(st.exam_attendance || '');
-        return `
+        return `${dividerRow}
           <tr class="hover:bg-violet-50/40">
             <td class="px-2.5 py-2 font-semibold text-slate-800 whitespace-nowrap border-r border-violet-100">${escapeHtml(st.roll_no)}</td>
             <td class="px-2.5 py-2 font-semibold text-slate-900 whitespace-nowrap border-r border-violet-200">${escapeHtml(st.name)}</td>
@@ -8170,7 +8336,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 91;
+    const BKU_APP_VERSION = 92;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8785,7 +8951,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v91</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v92</span>
             </p>
           </div>
         </div>
@@ -9046,7 +9212,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v91</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v92</span>
             </p>
           </div>
         </div>
@@ -9842,7 +10008,10 @@
       { id: 'set3', label: 'Set 3: IN + EX = TOT', desc: 'Direct addition of IN + EX' },
       { id: 'set4', label: 'Set 4: Reading (5)', desc: 'only for reading marks • Not in Grand Total' },
       { id: 'set5', label: 'Set 5: WRIT + ORAL → TOT', desc: 'KG FA • Add WRIT(30) + ORAL(20) & convert to TOT(100)' },
-      { id: 'set6', label: 'Set 6: Direct (100)', desc: 'KG Drawing • Direct mark (no Grand Total)' }
+      { id: 'set6', label: 'Set 6: Direct (100)', desc: 'KG Drawing • Direct mark (no Grand Total)' },
+      { id: 'set7', label: 'Set 7: 25 → 100', desc: 'Enter /25 • Auto-converts & rounds to 100' },
+      { id: 'set8', label: 'Set 8: 80 → 100', desc: 'Enter /80 • Auto-converts & rounds to 100' },
+      { id: 'set9', label: 'Set 9: Direct 100', desc: 'Direct mark /100 • Included in Grand Total' }
     ];
     const MK_CALC_REGISTRY = [
       { id: 'standard', label: 'Standard (Add / Convert)' },
@@ -10321,7 +10490,7 @@
     }
 
     function applyMkWingPresetFilter(rerenderIfChanged = true, preserveCurrentIfSaved = false) {
-      const allPresets = ['set1', 'set2', 'set3', 'set4', 'set5', 'set6'];
+      const allPresets = ['set1', 'set2', 'set3', 'set4', 'set5', 'set6', 'set7', 'set8', 'set9'];
       const eid = document.getElementById('mk-exam-select')?.value || '';
       const cid = document.getElementById('mk-class-select')?.value || '';
       const match = getActiveWingRuleForSelection(eid, cid);
@@ -10369,6 +10538,21 @@
             if (totInpA) totInpA.value = 100;
             if (pmInpA && Number(pmInpA.value) === 0) pmInpA.value = 35;
           } else if (nextPreset === 'set6') {
+            if (exInpA) exInpA.value = 100;
+            if (totInpA) totInpA.value = 100;
+            if (pmInpA) pmInpA.value = 35;
+            if (goChkA) goChkA.checked = false;
+          } else if (nextPreset === 'set7') {
+            if (exInpA) exInpA.value = 25;
+            if (totInpA) totInpA.value = 100;
+            if (pmInpA) pmInpA.value = 35;
+            if (goChkA) goChkA.checked = false;
+          } else if (nextPreset === 'set8') {
+            if (exInpA) exInpA.value = 80;
+            if (totInpA) totInpA.value = 100;
+            if (pmInpA) pmInpA.value = 35;
+            if (goChkA) goChkA.checked = false;
+          } else if (nextPreset === 'set9') {
             if (exInpA) exInpA.value = 100;
             if (totInpA) totInpA.value = 100;
             if (pmInpA) pmInpA.value = 35;
@@ -13082,6 +13266,199 @@
       document.getElementById('mk-chutti-save-btn')?.addEventListener('click', () => saveAdminChuttiCfg('mk', 'marksheet'));
     })();
 
+  </script>
+
+
+  <!-- V92: Senior Rules Controller (VI-SUBJECT Merge + Student Department Split) -->
+  <script>
+    (function () {
+      const srState = {
+        merged_subjects: [],
+        student_groups: {},
+        classes: [],
+        subjects: [],
+        classStudents: []
+      };
+
+      function getAuth() {
+        return (typeof mkState !== 'undefined' && mkState && mkState.auth) ? mkState.auth : null;
+      }
+      function esc(s) {
+        return String(s === null || s === undefined ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function toast(msg, type) {
+        if (typeof showToast === 'function') showToast(msg, type || 'info');
+      }
+
+      function renderMergeUI() {
+        const subBox = document.getElementById('mk-sr-sub-checks');
+        if (subBox) {
+          if (!srState.subjects.length) {
+            subBox.innerHTML = '<span class="text-slate-400">No subjects found.</span>';
+          } else {
+            subBox.innerHTML = srState.subjects.map((s) =>
+              `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white border border-slate-300 cursor-pointer hover:border-amber-500">
+                <input type="checkbox" class="mk-sr-sub-chk accent-amber-600" value="${esc(s.id)}" />
+                <span class="font-semibold text-slate-800">${esc(s.name)}</span>
+              </label>`
+            ).join('');
+          }
+        }
+        const clsOpts = srState.classes.map((c) => `<option value="${esc(c.id)}">${esc(c.class_name)} - ${esc(c.section_name)}</option>`).join('');
+        const mCls = document.getElementById('mk-sr-merge-class');
+        if (mCls) mCls.innerHTML = '<option value="">All Classes (with these subjects)</option>' + clsOpts;
+        const gCls = document.getElementById('mk-sr-grp-class');
+        if (gCls) {
+          const prev = gCls.value;
+          gCls.innerHTML = '<option value="">-- Select Class --</option>' + clsOpts;
+          if (prev) gCls.value = prev;
+        }
+        renderMergeList();
+      }
+
+      function renderMergeList() {
+        const listEl = document.getElementById('mk-sr-merge-list');
+        if (!listEl) return;
+        const subNameById = {};
+        srState.subjects.forEach((s) => { subNameById[s.id] = s.name; });
+        const clsLabelById = {};
+        srState.classes.forEach((c) => { clsLabelById[c.id] = `${c.class_name} - ${c.section_name}`; });
+        if (!srState.merged_subjects.length) {
+          listEl.innerHTML = '<div class="text-slate-400 italic py-1">No merged rules yet. Add VI-SUBJECT above.</div>';
+          return;
+        }
+        listEl.innerHTML = srState.merged_subjects.map((r, idx) => {
+          const srcNames = (r.source_subject_ids || []).map((id) => subNameById[id] || id).join(' + ');
+          const clsTxt = (r.class_ids && r.class_ids.length)
+            ? r.class_ids.map((id) => clsLabelById[id] || id).join(', ')
+            : 'All Classes';
+          return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200">
+            <div class="min-w-0">
+              <div class="font-extrabold text-amber-950">${esc(r.label)} <span class="text-[10px] font-semibold text-amber-700">(${esc(clsTxt)})</span></div>
+              <div class="text-[11px] text-slate-700 truncate">${esc(srcNames)}</div>
+            </div>
+            <button type="button" data-del-idx="${idx}" class="mk-sr-del-btn px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-extrabold">Remove</button>
+          </div>`;
+        }).join('');
+        listEl.querySelectorAll('.mk-sr-del-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.delIdx);
+            if (!isNaN(idx)) {
+              srState.merged_subjects.splice(idx, 1);
+              renderMergeList();
+            }
+          });
+        });
+      }
+
+      async function loadSeniorRules(silent) {
+        const auth = getAuth();
+        if (!auth || !auth.token) {
+          if (!silent) toast('Sign in to Marksheet Admin first.', 'error');
+          return;
+        }
+        try {
+          const res = await runGas('apiMarksheetGetSeniorRules', auth);
+          srState.merged_subjects = Array.isArray(res.merged_subjects) ? res.merged_subjects : [];
+          srState.student_groups = (res.student_groups && typeof res.student_groups === 'object') ? res.student_groups : {};
+          srState.classes = Array.isArray(res.classes) ? res.classes : [];
+          srState.subjects = Array.isArray(res.subjects) ? res.subjects : [];
+          renderMergeUI();
+          if (!silent) toast('Senior rules loaded!', 'success');
+        } catch (err) {
+          if (!silent) toast(err.message || 'Could not load senior rules.', 'error');
+        }
+      }
+
+      async function saveSeniorRules(kind) {
+        const auth = getAuth();
+        if (!auth || !auth.token) { toast('Sign in to Marksheet Admin first.', 'error'); return; }
+        const payload = kind === 'groups'
+          ? { student_groups: srState.student_groups }
+          : { merged_subjects: srState.merged_subjects };
+        try {
+          await runGas('apiMarksheetSaveSeniorRules', auth, payload);
+          if (typeof mkState !== 'undefined' && mkState) mkState.classSheetCache = {};
+          toast(kind === 'groups' ? 'Student groups saved!' : 'Merged subject rules saved!', 'success');
+        } catch (err) {
+          toast(err.message || 'Save failed.', 'error');
+        }
+      }
+
+      async function loadClassStudentsForGroup() {
+        const auth = getAuth();
+        const cid = document.getElementById('mk-sr-grp-class')?.value || '';
+        const box = document.getElementById('mk-sr-grp-students');
+        if (!cid) { toast('Select a Class first.', 'error'); return; }
+        if (!auth || !auth.token) return;
+        if (box) box.innerHTML = '<div class="p-3 text-slate-500 text-center">Loading students...</div>';
+        try {
+          const res = await runGas('apiMarksheetGetClassStudents', auth, cid);
+          const list = Array.isArray(res && res.students) ? res.students : [];
+          srState.classStudents = list.slice().sort((a, b) => String(a.roll_no).localeCompare(String(b.roll_no), undefined, { numeric: true }));
+          if (!box) return;
+          if (!srState.classStudents.length) {
+            box.innerHTML = '<div class="p-3 text-slate-400 text-center">No students found in this class.</div>';
+            return;
+          }
+          const grpChoices = ['Main', 'Commerce', 'Computer', 'Humanities'];
+          box.innerHTML = srState.classStudents.map((st) => {
+            const cur = srState.student_groups[st.id] || 'Main';
+            const opts = grpChoices.map((g) => `<option value="${esc(g)}" ${cur === g ? 'selected' : ''}>${g === 'Main' ? 'Main / Science' : esc(g)}</option>`).join('');
+            return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white">
+              <div class="min-w-0 truncate"><span class="font-bold text-slate-500 mr-1.5">#${esc(st.roll_no)}</span><span class="font-semibold text-slate-900">${esc(st.name)}</span></div>
+              <select data-sid="${esc(st.id)}" class="mk-sr-grp-sel px-2 py-1 rounded border border-slate-300 text-[11px] font-bold shrink-0 ${cur !== 'Main' ? 'bg-amber-100 border-amber-400 text-amber-950' : ''}">${opts}</select>
+            </div>`;
+          }).join('');
+          box.querySelectorAll('.mk-sr-grp-sel').forEach((sel) => {
+            sel.addEventListener('change', () => {
+              const sid = sel.dataset.sid;
+              const val = sel.value;
+              if (val === 'Main') delete srState.student_groups[sid];
+              else srState.student_groups[sid] = val;
+              sel.classList.toggle('bg-amber-100', val !== 'Main');
+              sel.classList.toggle('border-amber-400', val !== 'Main');
+              sel.classList.toggle('text-amber-950', val !== 'Main');
+            });
+          });
+        } catch (err) {
+          if (box) box.innerHTML = `<div class="p-3 text-rose-600 text-center">${esc(err.message || 'Could not load students.')}</div>`;
+        }
+      }
+
+      document.getElementById('mk-sr-reload-btn')?.addEventListener('click', () => loadSeniorRules(false));
+      document.getElementById('mk-sr-add-merge-btn')?.addEventListener('click', () => {
+        const label = String(document.getElementById('mk-sr-merge-label')?.value || '').trim();
+        const cid = String(document.getElementById('mk-sr-merge-class')?.value || '').trim();
+        const checkedIds = Array.from(document.querySelectorAll('.mk-sr-sub-chk:checked')).map((el) => el.value);
+        if (!label) { toast('Enter a Display Column Name (e.g. VI-SUBJECT).', 'error'); return; }
+        if (checkedIds.length < 2) { toast('Select at least 2 source subjects to merge.', 'error'); return; }
+        srState.merged_subjects.push({
+          id: 'ms_' + Date.now(),
+          label,
+          source_subject_ids: checkedIds,
+          class_ids: cid ? [cid] : []
+        });
+        document.querySelectorAll('.mk-sr-sub-chk:checked').forEach((el) => { el.checked = false; });
+        renderMergeList();
+        toast(`Added "${label}" — click Save Merge Rules to persist.`, 'info');
+      });
+      document.getElementById('mk-sr-save-merge-btn')?.addEventListener('click', () => saveSeniorRules('merge'));
+      document.getElementById('mk-sr-grp-load-btn')?.addEventListener('click', loadClassStudentsForGroup);
+      document.getElementById('mk-sr-grp-save-btn')?.addEventListener('click', () => saveSeniorRules('groups'));
+
+      // Auto-load when clicking Exams & Subjects tab (for Admin)
+      document.querySelectorAll('[data-mktab="setup"]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          setTimeout(() => {
+            if (typeof mkState !== 'undefined' && mkState.user && mkState.user.role === 'admin' && !srState.subjects.length) {
+              loadSeniorRules(true);
+            }
+          }, 250);
+        });
+      });
+    })();
   </script>
 
 </body>
