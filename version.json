@@ -1,5 +1,5 @@
 {
-  "version": 94,
-  "label": "v94",
-  "notes": "v94: Group-wise separate Rank, Max Total (e.g. Science 1000 / Commerce 800), Pass/Fail/Avg banners in Consolidated Class Sheet"
+  "version": 98,
+  "label": "v98-fixed",
+  "notes": "v98-fixed: Phase 4 Deep Bug Check \u2014 Fixed jsPDF Helvetica garbled Unicode glyphs (pure ASCII R/W/B/M + pdfSafeText), eliminated async tab-switch race condition across Key/Scan/Report buttons, Excel formula-injection safety & Response Matrix column widths, unified Toppers (+ties) across Preview/Excel/PDF, 0-graded-Q safety, and auto-reset Hardest filter with live count."
 }
