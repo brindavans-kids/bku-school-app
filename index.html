@@ -340,7 +340,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="firebase-backend.js?v=104"></script>
+  <script src="firebase-backend.js?v=105"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -850,7 +850,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v105</span>
             </p>
           </div>
         </div>
@@ -1396,7 +1396,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v105</span>
             </p>
           </div>
         </div>
@@ -8634,7 +8634,7 @@ service cloud.firestore {
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 104;
+    const BKU_APP_VERSION = 105;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -9264,7 +9264,7 @@ service cloud.firestore {
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v104</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v105</span>
             </p>
           </div>
         </div>
@@ -9525,7 +9525,7 @@ service cloud.firestore {
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v105</span>
             </p>
           </div>
         </div>
@@ -14439,7 +14439,7 @@ service cloud.firestore {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(...DARK);
-        doc.text("BKU School ERP | OMR v104 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
+        doc.text("BKU School ERP | OMR v105 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
 
         const safeName = String(testObj.test_name || 'OMR_Test').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
         doc.save(`OMR_${safeName}_${testObj.question_count}Q.pdf`);
@@ -15753,7 +15753,7 @@ service cloud.firestore {
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(6.5);
           doc.setTextColor(...DARK);
-          doc.text(`BKU School ERP | OMR v104 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
+          doc.text(`BKU School ERP | OMR v105 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
         }
 
         let pageNum = 1;

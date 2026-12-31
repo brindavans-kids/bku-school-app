@@ -14,7 +14,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="firebase-backend.js?v=104"></script>
+  <script src="firebase-backend.js?v=105"></script>
   <meta name="theme-color" content="#0e7490" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -80,7 +80,7 @@
         <p class="text-[11px] font-bold uppercase tracking-widest text-rose-600">Aim. Act.. Achieve...</p>
         <div class="mt-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-sky-600 to-indigo-600 text-white px-4 py-2.5 shadow">
           <p class="text-sm font-extrabold">&#128225; BKU SMART CLICKER</p>
-          <p class="text-[11px] text-cyan-100 font-semibold">Classroom Quiz Studio, Live Arena &amp; Analytics &bull; v104</p>
+          <p class="text-[11px] text-cyan-100 font-semibold">Classroom Quiz Studio, Live Arena &amp; Analytics &bull; v105</p>
         </div>
       </div>
 
@@ -128,7 +128,7 @@
                 &#128225; BKU SMART CLICKER
               </h1>
               <span class="px-2 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/60 text-emerald-100 text-[10px] font-extrabold">
-                v104 &bull; Phase 4 Analytics &bull; 0 KB Cloud
+                v105 &bull; Phase 4 Live &bull; 0 KB Cloud
               </span>
             </div>
             <p class="text-[11px] sm:text-xs text-cyan-100 truncate font-medium">
@@ -1293,12 +1293,12 @@
       // 4. MARKSHEET AUTHENTICATION & READ-ONLY BOOTSTRAP
       // =====================================================================
       async function authenticateAndLoad(username, password, yearId, silent) {
-        if (!window.BKU_FIREBASE_API || typeof window.BKU_FIREBASE_API.apiMarksheetLogin !== 'function') {
+        if (typeof window.bkuFirebaseCall !== 'function') {
           throw new Error('Firebase backend not loaded. Please check internet connection.');
         }
         if (!silent) setLoading(true, 'Authenticating with Marksheet Portal...');
         try {
-          const res = await window.BKU_FIREBASE_API.apiMarksheetLogin(username, password, yearId || '');
+          const res = await window.bkuFirebaseCall('apiMarksheetLogin', username, password, yearId || '');
           if (!res || !res.ok) {
             throw new Error((res && res.error) || 'Invalid Marksheet Username or Password.');
           }
@@ -3714,7 +3714,7 @@
           doc.setPage(p);
           doc.setFontSize(7.5);
           doc.setTextColor(100, 116, 139);
-          doc.text("BRINDAVAN'S KIDS UNIVERSITY | BKU Smart Clicker v104 | Page " + p + ' of ' + pageCount, 105, 291, { align: 'center' });
+          doc.text("BRINDAVAN'S KIDS UNIVERSITY | BKU Smart Clicker v105 | Page " + p + ' of ' + pageCount, 105, 291, { align: 'center' });
         }
 
         const fname = 'BKU_Clicker_' + safeFilename(s.class_label) + '_' + safeFilename(s.quiz_title) + '_A4.pdf';

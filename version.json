@@ -1,5 +1,5 @@
 {
-  "version": 104,
-  "label": "v104_fixed",
-  "notes": "v104_fixed: BKU SMART CLICKER Phase 4 Deep Bug-Fix \u2014 Participants always ranked before absent students (negative marks safe), sequential participant rank in UI/Excel/PDF, emoji-safe jsPDF + native Tamil A4 Print/PDF mode, class-filter auto-reset on Report jump, empty-session KPI guard, and logout cleanup."
+  "version": 105,
+  "label": "v105",
+  "notes": "v105: Critical Login Fix for BKU SMART CLICKER \u2014 connected clicker.html directly to window.bkuFirebaseCall('apiMarksheetLogin') exported by firebase-backend.js so both 5th-tab auto-login and direct clicker.html login work smoothly."
 }
