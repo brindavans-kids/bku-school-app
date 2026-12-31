@@ -1,5 +1,5 @@
 {
-  "version": 100,
-  "label": "v100-fixed",
-  "notes": "v100: Firebase Email/Password Auth + Firestore Security Rules support, 1-Click Admin User Sync, Secure Self-Registration Queue (bku_signup_requests + bku_approved_uids), Recovery PIN rate-limit, Cross-DB ClassID alias remap on Excel import, and full xlsxSafe coverage. (Deep Bug Check: stockadmin auth sync guaranteed, register finally signOut, login screen permission-denied safe, full ClassID alias remap)."
+  "version": 104,
+  "label": "v104_fixed",
+  "notes": "v104_fixed: BKU SMART CLICKER Phase 4 Deep Bug-Fix \u2014 Participants always ranked before absent students (negative marks safe), sequential participant rank in UI/Excel/PDF, emoji-safe jsPDF + native Tamil A4 Print/PDF mode, class-filter auto-reset on Report jump, empty-session KPI guard, and logout cleanup."
 }

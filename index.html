@@ -340,7 +340,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="firebase-backend.js?v=100"></script>
+  <script src="firebase-backend.js?v=104"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -684,6 +684,9 @@
           <button type="button" id="portal-tab-pa" class="py-2 px-2 rounded-xl text-xs font-extrabold text-slate-700 hover:text-fuchsia-800 transition">
             &#128194; Personal Assist
           </button>
+          <button type="button" id="portal-tab-clicker" class="col-span-2 sm:col-span-4 py-2 px-2 rounded-xl text-xs font-extrabold text-cyan-900 bg-cyan-50/80 hover:bg-cyan-100 border border-cyan-200/80 transition">
+            &#128225; BKU SMART CLICKER
+          </button>
         </div>
       </div>
 
@@ -810,6 +813,29 @@
           </button>
         </form>
       </div>
+
+      <!-- BKU SMART CLICKER LOGIN PANE (v101) -->
+      <div id="clk-login-pane" class="hidden">
+        <div class="mb-4 rounded-xl bg-gradient-to-r from-cyan-50 via-sky-50 to-indigo-50 border border-cyan-200 px-3.5 py-2.5 text-center">
+          <p class="text-xs font-extrabold text-cyan-950">&#128225; BKU SMART CLICKER &bull; Classroom Quiz Studio</p>
+          <p class="text-[11px] font-semibold text-cyan-800 mt-0.5">Sign in with your Marksheet Admin or Teacher credentials</p>
+          <p class="text-[10px] font-bold text-emerald-700 mt-0.5">&#128190; 0 KB Cloud Storage &bull; Quizzes Saved Locally on Device</p>
+        </div>
+        <form id="clk-login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-cyan-900 mb-1">Marksheet Username</label>
+            <input id="clk-login-username" type="text" required placeholder="Enter Marksheet username (or markadmin)" class="w-full rounded-xl border-2 border-cyan-200 bg-white/95 px-3.5 py-2.5 text-sm font-semibold focus:border-cyan-500 focus:ring-2 focus:ring-cyan-300 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-cyan-900 mb-1">Password</label>
+            <input id="clk-login-password" type="password" required placeholder="Enter password" class="w-full rounded-xl border-2 border-cyan-200 bg-white/95 px-3.5 py-2.5 text-sm font-semibold focus:border-cyan-500 focus:ring-2 focus:ring-cyan-300 outline-none" />
+          </div>
+          <p id="clk-login-error" class="text-sm font-medium text-rose-600 hidden"></p>
+          <button id="clk-login-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 via-sky-600 to-indigo-600 hover:from-cyan-700 hover:via-sky-700 hover:to-indigo-700 text-white font-extrabold text-sm shadow-lg transition">
+            &#128225; Sign In to BKU Smart Clicker
+          </button>
+        </form>
+      </div>
     </div>
   </main>
 
@@ -824,7 +850,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
             </p>
           </div>
         </div>
@@ -1370,7 +1396,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
             </p>
           </div>
         </div>
@@ -4095,26 +4121,31 @@
       const isMk = (portal === 'marksheet');
       const isStk = (portal === 'stock');
       const isPa = (portal === 'personal_assist');
-      const isAtt = (!isMk && !isStk && !isPa);
+      const isClk = (portal === 'clicker');
+      const isAtt = (!isMk && !isStk && !isPa && !isClk);
       const attBtn = document.getElementById('portal-tab-attendance');
       const mkBtn = document.getElementById('portal-tab-marksheet');
       const stkBtn = document.getElementById('portal-tab-stock');
       const paBtn = document.getElementById('portal-tab-pa');
+      const clkBtn = document.getElementById('portal-tab-clicker');
       document.getElementById('att-login-pane')?.classList.toggle('hidden', !isAtt);
       document.getElementById('mk-login-pane')?.classList.toggle('hidden', !isMk);
       document.getElementById('stk-login-pane')?.classList.toggle('hidden', !isStk);
       document.getElementById('pa-login-pane')?.classList.toggle('hidden', !isPa);
+      document.getElementById('clk-login-pane')?.classList.toggle('hidden', !isClk);
       const base = 'py-2 px-2 rounded-xl text-xs font-extrabold transition ';
       attBtn.className = base + (isAtt ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-blue-800');
       mkBtn.className = base + (isMk ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow' : 'text-slate-700 hover:text-violet-800');
       if (stkBtn) stkBtn.className = base + (isStk ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow' : 'text-slate-700 hover:text-emerald-800');
       if (paBtn) paBtn.className = base + (isPa ? 'bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 text-white shadow' : 'text-slate-700 hover:text-fuchsia-800');
+      if (clkBtn) clkBtn.className = 'col-span-2 sm:col-span-4 ' + base + (isClk ? 'bg-gradient-to-r from-cyan-600 via-sky-600 to-indigo-600 text-white shadow' : 'text-cyan-900 bg-cyan-50/80 hover:bg-cyan-100 border border-cyan-200/80');
     }
 
     document.getElementById('portal-tab-attendance').addEventListener('click', () => setLoginPortal('attendance'));
     document.getElementById('portal-tab-marksheet').addEventListener('click', () => setLoginPortal('marksheet'));
     document.getElementById('portal-tab-stock')?.addEventListener('click', () => setLoginPortal('stock'));
     document.getElementById('portal-tab-pa')?.addEventListener('click', () => setLoginPortal('personal_assist'));
+    document.getElementById('portal-tab-clicker')?.addEventListener('click', () => setLoginPortal('clicker'));
 
     async function loadMarksheetLinkStatus() {
       if (state.user?.role !== 'admin') return;
@@ -4325,6 +4356,44 @@
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
+      }
+    });
+
+    // BKU Smart Clicker Login (v101 — uses Marksheet Admin/Teacher credentials, opens standalone clicker.html)
+    document.getElementById('clk-login-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('clk-login-error');
+      const btn = document.getElementById('clk-login-submit-btn');
+      errEl.classList.add('hidden');
+      const u = document.getElementById('clk-login-username').value.trim();
+      const p = document.getElementById('clk-login-password').value;
+      if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }
+      try {
+        const res = await runGas('apiMarksheetLogin', u, p);
+        if (!res || !res.ok) {
+          errEl.textContent = (res && res.error) || 'Invalid Marksheet Username or Password.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (res.pending_approval || (res.user && String(res.user.status || '').toLowerCase() === 'pending' && res.user.role !== 'admin')) {
+          errEl.textContent = 'Your Teacher account is still pending Marksheet Admin approval.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const authObj = { username: u, password: p, year_id: (res.current_year && res.current_year.year_id) || '' };
+        try {
+          localStorage.setItem('bku_clicker_session_v1', JSON.stringify({
+            user: res.user,
+            auth: authObj,
+            savedAt: Date.now()
+          }));
+        } catch (_) {}
+        window.location.href = './clicker.html';
+      } catch (err) {
+        errEl.textContent = err.message || 'Login failed.';
+        errEl.classList.remove('hidden');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '&#128225; Sign In to BKU Smart Clicker'; }
       }
     });
 
@@ -8565,7 +8634,7 @@ service cloud.firestore {
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 100;
+    const BKU_APP_VERSION = 104;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -9195,7 +9264,7 @@ service cloud.firestore {
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v100</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v104</span>
             </p>
           </div>
         </div>
@@ -9456,7 +9525,7 @@ service cloud.firestore {
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v104</span>
             </p>
           </div>
         </div>
@@ -14370,7 +14439,7 @@ service cloud.firestore {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(...DARK);
-        doc.text("BKU School ERP | OMR v100 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
+        doc.text("BKU School ERP | OMR v104 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
 
         const safeName = String(testObj.test_name || 'OMR_Test').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
         doc.save(`OMR_${safeName}_${testObj.question_count}Q.pdf`);
@@ -15684,7 +15753,7 @@ service cloud.firestore {
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(6.5);
           doc.setTextColor(...DARK);
-          doc.text(`BKU School ERP | OMR v100 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
+          doc.text(`BKU School ERP | OMR v104 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
         }
 
         let pageNum = 1;
