@@ -1,6 +1,6 @@
 /**
  * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
- * Firebase Firestore Cloud Backend (Version 36 — Auto-Update + Teacher-Friendly Save Button)
+ * Firebase Firestore Cloud Backend (Version 99 — Transactions, Chunked Deletes, Full Backup/Restore & Stock Integrity)
  *
  * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
  * Optimized Firestore Document Schema:
@@ -44,6 +44,34 @@
   function _fmtLocalDate(dt) {
     const pad = (n) => String(n).padStart(2, '0');
     return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  }
+
+  function _fmtLocalYm(dt) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}`;
+  }
+
+  async function commitDeleteBatches(refs) {
+    const CHUNK = 350;
+    for (let i = 0; i < refs.length; i += CHUNK) {
+      const batch = getDb().batch();
+      const slice = refs.slice(i, i + CHUNK);
+      slice.forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+  }
+
+  async function commitSetBatches(ops) {
+    const CHUNK = 350;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const batch = getDb().batch();
+      const slice = ops.slice(i, i + CHUNK);
+      slice.forEach((op) => {
+        if (op.merge) batch.set(op.ref, op.data, { merge: true });
+        else batch.set(op.ref, op.data);
+      });
+      await batch.commit();
+    }
   }
 
   function normalizeDateStr(d) {
@@ -193,6 +221,35 @@
     return data;
   }
 
+  async function mutateUsersDoc(mutator) {
+    const ref = getDb().collection('bku_global').doc('users');
+    return await getDb().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      let data = snap.exists ? (snap.data() || {}) : null;
+      if (!data) {
+        data = {
+          att_users: [
+            { username: 'admin', password: ['ad','min','123'].join(''), role: 'admin', display_name: 'School Admin' },
+            { username: 'teacher', password: ['tea','cher','123'].join(''), role: 'teacher', display_name: 'Class Teacher' }
+          ],
+          mk_users: [
+            {
+              id: 'MKU-ADMIN', teacher_name: 'Exam Admin', email: '', phone: '',
+              username: 'markadmin', password: ['mark','admin','123'].join(''),
+              role: 'admin', status: 'Active', created_at: nowIso()
+            }
+          ]
+        };
+      }
+      data.att_users = Array.isArray(data.att_users) ? data.att_users.slice() : [];
+      data.mk_users = Array.isArray(data.mk_users) ? data.mk_users.slice() : [];
+      const res = await mutator(data);
+      const patch = (res && res.patch && typeof res.patch === 'object') ? res.patch : data;
+      tx.set(ref, patch, { merge: true });
+      return { uDoc: { ...data, ...patch }, result: res ? res.result : undefined };
+    });
+  }
+
   function resolveYear(settings, requestedYearId) {
     const list = Array.isArray(settings.academic_years) && settings.academic_years.length
       ? settings.academic_years
@@ -222,7 +279,7 @@
         student_groups: (d.student_groups && typeof d.student_groups === 'object') ? d.student_groups : {}
       };
     }
-    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [], wing_config: null };
+    const empty = { classes: [], exams: [], subjects: [], class_subjects: [], teacher_subjects: [], class_teachers: [], subject_unlocks: [], wing_config: null, merged_subjects: [], student_groups: {} };
     await ref.set(empty);
     return empty;
   }
@@ -230,6 +287,30 @@
   async function saveYearMeta(yearId, meta) {
     await getDb().collection('bku_years').doc(String(yearId)).set(meta, { merge: true });
     return meta;
+  }
+
+  async function mutateYearMeta(yearId, mutator) {
+    const ref = getDb().collection('bku_years').doc(String(yearId));
+    return await getDb().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const d = snap.exists ? (snap.data() || {}) : {};
+      const meta = {
+        classes: Array.isArray(d.classes) ? d.classes.slice() : [],
+        exams: Array.isArray(d.exams) ? d.exams.slice() : [],
+        subjects: Array.isArray(d.subjects) ? d.subjects.slice() : [],
+        class_subjects: Array.isArray(d.class_subjects) ? d.class_subjects.slice() : [],
+        teacher_subjects: Array.isArray(d.teacher_subjects) ? d.teacher_subjects.slice() : [],
+        class_teachers: Array.isArray(d.class_teachers) ? d.class_teachers.slice() : [],
+        subject_unlocks: Array.isArray(d.subject_unlocks) ? d.subject_unlocks.slice() : [],
+        wing_config: (d.wing_config && typeof d.wing_config === 'object') ? d.wing_config : null,
+        merged_subjects: Array.isArray(d.merged_subjects) ? d.merged_subjects.slice() : [],
+        student_groups: (d.student_groups && typeof d.student_groups === 'object') ? { ...d.student_groups } : {}
+      };
+      const res = await mutator(meta);
+      const patch = (res && res.patch && typeof res.patch === 'object') ? res.patch : meta;
+      tx.set(ref, patch, { merge: true });
+      return { meta: { ...meta, ...patch }, result: res ? res.result : undefined };
+    });
   }
 
   async function getAllStudentsForYear(yearId, classesList) {
@@ -512,12 +593,13 @@
       const tUser = String(targetUsername || '').trim().toLowerCase();
       const np = String(newPassword || '').trim();
       if (np.length < 4) throw new Error('Password must be at least 4 characters.');
-      const uDoc = await getUsersDoc();
-      const found = (uDoc.att_users || []).find((u) => String(u.username).toLowerCase() === tUser);
-      if (!found) throw new Error(`User "${targetUsername}" not found.`);
-      found.password = np;
-      await saveUsersDoc({ att_users: uDoc.att_users });
-      return { ok: true, message: `Password updated for "${found.username}".` };
+      const { result } = await mutateUsersDoc((uDoc) => {
+        const found = (uDoc.att_users || []).find((u) => String(u.username).toLowerCase() === tUser);
+        if (!found) throw new Error(`User "${targetUsername}" not found.`);
+        found.password = np;
+        return { patch: { att_users: uDoc.att_users }, result: found.username };
+      });
+      return { ok: true, message: `Password updated for "${result}".` };
     },
 
     async apiGetClasses(auth) {
@@ -624,7 +706,7 @@
       const idSet = new Set((Array.isArray(ids) ? ids : []).map(String));
       if (!idSet.size) return { ok: true, deleted: 0 };
       const snap = await getDb().collection('bku_students').where('year_id', '==', curYear.year_id).get();
-      const batch = getDb().batch();
+      const ops = [];
       let deleted = 0;
       snap.forEach((doc) => {
         const d = doc.data() || {};
@@ -632,10 +714,10 @@
         const kept = orig.filter((s) => !idSet.has(String(s.id)));
         if (kept.length !== orig.length) {
           deleted += (orig.length - kept.length);
-          batch.set(doc.ref, { ...d, students: kept });
+          ops.push({ ref: doc.ref, data: { ...d, students: kept }, merge: false });
         }
       });
-      await batch.commit();
+      if (ops.length) await commitSetBatches(ops);
       return { ok: true, deleted };
     },
 
@@ -672,14 +754,23 @@
         });
       }
       if (clsChanged) await saveYearMeta(curYear.year_id, { classes: meta.classes });
-      let added = 0;
+      let added = 0, skipped = 0;
       for (const cid of Object.keys(byClass)) {
         const cur = await getClassStudentsDoc(curYear.year_id, cid);
-        const merged = cur.concat(byClass[cid]);
-        added += byClass[cid].length;
-        await saveClassStudentsDoc(curYear.year_id, cid, merged);
+        const seenRolls = new Set(cur.map((s) => String(s.roll_no || '').trim().toLowerCase()).filter(Boolean));
+        const toAdd = [];
+        for (const s of byClass[cid]) {
+          const rk = String(s.roll_no || '').trim().toLowerCase();
+          if (rk && seenRolls.has(rk)) { skipped++; continue; }
+          if (rk) seenRolls.add(rk);
+          toAdd.push(s);
+        }
+        if (toAdd.length) {
+          added += toAdd.length;
+          await saveClassStudentsDoc(curYear.year_id, cid, cur.concat(toAdd));
+        }
       }
-      return { ok: true, added };
+      return { ok: true, added, skipped };
     },
 
     async apiGetAttendance(auth, classId, attDate) {
@@ -890,18 +981,18 @@
     async apiManualClearPreviousMonths(auth) {
       const { settings } = await requireAttAuth(auth, 'admin');
       const curYear = resolveYear(settings, auth.year_id);
-      const curYm = new Date().toISOString().slice(0, 7);
+      const curYm = _fmtLocalYm(new Date());
       const snap = await getDb().collection('bku_attendance').where('year_id', '==', curYear.year_id).get();
-      const batch = getDb().batch();
-      let deleted = 0;
+      const refsToDelete = [];
       snap.forEach((doc) => {
         const d = doc.data() || {};
-        if (String(d.date || '').slice(0, 7) < curYm) {
-          batch.delete(doc.ref);
-          deleted++;
+        const dm = String(d.date || '').slice(0, 7);
+        if (dm && /^\d{4}-\d{2}$/.test(dm) && dm < curYm) {
+          refsToDelete.push(doc.ref);
         }
       });
-      if (deleted > 0) await batch.commit();
+      const deleted = refsToDelete.length;
+      if (deleted > 0) await commitDeleteBatches(refsToDelete);
       settings.last_cleared_month = curYm;
       await saveSettingsDoc({ last_cleared_month: curYm });
       return { ok: true, deleted_rows: deleted, cleanup: buildCleanupStatus(settings) };
@@ -914,7 +1005,8 @@
 
     async apiSetMarksheetSheetId(auth) {
       await requireAttAuth(auth, 'admin');
-      return { ok: true, linked: true, message: 'Firebase Firestore is already linked automatically for both Attendance & Marksheet!' };
+      const label = `Firebase Firestore (${FIREBASE_CONFIG.projectId})`;
+      return { ok: true, linked: true, sheet_id: label, sheet_name: label, message: 'Firebase Firestore is already linked automatically for both Attendance & Marksheet!' };
     },
 
     async apiCreateAcademicYear(auth, payload) {
@@ -926,6 +1018,9 @@
         throw new Error(`Academic Year "${label}" already exists.`);
       }
       const safeId = label.replace(/[^a-zA-Z0-9_-]/g, '-');
+      if (list.some((y) => String(y.year_id).toLowerCase() === safeId.toLowerCase())) {
+        throw new Error(`Academic Year ID "${safeId}" already exists (conflicts with "${label}").`);
+      }
       const copyStructure = !!(payload && payload.copy_structure);
       const setActive = !!(payload && payload.set_active);
       const srcYear = resolveYear(settings, auth.year_id);
@@ -1040,16 +1135,17 @@
       const uname = String(payload && payload.username || '').trim();
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Teacher Name, Username, and Password (4+ chars) are required.');
-      const uDoc = await getUsersDoc();
-      if ((uDoc.mk_users || []).some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
-        throw new Error(`Username "${uname}" is already taken.`);
-      }
-      const newU = {
-        id: uid('MKU'), teacher_name: name, email, phone,
-        username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
-      };
-      uDoc.mk_users.push(newU);
-      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      await mutateUsersDoc((uDoc) => {
+        if ((uDoc.mk_users || []).some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+          throw new Error(`Username "${uname}" is already taken.`);
+        }
+        const newU = {
+          id: uid('MKU'), teacher_name: name, email, phone,
+          username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
+        };
+        uDoc.mk_users.push(newU);
+        return { patch: { mk_users: uDoc.mk_users } };
+      });
       return {
         ok: true,
         pending_approval: true,
@@ -1068,25 +1164,23 @@
     },
 
     async apiMarksheetAdminUpdateSelfSecurity(auth, newPassword, recoveryPin) {
-      const { user, uDoc } = await requireMkAuth(auth, 'admin');
-      const idx = uDoc.mk_users.findIndex((u) => u.id === user.id || u.role === 'admin');
-      if (idx === -1) throw new Error('Marksheet Admin account not found.');
-      const target = uDoc.mk_users[idx];
+      const { user } = await requireMkAuth(auth, 'admin');
       const np = String(newPassword || '').trim();
       const pin = String(recoveryPin || '').trim();
       if (!np && !pin) throw new Error('Enter a New Password or a Secret Recovery PIN.');
-      if (np) {
-        if (np.length < 4) throw new Error('New Password must be at least 4 characters.');
-        target.password = np;
-      }
-      if (pin) {
-        if (pin.length < 4 || pin.length > 12) throw new Error('Recovery PIN must be 4 to 12 characters.');
-        target.recovery_pin = pin;
-      }
-      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      if (np && np.length < 4) throw new Error('New Password must be at least 4 characters.');
+      if (pin && (pin.length < 4 || pin.length > 12)) throw new Error('Recovery PIN must be 4 to 12 characters.');
+      const { result: hasPin } = await mutateUsersDoc((uDoc) => {
+        const idx = uDoc.mk_users.findIndex((u) => u.id === user.id || u.role === 'admin');
+        if (idx === -1) throw new Error('Marksheet Admin account not found.');
+        const target = uDoc.mk_users[idx];
+        if (np) target.password = np;
+        if (pin) target.recovery_pin = pin;
+        return { patch: { mk_users: uDoc.mk_users }, result: Boolean(target.recovery_pin) };
+      });
       return {
         ok: true,
-        has_recovery_pin: Boolean(target.recovery_pin),
+        has_recovery_pin: hasPin,
         message: 'Marksheet Admin password / recovery PIN updated successfully.'
       };
     },
@@ -1097,18 +1191,19 @@
       const np = String(newPassword || '').trim();
       if (!uname || !pin || !np) throw new Error('Enter Admin Username, Secret Recovery PIN, and New Password.');
       if (np.length < 4) throw new Error('New Password must be at least 4 characters.');
-      const uDoc = await getUsersDoc();
-      const idx = (uDoc.mk_users || []).findIndex((u) => u.role === 'admin' && String(u.username || '').trim().toLowerCase() === uname);
-      if (idx === -1) throw new Error('Marksheet Admin username not found.');
-      const target = uDoc.mk_users[idx];
-      if (!target.recovery_pin) {
-        throw new Error('Recovery PIN is not set yet. Reset password via Firebase Console (bku_global -> users -> mk_users).');
-      }
-      if (String(target.recovery_pin).trim() !== pin) {
-        throw new Error('Incorrect Secret Recovery PIN.');
-      }
-      target.password = np;
-      await saveUsersDoc({ mk_users: uDoc.mk_users });
+      await mutateUsersDoc((uDoc) => {
+        const idx = (uDoc.mk_users || []).findIndex((u) => u.role === 'admin' && String(u.username || '').trim().toLowerCase() === uname);
+        if (idx === -1) throw new Error('Marksheet Admin username not found.');
+        const target = uDoc.mk_users[idx];
+        if (!target.recovery_pin) {
+          throw new Error('Recovery PIN is not set yet. Reset password via Firebase Console (bku_global -> users -> mk_users).');
+        }
+        if (String(target.recovery_pin).trim() !== pin) {
+          throw new Error('Incorrect Secret Recovery PIN.');
+        }
+        target.password = np;
+        return { patch: { mk_users: uDoc.mk_users } };
+      });
       return { ok: true, message: 'Admin password reset successfully! You can now sign in with your new password.' };
     },
 
@@ -1217,35 +1312,25 @@
       const sid = String(subjectId || '').trim();
       if (!eid || !cid || !sid) throw new Error('Exam, Class, and Subject are required.');
       const curYear = resolveYear(settings, auth.year_id);
-      const meta = await getYearMeta(curYear.year_id);
-
-      const hasUnlockPerm = Array.isArray(user.allowed_tabs) && (user.allowed_tabs.includes('classsheet') || user.allowed_tabs.includes('teachers'));
-      if (user.role !== 'admin' && !hasUnlockPerm) {
-        const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
-        if (!ctRec || ctRec.teacher_id !== user.id) {
-          throw new Error('Only the assigned Class Teacher or Marksheet Admin can enable/disable subjects.');
-        }
-        const assignedList = meta.teacher_subjects.filter((ts) => ts.class_id === cid && ts.subject_id === sid);
-        if (!assignedList.length || assignedList.some((a) => a.teacher_id === user.id)) {
-          throw new Error('You handle this subject as Class Teacher. Please ask Marksheet Admin to enable/unlock it for you.');
-        }
-      }
-
       const wantEnabled = !!enabled;
-      const unlocks = (meta.subject_unlocks || []).slice();
-      const idx = unlocks.findIndex((u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid);
-      const rec = {
-        exam_id: eid,
-        class_id: cid,
-        subject_id: sid,
-        enabled: wantEnabled,
-        updated_by: user.teacher_name,
-        updated_at: nowIso()
-      };
-      if (idx >= 0) unlocks[idx] = rec;
-      else unlocks.push(rec);
-
-      await saveYearMeta(curYear.year_id, { subject_unlocks: unlocks });
+      const hasUnlockPerm = Array.isArray(user.allowed_tabs) && (user.allowed_tabs.includes('classsheet') || user.allowed_tabs.includes('teachers'));
+      await mutateYearMeta(curYear.year_id, (meta) => {
+        if (user.role !== 'admin' && !hasUnlockPerm) {
+          const ctRec = meta.class_teachers.find((ct) => ct.class_id === cid);
+          if (!ctRec || ctRec.teacher_id !== user.id) {
+            throw new Error('Only the assigned Class Teacher or Marksheet Admin can enable/disable subjects.');
+          }
+          const assignedList = meta.teacher_subjects.filter((ts) => ts.class_id === cid && ts.subject_id === sid);
+          if (!assignedList.length || assignedList.some((a) => a.teacher_id === user.id)) {
+            throw new Error('You handle this subject as Class Teacher. Please ask Marksheet Admin to enable/unlock it for you.');
+          }
+        }
+        const unlocks = (meta.subject_unlocks || []).slice();
+        const idx = unlocks.findIndex((u) => u.exam_id === eid && u.class_id === cid && u.subject_id === sid);
+        const rec = { exam_id: eid, class_id: cid, subject_id: sid, enabled: wantEnabled, updated_by: user.teacher_name, updated_at: nowIso() };
+        if (idx >= 0) unlocks[idx] = rec; else unlocks.push(rec);
+        return { patch: { subject_unlocks: unlocks } };
+      });
       return { ok: true, enabled: wantEnabled, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
@@ -1453,108 +1538,117 @@
     async apiMarksheetTeacherAddSubject(auth, classId, subjectId) {
       const { user, settings, uDoc } = await requireMkAuth(auth);
       const curYear = resolveYear(settings, auth.year_id);
-      const meta = await getYearMeta(curYear.year_id);
       const cid = String(classId || ''), sid = String(subjectId || '');
-      const cObj = meta.classes.find((c) => c.id === cid);
-      const sObj = meta.subjects.find((s) => s.id === sid);
-      const sNameUp = String((sObj && sObj.name) || sid).trim().toUpperCase();
-      const isReadingSub = sNameUp === 'ENG READING' || sNameUp === 'TAM READING' || sNameUp === 'HIN READING' || sNameUp.includes('READING');
-      const maxTeachers = isReadingSub ? 2 : 1;
-      const existingList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
-      if (existingList.some((t) => t.teacher_id === user.id)) {
-        throw new Error('You already handle this subject for this class.');
-      }
-      if (existingList.length >= maxTeachers) {
-        const names = existingList.map((t) => t.teacher_name).join(', ');
-        throw new Error(isReadingSub
-          ? `Already assigned to 2 teachers (${names}). Maximum 2 teachers allowed for Reading subjects.`
-          : `Already assigned to ${names}.`);
-      }
-      meta.teacher_subjects.push({
-        id: uid('TS'), teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name,
-        class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
-        subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+      await mutateYearMeta(curYear.year_id, (meta) => {
+        const cObj = meta.classes.find((c) => c.id === cid);
+        const sObj = meta.subjects.find((s) => s.id === sid);
+        const sNameUp = String((sObj && sObj.name) || sid).trim().toUpperCase();
+        const isReadingSub = sNameUp === 'ENG READING' || sNameUp === 'TAM READING' || sNameUp === 'HIN READING' || sNameUp.includes('READING');
+        const maxTeachers = isReadingSub ? 2 : 1;
+        const existingList = meta.teacher_subjects.filter((t) => t.class_id === cid && t.subject_id === sid);
+        if (existingList.some((t) => t.teacher_id === user.id)) {
+          throw new Error('You already handle this subject for this class.');
+        }
+        if (existingList.length >= maxTeachers) {
+          const names = existingList.map((t) => t.teacher_name).join(', ');
+          throw new Error(isReadingSub
+            ? `Already assigned to 2 teachers (${names}). Maximum 2 teachers allowed for Reading subjects.`
+            : `Already assigned to ${names}.`);
+        }
+        meta.teacher_subjects.push({
+          id: uid('TS'), teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name,
+          class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
+          subject_id: sid, subject_name: sObj ? sObj.name : sid, created_at: nowIso()
+        });
+        return { patch: { teacher_subjects: meta.teacher_subjects } };
       });
-      await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetTeacherRemoveSubject(auth, mappingId) {
       const { user, settings, uDoc } = await requireMkAuth(auth);
       const curYear = resolveYear(settings, auth.year_id);
-      const meta = await getYearMeta(curYear.year_id);
-      const item = meta.teacher_subjects.find((t) => t.id === String(mappingId));
-      if (!item) throw new Error('Assignment not found.');
-      if (user.role !== 'admin' && item.teacher_id !== user.id) throw new Error('Cannot remove another teacher assignment.');
-      meta.teacher_subjects = meta.teacher_subjects.filter((t) => t.id !== String(mappingId));
-      await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
+      await mutateYearMeta(curYear.year_id, (meta) => {
+        const item = meta.teacher_subjects.find((t) => t.id === String(mappingId));
+        if (!item) throw new Error('Assignment not found.');
+        if (user.role !== 'admin' && item.teacher_id !== user.id) throw new Error('Cannot remove another teacher assignment.');
+        const nextTs = meta.teacher_subjects.filter((t) => t.id !== String(mappingId));
+        return { patch: { teacher_subjects: nextTs } };
+      });
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetAssignClassTeacher(auth, classId, action) {
       const { user, settings, uDoc } = await requireMkAuth(auth);
       const curYear = resolveYear(settings, auth.year_id);
-      const meta = await getYearMeta(curYear.year_id);
       const cid = String(classId || '');
       const act = String(action || 'assign');
-      const existingIdx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
-      if (act === 'remove') {
-        if (existingIdx !== -1) {
-          if (user.role !== 'admin' && meta.class_teachers[existingIdx].teacher_id !== user.id) {
-            throw new Error('Only the assigned Class Teacher or Admin can remove this assignment.');
+      await mutateYearMeta(curYear.year_id, (meta) => {
+        const existingIdx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
+        if (act === 'remove') {
+          if (existingIdx !== -1) {
+            if (user.role !== 'admin' && meta.class_teachers[existingIdx].teacher_id !== user.id) {
+              throw new Error('Only the assigned Class Teacher or Admin can remove this assignment.');
+            }
+            meta.class_teachers.splice(existingIdx, 1);
           }
-          meta.class_teachers.splice(existingIdx, 1);
+        } else {
+          if (existingIdx !== -1 && meta.class_teachers[existingIdx].teacher_id !== user.id && user.role !== 'admin') {
+            throw new Error(`Already assigned to ${meta.class_teachers[existingIdx].teacher_name}.`);
+          }
+          const cObj = meta.classes.find((c) => c.id === cid);
+          const rec = {
+            class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
+            teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name, updated_at: nowIso()
+          };
+          if (existingIdx !== -1) meta.class_teachers[existingIdx] = rec; else meta.class_teachers.push(rec);
         }
-      } else {
-        if (existingIdx !== -1 && meta.class_teachers[existingIdx].teacher_id !== user.id && user.role !== 'admin') {
-          throw new Error(`Already assigned to ${meta.class_teachers[existingIdx].teacher_name}.`);
-        }
-        const cObj = meta.classes.find((c) => c.id === cid);
-        const rec = {
-          class_id: cid, class_section: cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid,
-          teacher_id: user.id, teacher_username: user.username, teacher_name: user.teacher_name, updated_at: nowIso()
-        };
-        if (existingIdx !== -1) meta.class_teachers[existingIdx] = rec; else meta.class_teachers.push(rec);
-      }
-      await saveYearMeta(curYear.year_id, { class_teachers: meta.class_teachers });
+        return { patch: { class_teachers: meta.class_teachers } };
+      });
       return { ok: true, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetAdminManageUser(auth, targetId, action, newPassword) {
-      const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
+      const { user, settings } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
-      const idx = uDoc.mk_users.findIndex((u) => u.id === String(targetId));
-      if (idx === -1) throw new Error('Teacher account not found.');
-      const target = uDoc.mk_users[idx];
-      if (action === 'delete') {
-        if (target.role === 'admin') throw new Error('Cannot delete Marksheet Admin account.');
-        uDoc.mk_users.splice(idx, 1);
-        await saveUsersDoc({ mk_users: uDoc.mk_users });
-        const meta = await getYearMeta(curYear.year_id);
-        meta.teacher_subjects = meta.teacher_subjects.filter((t) => t.teacher_id !== target.id);
-        meta.class_teachers = meta.class_teachers.filter((ct) => ct.teacher_id !== target.id);
-        await saveYearMeta(curYear.year_id, meta);
-        return { ok: true, message: 'Teacher account deleted.', bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
-      }
-      if (action === 'approve') {
-        target.status = 'Active';
-        await saveUsersDoc({ mk_users: uDoc.mk_users });
-        return { ok: true, message: `${target.teacher_name} approved & activated!`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
-      }
-      if (action === 'toggle_status') {
-        if (target.role === 'admin') throw new Error('Cannot deactivate Marksheet Admin account.');
-        target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
-        await saveUsersDoc({ mk_users: uDoc.mk_users });
-        return { ok: true, message: `Teacher status set to ${target.status}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
-      }
       if (action === 'reset_password') {
         const np = String(newPassword || '').trim();
         if (np.length < 4) throw new Error('New password must be at least 4 characters.');
-        target.password = np;
-        await saveUsersDoc({ mk_users: uDoc.mk_users });
-        return { ok: true, message: `Password reset for ${target.teacher_name}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
       }
-      throw new Error('Unknown action.');
+      const { uDoc: freshUDoc, result } = await mutateUsersDoc((uDoc) => {
+        const idx = uDoc.mk_users.findIndex((u) => u.id === String(targetId));
+        if (idx === -1) throw new Error('Teacher account not found.');
+        const target = uDoc.mk_users[idx];
+        if (action === 'delete') {
+          if (target.role === 'admin') throw new Error('Cannot delete Marksheet Admin account.');
+          const delId = target.id;
+          uDoc.mk_users.splice(idx, 1);
+          return { patch: { mk_users: uDoc.mk_users }, result: { deletedId: delId, msg: 'Teacher account deleted.' } };
+        }
+        if (action === 'approve') {
+          target.status = 'Active';
+          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `${target.teacher_name} approved & activated!` } };
+        }
+        if (action === 'toggle_status') {
+          if (target.role === 'admin') throw new Error('Cannot deactivate Marksheet Admin account.');
+          target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
+          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `Teacher status set to ${target.status}.` } };
+        }
+        if (action === 'reset_password') {
+          target.password = String(newPassword || '').trim();
+          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `Password reset for ${target.teacher_name}.` } };
+        }
+        throw new Error('Unknown action.');
+      });
+      if (result && result.deletedId) {
+        await mutateYearMeta(curYear.year_id, (meta) => ({
+          patch: {
+            teacher_subjects: meta.teacher_subjects.filter((t) => t.teacher_id !== result.deletedId),
+            class_teachers: meta.class_teachers.filter((ct) => ct.teacher_id !== result.deletedId)
+          }
+        }));
+      }
+      return { ok: true, message: result.msg, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, freshUDoc) };
     },
 
     async apiMarksheetAdminCreateTeacher(auth, payload) {
@@ -1564,55 +1658,58 @@
       const uname = String(payload && payload.username || '').trim();
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
-      if (uDoc.mk_users.some((u) => u.username.toLowerCase() === uname.toLowerCase())) {
-        throw new Error(`Username "${uname}" already exists.`);
-      }
       const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
-      uDoc.mk_users.push({
-        id: uid('MKU'), teacher_name: name,
-        email: String(payload.email || '').trim().toLowerCase(),
-        phone: String(payload.phone || '').trim(),
-        username: uname, password: pwd, role: 'teacher',
-        role_label: String(payload.role_label || '').trim(),
-        allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
-        status: 'Active', created_at: nowIso()
+      const { uDoc: freshUDoc } = await mutateUsersDoc((ud) => {
+        if (ud.mk_users.some((u) => String(u.username || '').toLowerCase() === uname.toLowerCase())) {
+          throw new Error(`Username "${uname}" already exists.`);
+        }
+        ud.mk_users.push({
+          id: uid('MKU'), teacher_name: name,
+          email: String(payload.email || '').trim().toLowerCase(),
+          phone: String(payload.phone || '').trim(),
+          username: uname, password: pwd, role: 'teacher',
+          role_label: String(payload.role_label || '').trim(),
+          allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
+          status: 'Active', created_at: nowIso()
+        });
+        return { patch: { mk_users: ud.mk_users } };
       });
-      await saveUsersDoc({ mk_users: uDoc.mk_users });
-      return { ok: true, message: `Teacher "${name}" created.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      return { ok: true, message: `Teacher "${name}" created.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, freshUDoc) };
     },
 
     async apiMarksheetAdminUpdateTeacher(auth, payload) {
       const { user, settings, uDoc } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
       const tid = String(payload && payload.id || '');
-      const target = uDoc.mk_users.find((u) => u.id === tid);
-      if (!target) throw new Error('Teacher not found.');
-      const newUname = String(payload.username || target.username).trim();
-      if (uDoc.mk_users.some((u) => u.id !== tid && u.username.toLowerCase() === newUname.toLowerCase())) {
-        throw new Error(`Username "${newUname}" is already used.`);
+      const newPw = String(payload.new_password !== undefined ? payload.new_password : (payload.password !== undefined ? payload.password : '')).trim();
+      if (newPw && newPw.length < 4) {
+        throw new Error('New password must be at least 4 characters (or leave blank to keep current password).');
       }
-      target.teacher_name = String(payload.teacher_name || target.teacher_name).trim();
-      target.email = String(payload.email !== undefined ? payload.email : target.email).trim().toLowerCase();
-      target.phone = String(payload.phone !== undefined ? payload.phone : target.phone).trim();
-      target.username = newUname;
-      const newPw = String(payload.new_password || payload.password || '').trim();
-      if (newPw.length >= 4) {
-        target.password = newPw;
-      }
-      if (payload.role_label !== undefined) {
-        target.role_label = String(payload.role_label || '').trim();
-      }
-      if (payload.allowed_tabs !== undefined) {
-        const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
-        target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
-      }
-      await saveUsersDoc({ mk_users: uDoc.mk_users });
-      // Sync updated name/username in current year mappings
-      const meta = await getYearMeta(curYear.year_id);
-      meta.teacher_subjects.forEach((t) => { if (t.teacher_id === tid) { t.teacher_name = target.teacher_name; t.teacher_username = target.username; } });
-      meta.class_teachers.forEach((ct) => { if (ct.teacher_id === tid) { ct.teacher_name = target.teacher_name; ct.teacher_username = target.username; } });
-      await saveYearMeta(curYear.year_id, meta);
-      return { ok: true, message: `Updated credentials for ${target.teacher_name}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
+      const { uDoc: freshUDoc, result: updatedInfo } = await mutateUsersDoc((ud) => {
+        const target = ud.mk_users.find((u) => u.id === tid);
+        if (!target) throw new Error('Teacher not found.');
+        const newUname = String(payload.username || target.username).trim();
+        if (ud.mk_users.some((u) => u.id !== tid && String(u.username || '').toLowerCase() === newUname.toLowerCase())) {
+          throw new Error(`Username "${newUname}" is already used.`);
+        }
+        target.teacher_name = String(payload.teacher_name || target.teacher_name).trim();
+        target.email = String(payload.email !== undefined ? payload.email : target.email).trim().toLowerCase();
+        target.phone = String(payload.phone !== undefined ? payload.phone : target.phone).trim();
+        target.username = newUname;
+        if (newPw.length >= 4) target.password = newPw;
+        if (payload.role_label !== undefined) target.role_label = String(payload.role_label || '').trim();
+        if (payload.allowed_tabs !== undefined) {
+          const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+          target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
+        }
+        return { patch: { mk_users: ud.mk_users }, result: { name: target.teacher_name, username: target.username } };
+      });
+      await mutateYearMeta(curYear.year_id, (meta) => {
+        meta.teacher_subjects.forEach((t) => { if (t.teacher_id === tid) { t.teacher_name = updatedInfo.name; t.teacher_username = updatedInfo.username; } });
+        meta.class_teachers.forEach((ct) => { if (ct.teacher_id === tid) { ct.teacher_name = updatedInfo.name; ct.teacher_username = updatedInfo.username; } });
+        return { patch: { teacher_subjects: meta.teacher_subjects, class_teachers: meta.class_teachers } };
+      });
+      return { ok: true, message: `Updated credentials for ${updatedInfo.name}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, freshUDoc) };
     },
 
     async apiMarksheetAdminHandoverTeacher(auth, fromTeacherId, toTeacherId, opts) {
@@ -1622,29 +1719,35 @@
       const toU = uDoc.mk_users.find((u) => u.id === String(toTeacherId));
       if (!fromU || !toU) throw new Error('Select valid outgoing and incoming teachers.');
       if (fromU.id === toU.id) throw new Error('Outgoing and incoming teachers must be different.');
-      const meta = await getYearMeta(curYear.year_id);
-      let movedSubs = 0, movedCt = 0;
-      meta.teacher_subjects.forEach((t) => {
-        if (t.teacher_id === fromU.id) {
-          t.teacher_id = toU.id; t.teacher_name = toU.teacher_name; t.teacher_username = toU.username;
-          movedSubs++;
-        }
+      const { result: counts } = await mutateYearMeta(curYear.year_id, (meta) => {
+        let movedSubs = 0, movedCt = 0;
+        meta.teacher_subjects.forEach((t) => {
+          if (t.teacher_id === fromU.id) {
+            t.teacher_id = toU.id; t.teacher_name = toU.teacher_name; t.teacher_username = toU.username;
+            movedSubs++;
+          }
+        });
+        meta.class_teachers.forEach((ct) => {
+          if (ct.teacher_id === fromU.id) {
+            ct.teacher_id = toU.id; ct.teacher_name = toU.teacher_name; ct.teacher_username = toU.username;
+            movedCt++;
+          }
+        });
+        return { patch: { teacher_subjects: meta.teacher_subjects, class_teachers: meta.class_teachers }, result: { movedSubs, movedCt } };
       });
-      meta.class_teachers.forEach((ct) => {
-        if (ct.teacher_id === fromU.id) {
-          ct.teacher_id = toU.id; ct.teacher_name = toU.teacher_name; ct.teacher_username = toU.username;
-          movedCt++;
-        }
-      });
-      await saveYearMeta(curYear.year_id, meta);
+      let outUDoc = uDoc;
       if (opts && opts.deactivate_old && fromU.role !== 'admin') {
-        fromU.status = 'Inactive';
-        await saveUsersDoc({ mk_users: uDoc.mk_users });
+        const txRes = await mutateUsersDoc((ud) => {
+          const fu = ud.mk_users.find((u) => u.id === fromU.id);
+          if (fu && fu.role !== 'admin') fu.status = 'Inactive';
+          return { patch: { mk_users: ud.mk_users } };
+        });
+        outUDoc = txRes.uDoc;
       }
       return {
         ok: true,
-        message: `Handover complete: ${movedSubs} subject(s) & ${movedCt} class teacher role(s) transferred to ${toU.teacher_name}.`,
-        bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc)
+        message: `Handover complete: ${counts.movedSubs} subject(s) & ${counts.movedCt} class teacher role(s) transferred to ${toU.teacher_name}.`,
+        bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, outUDoc)
       };
     },
 
@@ -1657,18 +1760,16 @@
       const roleType = String(payload && payload.role_type || 'subject').toLowerCase();
       const target = uDoc.mk_users.find((u) => u.id === tid);
       if (!target || !cid) throw new Error('Select Teacher and Class.');
-      const meta = await getYearMeta(curYear.year_id);
-      const cObj = meta.classes.find((c) => c.id === cid);
-      const clsLabel = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
-
-      if (roleType === 'class_teacher') {
-        const idx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
-        const rec = { class_id: cid, class_section: clsLabel, teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name, updated_at: nowIso() };
-        if (idx !== -1) meta.class_teachers[idx] = rec; else meta.class_teachers.push(rec);
-        await saveYearMeta(curYear.year_id, { class_teachers: meta.class_teachers });
-        return { ok: true, message: `${target.teacher_name} assigned as Class Teacher of ${clsLabel}.`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
-      } else {
-        if (!sid) throw new Error('Select a Subject.');
+      if (roleType !== 'class_teacher' && !sid) throw new Error('Select a Subject.');
+      const { result: msg } = await mutateYearMeta(curYear.year_id, (meta) => {
+        const cObj = meta.classes.find((c) => c.id === cid);
+        const clsLabel = cObj ? `${cObj.class_name} - ${cObj.section_name}` : cid;
+        if (roleType === 'class_teacher') {
+          const idx = meta.class_teachers.findIndex((ct) => ct.class_id === cid);
+          const rec = { class_id: cid, class_section: clsLabel, teacher_id: target.id, teacher_username: target.username, teacher_name: target.teacher_name, updated_at: nowIso() };
+          if (idx !== -1) meta.class_teachers[idx] = rec; else meta.class_teachers.push(rec);
+          return { patch: { class_teachers: meta.class_teachers }, result: `${target.teacher_name} assigned as Class Teacher of ${clsLabel}.` };
+        }
         const sObj = meta.subjects.find((s) => s.id === sid);
         const sNameUpAdm = String((sObj && sObj.name) || sid).trim().toUpperCase();
         const isRdAdm = sNameUpAdm === 'ENG READING' || sNameUpAdm === 'TAM READING' || sNameUpAdm === 'HIN READING' || sNameUpAdm.includes('READING');
@@ -1676,6 +1777,7 @@
         const alreadySame = meta.teacher_subjects.findIndex((t) => t.class_id === cid && t.subject_id === sid && t.teacher_id === target.id);
         if (alreadySame !== -1) {
           meta.teacher_subjects[alreadySame].teacher_name = target.teacher_name;
+          meta.teacher_subjects[alreadySame].teacher_username = target.username;
         } else if (isRdAdm && sameList.length < 2) {
           meta.teacher_subjects.push({
             id: uid('TS'),
@@ -1691,9 +1793,9 @@
           };
           if (idx !== -1) meta.teacher_subjects[idx] = rec; else meta.teacher_subjects.push(rec);
         }
-        await saveYearMeta(curYear.year_id, { teacher_subjects: meta.teacher_subjects });
-        return { ok: true, message: `${target.teacher_name} assigned to ${sObj ? sObj.name : sid} (${clsLabel}).`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
-      }
+        return { patch: { teacher_subjects: meta.teacher_subjects }, result: `${target.teacher_name} assigned to ${sObj ? sObj.name : sid} (${clsLabel}).` };
+      });
+      return { ok: true, message: msg, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, uDoc) };
     },
 
     async apiMarksheetGetMarks(auth, examId, classId, subjectId) {
@@ -2173,11 +2275,14 @@
       if (Array.isArray(wb.Users) && wb.Users.length) {
         wb.Users.forEach((r) => {
           const uname = String(r.Username || r.username || '').trim();
-          const pwd = String(r.Password || r.password || '').trim();
-          if (!uname || !pwd) return;
-          const role = String(r.Role || r.role || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher';
-          const dname = String(r.DisplayName || r['Display Name'] || uname).trim();
+          if (!uname) return;
           const idx = (uDoc.att_users || []).findIndex((u) => String(u.username || '').toLowerCase() === uname.toLowerCase());
+          const existing = idx >= 0 ? uDoc.att_users[idx] : null;
+          const rawPwd = String(r.Password !== undefined ? r.Password : (r.password !== undefined ? r.password : '')).trim();
+          const pwd = rawPwd || (existing ? String(existing.password || '') : '');
+          if (!pwd) return;
+          const role = String(r.Role || r.role || (existing && existing.role) || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher';
+          const dname = String(r.DisplayName || r['Display Name'] || (existing && existing.display_name) || uname).trim();
           if (idx >= 0) {
             uDoc.att_users[idx] = { username: uname, password: pwd, role, display_name: dname };
           } else {
@@ -2206,9 +2311,11 @@
           if (byId.has(cid)) {
             meta.classes[byId.get(cid)] = rec;
           } else if (byKey.has(k)) {
-            // Keep existing or align ID to imported ID if sheet ID is provided
+            // V99 fix: preserve existing class ID so existing students/attendance/marks stay linked!
             const idx = byKey.get(k);
-            meta.classes[idx] = rec;
+            const existing = meta.classes[idx];
+            meta.classes[idx] = { ...existing, class_name: cn, section_name: sn };
+            byId.set(existing.id, idx);
             byId.set(cid, idx);
           } else {
             const idx = meta.classes.length;
@@ -2318,28 +2425,35 @@
         if (attOps.length) await commitBatches(attOps);
       }
 
-      // 5. Marksheet_Users sheet
+      // 5. Marksheet_Users sheet (V99 fix: preserve role_label, allowed_tabs, existing password if blank, and recovery_pin!)
       if (Array.isArray(wb.Marksheet_Users) && wb.Marksheet_Users.length) {
         wb.Marksheet_Users.forEach((r) => {
           const uname = String(r.Username || '').trim();
           if (!uname) return;
-          const rec = {
-            id: String(r.ID || uid('MKU')).trim(),
-            teacher_name: String(r.TeacherName || uname).trim(),
-            email: String(r.Email || '').trim().toLowerCase(),
-            phone: String(r.Phone || '').trim(),
-            username: uname,
-            password: String(r.Password || '1234').trim(),
-            role: String(r.Role || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher',
-            status: String(r.Status || 'Active').trim() || 'Active',
-            created_at: String(r.CreatedAt || nowIso())
-          };
           const idx = (uDoc.mk_users || []).findIndex((u) => String(u.username || '').toLowerCase() === uname.toLowerCase());
-          if (idx >= 0) {
-            uDoc.mk_users[idx] = rec;
-          } else {
-            uDoc.mk_users.push(rec);
-          }
+          const existing = idx >= 0 ? uDoc.mk_users[idx] : null;
+          const rawPwd = String(r.Password !== undefined && r.Password !== null ? r.Password : '').trim();
+          const finalPwd = rawPwd || (existing ? String(existing.password || '') : '1234');
+          const rawTabsStr = r.AllowedTabs !== undefined ? String(r.AllowedTabs || '').trim() : undefined;
+          const parsedTabs = rawTabsStr !== undefined
+            ? (rawTabsStr ? rawTabsStr.split(',').map((t) => t.trim()).filter(Boolean) : null)
+            : (existing && Array.isArray(existing.allowed_tabs) ? existing.allowed_tabs : null);
+          const rec = {
+            ...(existing || {}),
+            id: String(r.ID || (existing && existing.id) || uid('MKU')).trim(),
+            teacher_name: String(r.TeacherName || (existing && existing.teacher_name) || uname).trim(),
+            email: String(r.Email !== undefined && r.Email !== '' ? r.Email : ((existing && existing.email) || '')).trim().toLowerCase(),
+            phone: String(r.Phone !== undefined && r.Phone !== '' ? r.Phone : ((existing && existing.phone) || '')).trim(),
+            username: uname,
+            password: finalPwd,
+            role: String(r.Role || (existing && existing.role) || 'teacher').trim().toLowerCase() === 'admin' ? 'admin' : 'teacher',
+            role_label: r.RoleLabel !== undefined ? String(r.RoleLabel || '').trim() : ((existing && existing.role_label) || ''),
+            allowed_tabs: (parsedTabs && parsedTabs.length) ? parsedTabs : null,
+            status: String(r.Status || (existing && existing.status) || 'Active').trim() || 'Active',
+            created_at: String(r.CreatedAt || (existing && existing.created_at) || nowIso())
+          };
+          if (idx >= 0) uDoc.mk_users[idx] = rec;
+          else uDoc.mk_users.push(rec);
           summary.mk_users++;
           usersChanged = true;
         });
@@ -2399,11 +2513,19 @@
           const name = String(r.ExamName || r.Name || '').trim();
           if (!name) return;
           const eid = String(r.ID || '').trim() || uid('EXM');
+          const parsedPass = (r.PassMarks !== '' && r.PassMarks !== undefined && r.PassMarks !== null && !isNaN(Number(r.PassMarks))) ? Number(r.PassMarks) : 35;
+          let cleanDl = '';
+          const rawDl = String(r.DeadlineAt || r.deadline_at || '').trim();
+          if (rawDl) {
+            const dt = new Date(rawDl);
+            if (!isNaN(dt.getTime())) cleanDl = dt.toISOString();
+          }
           const rec = {
             id: eid,
             name,
             max_marks: Number(r.MaxMarks) || 100,
-            pass_marks: Number(r.PassMarks) || 35,
+            pass_marks: parsedPass,
+            deadline_at: cleanDl,
             class_ids: parseIdList(r.ClassIDs),
             subject_ids: parseIdList(r.SubjectIDs),
             created_at: String(r.CreatedAt || nowIso())
@@ -2456,18 +2578,18 @@
         });
       }
 
-      // 9. TeacherSubjects sheet
+      // 9. TeacherSubjects sheet (V99 fix: include teacher_id in key so 2 Reading teachers are preserved!)
       if (Array.isArray(wb.TeacherSubjects) && wb.TeacherSubjects.length) {
         const byKey = new Map();
         (meta.teacher_subjects || []).forEach((ts, idx) => {
-          byKey.set(`${ts.class_id}||${ts.subject_id}`, idx);
+          byKey.set(`${ts.class_id}||${ts.subject_id}||${ts.teacher_id}`, idx);
         });
         wb.TeacherSubjects.forEach((r) => {
           const cid = String(r.ClassID || '').trim();
           const sid = String(r.SubjectID || '').trim();
           const tid = String(r.TeacherID || '').trim();
           if (!cid || !sid || !tid) return;
-          const k = `${cid}||${sid}`;
+          const k = `${cid}||${sid}||${tid}`;
           const rec = {
             id: String(r.ID || uid('TS')).trim(),
             teacher_id: tid,
@@ -2535,7 +2657,7 @@
             subject_id: sid,
             components: sanitizeComponents(null, ex.max_marks),
             total_max: Number(ex.max_marks) || 100,
-            pass_marks: Number(ex.pass_marks) || 35,
+            pass_marks: (ex.pass_marks !== '' && ex.pass_marks !== undefined && ex.pass_marks !== null && !isNaN(Number(ex.pass_marks))) ? Number(ex.pass_marks) : 35,
             convert_total_to: 0,
             grade_only: false,
             entered_by: 'Excel Import',
@@ -2576,7 +2698,8 @@
             b.grade_only = String(r.GradeOnly).trim().toUpperCase() === 'TRUE';
           }
           if (Number(r.TotalMax) > 0) b.total_max = Number(r.TotalMax);
-          if (r.PassMarks !== '' && r.PassMarks !== undefined && !isNaN(Number(r.PassMarks))) {
+          if (Number(r.ConvertTotalTo) > 0 && !b.convert_total_to) b.convert_total_to = Number(r.ConvertTotalTo);
+          if (r.PassMarks !== '' && r.PassMarks !== undefined && r.PassMarks !== null && !isNaN(Number(r.PassMarks))) {
             b.pass_marks = Number(r.PassMarks);
           }
           if (r.UpdatedBy) b.entered_by = String(r.UpdatedBy).trim();
@@ -2639,7 +2762,48 @@
       }
       if (markOps.length) await commitBatches(markOps);
 
+      // 13. ExamAttendance restoration (when provided in Full JSON backup)
+      if (Array.isArray(wb.examAttendance) && wb.examAttendance.length) {
+        const eaOps = [];
+        wb.examAttendance.forEach((ea) => {
+          if (!ea || !ea.exam_id || !ea.class_id) return;
+          const eaDocId = `${curYear.year_id}_${ea.exam_id}_${ea.class_id}`;
+          eaOps.push({
+            ref: getDb().collection('bku_exam_attendance').doc(eaDocId),
+            data: { ...ea, year_id: String(curYear.year_id) },
+            merge: true
+          });
+        });
+        if (eaOps.length) await commitBatches(eaOps);
+        summary.exam_attendance = eaOps.length;
+      }
+
       return { ok: true, summary };
+    },
+
+    async apiFirebaseImportFullJson(auth, backupData) {
+      const { settings } = await requireAttAuth(auth, 'admin');
+      const curYear = resolveYear(settings, auth.year_id);
+      const b = (backupData && typeof backupData === 'object') ? backupData : null;
+      if (!b || (!b.attSheets && !b.mkSheets && !b.examAttendance && !b.yearMetaExtras)) {
+        throw new Error('Invalid BKU Full JSON Backup file.');
+      }
+      const combined = {
+        ...(b.attSheets || {}),
+        ...(b.mkSheets || {}),
+        examAttendance: Array.isArray(b.examAttendance) ? b.examAttendance : []
+      };
+      const impRes = await API.apiFirebaseImportExcel(auth, combined);
+      if (b.yearMetaExtras && typeof b.yearMetaExtras === 'object') {
+        const extras = b.yearMetaExtras;
+        const patch = {};
+        if (extras.wing_config && typeof extras.wing_config === 'object') patch.wing_config = extras.wing_config;
+        if (Array.isArray(extras.merged_subjects)) patch.merged_subjects = extras.merged_subjects;
+        if (extras.student_groups && typeof extras.student_groups === 'object') patch.student_groups = extras.student_groups;
+        if (Array.isArray(extras.subject_unlocks)) patch.subject_unlocks = extras.subject_unlocks;
+        if (Object.keys(patch).length) await saveYearMeta(curYear.year_id, patch);
+      }
+      return { ok: true, summary: impRes.summary || {} };
     },
 
     async apiFirebaseExportData(auth, scope = 'all') {
@@ -2813,6 +2977,12 @@
         if (scope === 'all') {
           const exAttSnap = await getDb().collection('bku_exam_attendance').where('year_id', '==', yrId).get();
           exAttSnap.forEach((doc) => { out.examAttendance.push(doc.data()); });
+          out.yearMetaExtras = {
+            wing_config: meta.wing_config || null,
+            merged_subjects: meta.merged_subjects || [],
+            student_groups: meta.student_groups || {},
+            subject_unlocks: meta.subject_unlocks || []
+          };
         }
       }
 
@@ -2897,12 +3067,18 @@
     },
 
     async _getStockTxns() {
-      const snap = await getDb().collection('bku_stock_txns').orderBy('created_at', 'desc').limit(500).get().catch(async () => {
-        return await getDb().collection('bku_stock_txns').limit(500).get();
+      const snap = await getDb().collection('bku_stock_txns').orderBy('created_at', 'desc').get().catch(async () => {
+        return await getDb().collection('bku_stock_txns').get();
       });
       const rows = [];
       snap.forEach((doc) => rows.push({ id: doc.id, ...(doc.data() || {}) }));
-      rows.sort((a, b) => String(b.date || b.created_at || '').localeCompare(String(a.date || a.created_at || '')));
+      rows.sort((a, b) => {
+        const dc = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dc !== 0) return dc;
+        const cc = String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        if (cc !== 0) return cc;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
       return rows;
     },
 
@@ -2991,18 +3167,22 @@
       const uname = String(payload && payload.username || '').trim();
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
-      const uDoc = await getUsersDoc();
-      const users = await this._ensureStkUsers(uDoc);
-      if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
-        throw new Error(`Username "${uname}" is already taken.`);
-      }
-      const newU = {
-        id: uid('STKU'), full_name: name, email, phone,
-        username: uname, password: pwd, role: 'user', role_label: 'Stock User',
-        allowed_tabs: null, status: 'Pending', created_at: nowIso()
-      };
-      users.push(newU);
-      await saveUsersDoc({ stk_users: users });
+      await mutateUsersDoc((uDoc) => {
+        const users = Array.isArray(uDoc.stk_users) && uDoc.stk_users.length ? uDoc.stk_users.slice() : [{
+          id: 'STKU_ADMIN', full_name: 'Stock Admin', email: '', phone: '',
+          username: 'stockadmin', password: ['ad','min','123'].join(''), role: 'admin',
+          role_label: 'Stock Admin', allowed_tabs: null, status: 'Active', created_at: nowIso()
+        }];
+        if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+          throw new Error(`Username "${uname}" is already taken.`);
+        }
+        users.push({
+          id: uid('STKU'), full_name: name, email, phone,
+          username: uname, password: pwd, role: 'user', role_label: 'Stock User',
+          allowed_tabs: null, status: 'Pending', created_at: nowIso()
+        });
+        return { patch: { stk_users: users } };
+      });
       return {
         ok: true, pending_approval: true, username: uname, full_name: name,
         message: 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan'
@@ -3037,12 +3217,18 @@
       const { user, users } = await this._requireStkAuth(auth, 'items');
       const cat = String(name || '').trim();
       if (!cat) throw new Error('Category name is required.');
-      const meta = await this._getStockMeta();
-      if (meta.categories.some((c) => c.toLowerCase() === cat.toLowerCase())) {
-        throw new Error(`Category "${cat}" already exists.`);
-      }
-      meta.categories.push(cat);
-      await this._saveStockMeta({ categories: meta.categories });
+      const metaRef = getDb().collection('bku_stock').doc('meta');
+      const defCats = ['Stationery', 'Books', 'Uniform', 'Lab Equipment', 'Sports', 'Cleaning', 'Electrical', 'Furniture'];
+      await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(metaRef);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const categories = Array.isArray(d.categories) && d.categories.length ? d.categories.slice() : defCats.slice();
+        if (categories.some((c) => String(c).toLowerCase() === cat.toLowerCase())) {
+          throw new Error(`Category "${cat}" already exists.`);
+        }
+        categories.push(cat);
+        tx.set(metaRef, { categories, updated_at: nowIso() }, { merge: true });
+      });
       return { ok: true, message: `Category "${cat}" added.`, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
@@ -3056,45 +3242,46 @@
       const location = String(payload && payload.location || '').trim();
       if (!name) throw new Error('Item Name is required.');
 
-      const meta = await this._getStockMeta();
-      if (!meta.categories.includes(category)) meta.categories.push(category);
-
       const editId = String(payload && payload.id || '').trim();
-      if (editId) {
-        const idx = meta.items.findIndex((x) => x.id === editId);
-        if (idx === -1) throw new Error('Item not found.');
-        meta.items[idx] = {
-          ...meta.items[idx],
-          name, category, unit, min_stock: minStock, unit_price: unitPrice, location,
-          updated_at: nowIso()
-        };
-        await this._saveStockMeta({ categories: meta.categories, items: meta.items });
-        return { ok: true, message: `Item "${name}" updated.`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-
       const openStock = Math.max(0, Number(payload && payload.opening_stock) || 0);
-      const item = {
-        id: uid('ITM'),
-        name, category, unit,
-        current_stock: openStock,
-        min_stock: minStock,
-        unit_price: unitPrice,
-        location,
-        created_by: user.full_name,
-        created_at: nowIso(),
-        updated_at: nowIso()
-      };
-      meta.items.push(item);
-      await this._saveStockMeta({ categories: meta.categories, items: meta.items });
-      return { ok: true, message: `Item "${name}" added.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      const metaRef = getDb().collection('bku_stock').doc('meta');
+      const defCats = ['Stationery', 'Books', 'Uniform', 'Lab Equipment', 'Sports', 'Cleaning', 'Electrical', 'Furniture'];
+      const msg = await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(metaRef);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const categories = Array.isArray(d.categories) && d.categories.length ? d.categories.slice() : defCats.slice();
+        const items = Array.isArray(d.items) ? d.items.slice() : [];
+        let resolvedCat = categories.find((c) => String(c).toLowerCase() === category.toLowerCase());
+        if (!resolvedCat) { resolvedCat = category; categories.push(category); }
+        if (editId) {
+          const idx = items.findIndex((x) => x.id === editId);
+          if (idx === -1) throw new Error('Item not found.');
+          items[idx] = { ...items[idx], name, category: resolvedCat, unit, min_stock: minStock, unit_price: unitPrice, location, updated_at: nowIso() };
+          tx.set(metaRef, { categories, items, updated_at: nowIso() }, { merge: true });
+          return `Item "${name}" updated.`;
+        }
+        items.push({
+          id: uid('ITM'), name, category: resolvedCat, unit,
+          current_stock: openStock, min_stock: minStock, unit_price: unitPrice, location,
+          created_by: user.full_name, created_at: nowIso(), updated_at: nowIso()
+        });
+        tx.set(metaRef, { categories, items, updated_at: nowIso() }, { merge: true });
+        return `Item "${name}" added.`;
+      });
+      return { ok: true, message: msg, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
     async apiStockDeleteItem(auth, itemId) {
       const { user, users } = await this._requireStkAuth(auth, 'items');
-      const meta = await this._getStockMeta();
-      const next = meta.items.filter((x) => x.id !== String(itemId));
-      if (next.length === meta.items.length) throw new Error('Item not found.');
-      await this._saveStockMeta({ items: next });
+      const metaRef = getDb().collection('bku_stock').doc('meta');
+      await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(metaRef);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const items = Array.isArray(d.items) ? d.items.slice() : [];
+        const next = items.filter((x) => x.id !== String(itemId));
+        if (next.length === items.length) throw new Error('Item not found.');
+        tx.set(metaRef, { items: next, updated_at: nowIso() }, { merge: true });
+      });
       return { ok: true, message: 'Item deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
@@ -3109,72 +3296,85 @@
       const dateStr = String((payload && payload.date) || _localToday).trim();
       if (!itemId || isNaN(qty) || qty <= 0) throw new Error('Select an Item and enter a valid Quantity > 0.');
 
-      const meta = await this._getStockMeta();
-      const idx = meta.items.findIndex((x) => x.id === itemId);
-      if (idx === -1) throw new Error('Selected item not found.');
-      const item = meta.items[idx];
-      const cur = Number(item.current_stock) || 0;
-      if (type !== 'IN' && qty > cur) {
-        throw new Error(`Insufficient stock! Available: ${cur} ${item.unit}, Requested: ${qty} ${item.unit}`);
-      }
-      const nextQty = type === 'IN' ? Math.round((cur + qty) * 100) / 100 : Math.round((cur - qty) * 100) / 100;
-      item.current_stock = nextQty;
-      const unitPrice = payload.unit_price !== '' && payload.unit_price !== undefined ? Math.max(0, Number(payload.unit_price) || 0) : (Number(item.unit_price) || 0);
-      if (type === 'IN' && unitPrice > 0) item.unit_price = unitPrice;
-      item.updated_at = nowIso();
-      await this._saveStockMeta({ items: meta.items });
-
+      const metaRef = getDb().collection('bku_stock').doc('meta');
       const txnId = uid('STX');
-      const txn = {
-        id: txnId,
-        type,
-        date: dateStr,
-        item_id: item.id,
-        item_name: item.name,
-        category: item.category,
-        unit: item.unit,
-        qty,
-        unit_price: unitPrice,
-        total_amount: Math.round(qty * unitPrice * 100) / 100,
-        party: String(payload && payload.party || '').trim(),
-        bill_no: String(payload && payload.bill_no || '').trim(),
-        purpose: String(payload && payload.purpose || '').trim(),
-        entered_by: user.full_name,
-        created_at: nowIso()
-      };
-      await getDb().collection('bku_stock_txns').doc(txnId).set(txn);
-      return { ok: true, message: `Stock ${type} recorded (${qty} ${item.unit} of ${item.name}).`, bootstrap: await this._buildStkBootstrap(user, users) };
+      const txnRef = getDb().collection('bku_stock_txns').doc(txnId);
+      const itemSnapInfo = await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(metaRef);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const items = Array.isArray(d.items) ? d.items.slice() : [];
+        const idx = items.findIndex((x) => x.id === itemId);
+        if (idx === -1) throw new Error('Selected item not found.');
+        const item = { ...items[idx] };
+        const cur = Number(item.current_stock) || 0;
+        if (type !== 'IN' && qty > cur) {
+          throw new Error(`Insufficient stock! Available: ${cur} ${item.unit}, Requested: ${qty} ${item.unit}`);
+        }
+        const nextQty = type === 'IN' ? Math.round((cur + qty) * 100) / 100 : Math.round((cur - qty) * 100) / 100;
+        item.current_stock = nextQty;
+        const unitPrice = payload.unit_price !== '' && payload.unit_price !== undefined ? Math.max(0, Number(payload.unit_price) || 0) : (Number(item.unit_price) || 0);
+        if (type === 'IN' && unitPrice > 0) item.unit_price = unitPrice;
+        item.updated_at = nowIso();
+        items[idx] = item;
+        const txn = {
+          id: txnId, type, date: dateStr,
+          item_id: item.id, item_name: item.name, category: item.category, unit: item.unit,
+          qty, unit_price: unitPrice, total_amount: Math.round(qty * unitPrice * 100) / 100,
+          party: String(payload && payload.party || '').trim(),
+          bill_no: String(payload && payload.bill_no || '').trim(),
+          purpose: String(payload && payload.purpose || '').trim(),
+          entered_by: user.full_name, created_at: nowIso()
+        };
+        tx.set(metaRef, { items, updated_at: nowIso() }, { merge: true });
+        tx.set(txnRef, txn);
+        return { name: item.name, unit: item.unit };
+      });
+      return { ok: true, message: `Stock ${type} recorded (${qty} ${itemSnapInfo.unit} of ${itemSnapInfo.name}).`, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
     async apiStockDeleteTxn(auth, txnId) {
       const { user, users } = await this._requireStkAuth(auth, 'reports');
       const ref = getDb().collection('bku_stock_txns').doc(String(txnId));
-      const snap = await ref.get();
-      if (!snap.exists) throw new Error('Transaction not found.');
-      const t = snap.data() || {};
-      const meta = await this._getStockMeta();
-      const idx = meta.items.findIndex((x) => x.id === t.item_id);
-      if (idx !== -1) {
-        const cur = Number(meta.items[idx].current_stock) || 0;
-        const rev = t.type === 'IN' ? Math.max(0, cur - Number(t.qty || 0)) : (cur + Number(t.qty || 0));
-        meta.items[idx].current_stock = Math.round(rev * 100) / 100;
-        meta.items[idx].updated_at = nowIso();
-        await this._saveStockMeta({ items: meta.items });
-      }
-      await ref.delete();
+      const metaRef = getDb().collection('bku_stock').doc('meta');
+      await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists) throw new Error('Transaction not found.');
+        const t = snap.data() || {};
+        const mSnap = await tx.get(metaRef);
+        const md = mSnap.exists ? (mSnap.data() || {}) : {};
+        const items = Array.isArray(md.items) ? md.items.slice() : [];
+        const idx = items.findIndex((x) => x.id === t.item_id);
+        if (idx !== -1) {
+          const item = { ...items[idx] };
+          const cur = Number(item.current_stock) || 0;
+          const tQty = Number(t.qty || 0);
+          if (t.type === 'IN' && cur < tQty) {
+            throw new Error(`Cannot delete this IN transaction (${tQty} ${item.unit}): only ${cur} ${item.unit} currently in stock (some already issued).`);
+          }
+          const rev = t.type === 'IN' ? (cur - tQty) : (cur + tQty);
+          item.current_stock = Math.round(rev * 100) / 100;
+          item.updated_at = nowIso();
+          items[idx] = item;
+          tx.set(metaRef, { items, updated_at: nowIso() }, { merge: true });
+        }
+        tx.delete(ref);
+      });
       return { ok: true, message: 'Transaction deleted & stock adjusted.', bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
     async apiStockManageUser(auth, action, payload) {
       const isSelfPwd = (action === 'change_own_password');
-      const { user, uDoc, users } = await this._requireStkAuth(auth, isSelfPwd ? null : 'users');
+      const { user } = await this._requireStkAuth(auth, isSelfPwd ? null : 'users');
       if (isSelfPwd) {
         const np = String(payload && payload.new_password || '').trim();
         if (np.length < 4) throw new Error('New password must be at least 4 characters.');
-        const idx = users.findIndex((u) => u.id === user.id);
-        if (idx === -1) throw new Error('Account not found.');
-        users[idx].password = np;
-        await saveUsersDoc({ stk_users: users });
+        await mutateUsersDoc((ud) => {
+          const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
+          const idx = stk.findIndex((u) => u.id === user.id);
+          if (idx === -1) throw new Error('Account not found.');
+          stk[idx] = { ...stk[idx], password: np };
+          return { patch: { stk_users: stk } };
+        });
         return { ok: true, message: 'Password updated successfully!', new_password: np };
       }
       if (action === 'add') {
@@ -3182,64 +3382,67 @@
         const uname = String(payload && payload.username || '').trim();
         const pwd = String(payload && payload.password || '').trim();
         if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
-        if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
-          throw new Error(`Username "${uname}" already exists.`);
-        }
         const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
-        users.push({
-          id: uid('STKU'),
-          full_name: name,
-          email: String(payload.email || '').trim().toLowerCase(),
-          phone: String(payload.phone || '').trim(),
-          username: uname,
-          password: pwd,
-          role: 'user',
-          role_label: String(payload.role_label || 'Stock User').trim(),
-          allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
-          status: 'Active',
-          created_at: nowIso()
+        const { result: nextUsers } = await mutateUsersDoc((ud) => {
+          const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
+          if (stk.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+            throw new Error(`Username "${uname}" already exists.`);
+          }
+          stk.push({
+            id: uid('STKU'), full_name: name,
+            email: String(payload.email || '').trim().toLowerCase(),
+            phone: String(payload.phone || '').trim(),
+            username: uname, password: pwd, role: 'user',
+            role_label: String(payload.role_label || 'Stock User').trim(),
+            allowed_tabs: (rawTabs && rawTabs.length) ? rawTabs : null,
+            status: 'Active', created_at: nowIso()
+          });
+          return { patch: { stk_users: stk }, result: stk };
         });
-        await saveUsersDoc({ stk_users: users });
-        return { ok: true, message: `Stock User "${name}" created!`, bootstrap: await this._buildStkBootstrap(user, users) };
+        return { ok: true, message: `Stock User "${name}" created!`, bootstrap: await this._buildStkBootstrap(user, nextUsers) };
       }
       const targetId = String(payload && payload.id || '');
-      const idx = users.findIndex((u) => u.id === targetId);
-      if (idx === -1) throw new Error('Stock user not found.');
-      const target = users[idx];
-      if (action === 'edit') {
-        if (target.role === 'admin' && user.role !== 'admin') throw new Error('Only Stock Admin can edit the Admin account.');
-        if (payload.full_name !== undefined) target.full_name = String(payload.full_name).trim() || target.full_name;
-        if (payload.email !== undefined) target.email = String(payload.email).trim().toLowerCase();
-        if (payload.phone !== undefined) target.phone = String(payload.phone).trim();
-        if (payload.role_label !== undefined) target.role_label = String(payload.role_label).trim() || 'Stock User';
-        if (payload.allowed_tabs !== undefined) {
-          const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
-          target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
+      if (action === 'edit' && payload && payload.password && String(payload.password).trim().length > 0 && String(payload.password).trim().length < 4) {
+        throw new Error('New password must be at least 4 characters.');
+      }
+      const { result: out } = await mutateUsersDoc((ud) => {
+        const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
+        const idx = stk.findIndex((u) => u.id === targetId);
+        if (idx === -1) throw new Error('Stock user not found.');
+        const target = { ...stk[idx] };
+        if (action === 'edit') {
+          if (target.role === 'admin' && user.role !== 'admin') throw new Error('Only Stock Admin can edit the Admin account.');
+          if (payload.full_name !== undefined) target.full_name = String(payload.full_name).trim() || target.full_name;
+          if (payload.email !== undefined) target.email = String(payload.email).trim().toLowerCase();
+          if (payload.phone !== undefined) target.phone = String(payload.phone).trim();
+          if (payload.role_label !== undefined) target.role_label = String(payload.role_label).trim() || 'Stock User';
+          if (payload.allowed_tabs !== undefined) {
+            const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+            target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
+          }
+          if (payload.password && String(payload.password).trim().length >= 4) target.password = String(payload.password).trim();
+          stk[idx] = target;
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `Updated "${target.full_name}".` } };
         }
-        if (payload.password && String(payload.password).trim().length >= 4) {
-          target.password = String(payload.password).trim();
+        if (action === 'approve') {
+          target.status = 'Active';
+          stk[idx] = target;
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `${target.full_name} approved!` } };
         }
-        await saveUsersDoc({ stk_users: users });
-        return { ok: true, message: `Updated "${target.full_name}".`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-      if (action === 'approve') {
-        target.status = 'Active';
-        await saveUsersDoc({ stk_users: users });
-        return { ok: true, message: `${target.full_name} approved!`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-      if (action === 'toggle_status') {
-        if (target.role === 'admin') throw new Error('Cannot deactivate Stock Admin.');
-        target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
-        await saveUsersDoc({ stk_users: users });
-        return { ok: true, message: `Status set to ${target.status}.`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-      if (action === 'delete') {
-        if (target.role === 'admin') throw new Error('Cannot delete Stock Admin.');
-        users.splice(idx, 1);
-        await saveUsersDoc({ stk_users: users });
-        return { ok: true, message: 'Stock user deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-      throw new Error('Unknown Stock user action.');
+        if (action === 'toggle_status') {
+          if (target.role === 'admin') throw new Error('Cannot deactivate Stock Admin.');
+          target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
+          stk[idx] = target;
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `Status set to ${target.status}.` } };
+        }
+        if (action === 'delete') {
+          if (target.role === 'admin') throw new Error('Cannot delete Stock Admin.');
+          stk.splice(idx, 1);
+          return { patch: { stk_users: stk }, result: { users: stk, msg: 'Stock user deleted.' } };
+        }
+        throw new Error('Unknown Stock user action.');
+      });
+      return { ok: true, message: out.msg, bootstrap: await this._buildStkBootstrap(user, out.users) };
     },
 
     async apiStockSaveRequisition(auth, payload) {
@@ -3273,9 +3476,14 @@
         created_at: nowIso(),
         updated_at: nowIso()
       };
-      p2.requisitions.unshift(rec);
-      if (p2.requisitions.length > 500) p2.requisitions = p2.requisitions.slice(0, 500);
-      await this._saveStockPhase2({ requisitions: p2.requisitions });
+      const p2Ref = getDb().collection('bku_stock').doc('phase2');
+      await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(p2Ref);
+        const d = snap.exists ? (snap.data() || {}) : {};
+        const requisitions = Array.isArray(d.requisitions) ? d.requisitions.slice() : [];
+        requisitions.unshift(rec);
+        tx.set(p2Ref, { requisitions, updated_at: nowIso() }, { merge: true });
+      });
       return { ok: true, message: `Requisition submitted for ${finalName} (${qty} ${rec.unit}).`, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
@@ -3287,74 +3495,87 @@
       const rec = p2.requisitions[idx];
       const act = String(decision || '').toLowerCase();
 
-      if (act === 'delete') {
-        if (rec.status === 'Issued') throw new Error('Issued requisition cannot be deleted (audit record). Undo the transaction in Reports instead.');
-        p2.requisitions.splice(idx, 1);
-        await this._saveStockPhase2({ requisitions: p2.requisitions });
-        return { ok: true, message: 'Requisition deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-
-      if (act === 'approve') {
-        rec.status = 'Approved';
-        rec.remarks = String(remarks || '').trim();
-        rec.processed_by = user.full_name;
-        rec.updated_at = nowIso();
-        await this._saveStockPhase2({ requisitions: p2.requisitions });
-        return { ok: true, message: `Requisition approved for ${rec.item_name}.`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-
-      if (act === 'reject') {
-        rec.status = 'Rejected';
-        rec.remarks = String(remarks || '').trim();
-        rec.processed_by = user.full_name;
-        rec.updated_at = nowIso();
-        await this._saveStockPhase2({ requisitions: p2.requisitions });
-        return { ok: true, message: `Requisition rejected.`, bootstrap: await this._buildStkBootstrap(user, users) };
+      if (act === 'delete' || act === 'approve' || act === 'reject') {
+        const p2Ref = getDb().collection('bku_stock').doc('phase2');
+        const msg = await getDb().runTransaction(async (tx) => {
+          const snap = await tx.get(p2Ref);
+          const pd = snap.exists ? (snap.data() || {}) : {};
+          const reqs = Array.isArray(pd.requisitions) ? pd.requisitions.slice() : [];
+          const rIdx = reqs.findIndex((r) => r.id === String(reqId));
+          if (rIdx === -1) throw new Error('Requisition not found.');
+          const curRec = { ...reqs[rIdx] };
+          if (act === 'delete') {
+            if (curRec.status === 'Issued') throw new Error('Issued requisition cannot be deleted (audit record). Undo the transaction in Reports instead.');
+            reqs.splice(rIdx, 1);
+            tx.set(p2Ref, { requisitions: reqs, updated_at: nowIso() }, { merge: true });
+            return 'Requisition deleted.';
+          }
+          if (act === 'approve') {
+            curRec.status = 'Approved';
+            curRec.remarks = String(remarks || '').trim();
+            curRec.processed_by = user.full_name;
+            curRec.updated_at = nowIso();
+            reqs[rIdx] = curRec;
+            tx.set(p2Ref, { requisitions: reqs, updated_at: nowIso() }, { merge: true });
+            return `Requisition approved for ${curRec.item_name}.`;
+          }
+          curRec.status = 'Rejected';
+          curRec.remarks = String(remarks || '').trim();
+          curRec.processed_by = user.full_name;
+          curRec.updated_at = nowIso();
+          reqs[rIdx] = curRec;
+          tx.set(p2Ref, { requisitions: reqs, updated_at: nowIso() }, { merge: true });
+          return 'Requisition rejected.';
+        });
+        return { ok: true, message: msg, bootstrap: await this._buildStkBootstrap(user, users) };
       }
 
       if (act === 'issue') {
-        if (rec.status === 'Issued') throw new Error('Already issued.');
-        if (rec.status === 'Rejected') throw new Error('Cannot issue a rejected requisition.');
-        if (!rec.item_id) throw new Error('Link this request to a Stock Item before issuing.');
-        const meta = await this._getStockMeta();
-        const itIdx = meta.items.findIndex((x) => x.id === rec.item_id);
-        if (itIdx === -1) throw new Error('Linked stock item no longer exists.');
-        const it = meta.items[itIdx];
-        const cur = Number(it.current_stock) || 0;
-        const qty = Number(rec.qty) || 0;
-        if (qty > cur) {
-          throw new Error(`Insufficient stock! Available: ${cur} ${it.unit}, Requested: ${qty} ${it.unit}`);
-        }
-        it.current_stock = Math.round((cur - qty) * 100) / 100;
-        it.updated_at = nowIso();
-        await this._saveStockMeta({ items: meta.items });
-
+        const metaRef = getDb().collection('bku_stock').doc('meta');
+        const p2Ref = getDb().collection('bku_stock').doc('phase2');
         const txnId = uid('STX');
-        const unitPrice = Number(it.unit_price) || 0;
-        await getDb().collection('bku_stock_txns').doc(txnId).set({
-          id: txnId,
-          type: 'OUT',
-          date: this._localTodayStr(),
-          item_id: it.id,
-          item_name: it.name,
-          category: it.category,
-          unit: it.unit,
-          qty,
-          unit_price: unitPrice,
-          total_amount: Math.round(qty * unitPrice * 100) / 100,
-          party: `${rec.requested_by} (${rec.dept || 'General'})`,
-          bill_no: rec.id,
-          purpose: rec.purpose || 'Staff Requisition Issued',
-          entered_by: user.full_name,
-          created_at: nowIso()
+        const txnRef = getDb().collection('bku_stock_txns').doc(txnId);
+        const info = await getDb().runTransaction(async (tx) => {
+          const p2Snap = await tx.get(p2Ref);
+          const mSnap = await tx.get(metaRef);
+          const pd = p2Snap.exists ? (p2Snap.data() || {}) : {};
+          const reqs = Array.isArray(pd.requisitions) ? pd.requisitions.slice() : [];
+          const rIdx = reqs.findIndex((r) => r.id === String(reqId));
+          if (rIdx === -1) throw new Error('Requisition not found.');
+          const curRec = { ...reqs[rIdx] };
+          if (curRec.status === 'Issued') throw new Error('Already issued.');
+          if (curRec.status === 'Rejected') throw new Error('Cannot issue a rejected requisition.');
+          if (!curRec.item_id) throw new Error('Link this request to a Stock Item before issuing.');
+          const md = mSnap.exists ? (mSnap.data() || {}) : {};
+          const items = Array.isArray(md.items) ? md.items.slice() : [];
+          const itIdx = items.findIndex((x) => x.id === curRec.item_id);
+          if (itIdx === -1) throw new Error('Linked stock item no longer exists.');
+          const it = { ...items[itIdx] };
+          const cur = Number(it.current_stock) || 0;
+          const qty = Number(curRec.qty) || 0;
+          if (qty > cur) throw new Error(`Insufficient stock! Available: ${cur} ${it.unit}, Requested: ${qty} ${it.unit}`);
+          it.current_stock = Math.round((cur - qty) * 100) / 100;
+          it.updated_at = nowIso();
+          items[itIdx] = it;
+          const unitPrice = Number(it.unit_price) || 0;
+          curRec.status = 'Issued';
+          curRec.remarks = String(remarks || '').trim();
+          curRec.processed_by = user.full_name;
+          curRec.updated_at = nowIso();
+          reqs[rIdx] = curRec;
+          tx.set(metaRef, { items, updated_at: nowIso() }, { merge: true });
+          tx.set(txnRef, {
+            id: txnId, type: 'OUT', date: this._localTodayStr(),
+            item_id: it.id, item_name: it.name, category: it.category, unit: it.unit,
+            qty, unit_price: unitPrice, total_amount: Math.round(qty * unitPrice * 100) / 100,
+            party: `${curRec.requested_by} (${curRec.dept || 'General'})`,
+            bill_no: curRec.id, purpose: curRec.purpose || 'Staff Requisition Issued',
+            entered_by: user.full_name, created_at: nowIso()
+          });
+          tx.set(p2Ref, { requisitions: reqs, updated_at: nowIso() }, { merge: true });
+          return { qty, unit: it.unit, name: it.name };
         });
-
-        rec.status = 'Issued';
-        rec.remarks = String(remarks || '').trim();
-        rec.processed_by = user.full_name;
-        rec.updated_at = nowIso();
-        await this._saveStockPhase2({ requisitions: p2.requisitions });
-        return { ok: true, message: `Issued ${qty} ${it.unit} of ${it.name} & updated stock!`, bootstrap: await this._buildStkBootstrap(user, users) };
+        return { ok: true, message: `Issued ${info.qty} ${info.unit} of ${info.name} & updated stock!`, bootstrap: await this._buildStkBootstrap(user, users) };
       }
 
       throw new Error('Unknown requisition action.');
@@ -3364,77 +3585,86 @@
       const { user, users } = await this._requireStkAuth(auth, 'assets');
       const name = String((payload && payload.name) || '').trim();
       if (!name) throw new Error('Asset name is required.');
-      const p2 = await this._getStockPhase2();
       const editId = String((payload && payload.id) || '').trim();
       const issuedTo = String((payload && payload.issued_to) || '').trim();
       const status = issuedTo ? 'Issued' : String((payload && payload.status) || 'Available').trim();
-
-      if (editId) {
-        const idx = p2.assets.findIndex((a) => a.id === editId);
-        if (idx === -1) throw new Error('Asset not found.');
-        p2.assets[idx] = {
-          ...p2.assets[idx],
-          name,
-          tag_code: String((payload && payload.tag_code) || p2.assets[idx].tag_code || '').trim(),
+      const today = this._localTodayStr();
+      const p2Ref = getDb().collection('bku_stock').doc('phase2');
+      const msg = await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(p2Ref);
+        const pd = snap.exists ? (snap.data() || {}) : {};
+        const assets = Array.isArray(pd.assets) ? pd.assets.slice() : [];
+        if (editId) {
+          const idx = assets.findIndex((a) => a.id === editId);
+          if (idx === -1) throw new Error('Asset not found.');
+          assets[idx] = {
+            ...assets[idx], name,
+            tag_code: String((payload && payload.tag_code) || assets[idx].tag_code || '').trim(),
+            category: String((payload && payload.category) || 'Equipment').trim(),
+            issued_to: issuedTo,
+            issue_date: issuedTo ? String((payload && payload.issue_date) || today).trim() : '',
+            due_date: issuedTo ? String((payload && payload.due_date) || '').trim() : '',
+            condition: String((payload && payload.condition) || 'Good').trim(),
+            notes: String((payload && payload.notes) || '').trim(),
+            status, updated_at: nowIso()
+          };
+          tx.set(p2Ref, { assets, updated_at: nowIso() }, { merge: true });
+          return `Asset "${name}" updated.`;
+        }
+        const tag = String((payload && payload.tag_code) || '').trim() || ('BKU-' + String(assets.reduce((mx, a) => { const m = String(a.tag_code || '').match(/^BKU-(\d+)$/i); return m ? Math.max(mx, Number(m[1])) : mx; }, 100) + 1));
+        assets.unshift({
+          id: uid('AST'), name, tag_code: tag,
           category: String((payload && payload.category) || 'Equipment').trim(),
           issued_to: issuedTo,
-          issue_date: issuedTo ? String((payload && payload.issue_date) || this._localTodayStr()).trim() : '',
+          issue_date: issuedTo ? String((payload && payload.issue_date) || today).trim() : '',
           due_date: issuedTo ? String((payload && payload.due_date) || '').trim() : '',
           condition: String((payload && payload.condition) || 'Good').trim(),
           notes: String((payload && payload.notes) || '').trim(),
-          status,
-          updated_at: nowIso()
-        };
-        await this._saveStockPhase2({ assets: p2.assets });
-        return { ok: true, message: `Asset "${name}" updated.`, bootstrap: await this._buildStkBootstrap(user, users) };
-      }
-
-      const asset = {
-        id: uid('AST'),
-        name,
-        tag_code: String((payload && payload.tag_code) || '').trim() || ('BKU-' + String(p2.assets.reduce((mx, a) => { const m = String(a.tag_code || '').match(/^BKU-(\d+)$/i); return m ? Math.max(mx, Number(m[1])) : mx; }, 100) + 1)),
-        category: String((payload && payload.category) || 'Equipment').trim(),
-        issued_to: issuedTo,
-        issue_date: issuedTo ? String((payload && payload.issue_date) || this._localTodayStr()).trim() : '',
-        due_date: issuedTo ? String((payload && payload.due_date) || '').trim() : '',
-        condition: String((payload && payload.condition) || 'Good').trim(),
-        notes: String((payload && payload.notes) || '').trim(),
-        status,
-        last_returned_date: '',
-        created_by: user.full_name,
-        created_at: nowIso(),
-        updated_at: nowIso()
-      };
-      p2.assets.unshift(asset);
-      await this._saveStockPhase2({ assets: p2.assets });
-      return { ok: true, message: `Asset "${name}" added (${asset.tag_code}).`, bootstrap: await this._buildStkBootstrap(user, users) };
+          status, last_returned_date: '',
+          created_by: user.full_name, created_at: nowIso(), updated_at: nowIso()
+        });
+        tx.set(p2Ref, { assets, updated_at: nowIso() }, { merge: true });
+        return `Asset "${name}" added (${tag}).`;
+      });
+      return { ok: true, message: msg, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
     async apiStockReturnAsset(auth, assetId, condition, notes) {
       const { user, users } = await this._requireStkAuth(auth, 'assets');
-      const p2 = await this._getStockPhase2();
-      const idx = p2.assets.findIndex((a) => a.id === String(assetId));
-      if (idx === -1) throw new Error('Asset not found.');
-      const a = p2.assets[idx];
-      a.last_returned_from = a.issued_to || '';
-      a.last_returned_date = this._localTodayStr();
-      a.issued_to = '';
-      a.issue_date = '';
-      a.due_date = '';
-      a.status = 'Available';
-      if (condition) a.condition = String(condition).trim();
-      if (notes !== undefined && String(notes).trim()) a.notes = String(notes).trim();
-      a.updated_at = nowIso();
-      await this._saveStockPhase2({ assets: p2.assets });
-      return { ok: true, message: `Asset "${a.name}" marked as Returned!`, bootstrap: await this._buildStkBootstrap(user, users) };
+      const p2Ref = getDb().collection('bku_stock').doc('phase2');
+      const today = this._localTodayStr();
+      const assetName = await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(p2Ref);
+        const pd = snap.exists ? (snap.data() || {}) : {};
+        const assets = Array.isArray(pd.assets) ? pd.assets.slice() : [];
+        const idx = assets.findIndex((a) => a.id === String(assetId));
+        if (idx === -1) throw new Error('Asset not found.');
+        const a = { ...assets[idx] };
+        a.last_returned_from = a.issued_to || '';
+        a.last_returned_date = today;
+        a.issued_to = ''; a.issue_date = ''; a.due_date = '';
+        a.status = 'Available';
+        if (condition) a.condition = String(condition).trim();
+        if (notes !== undefined && String(notes).trim()) a.notes = String(notes).trim();
+        a.updated_at = nowIso();
+        assets[idx] = a;
+        tx.set(p2Ref, { assets, updated_at: nowIso() }, { merge: true });
+        return a.name;
+      });
+      return { ok: true, message: `Asset "${assetName}" marked as Returned!`, bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
     async apiStockDeleteAsset(auth, assetId) {
       const { user, users } = await this._requireStkAuth(auth, 'assets');
-      const p2 = await this._getStockPhase2();
-      const next = p2.assets.filter((a) => a.id !== String(assetId));
-      if (next.length === p2.assets.length) throw new Error('Asset not found.');
-      await this._saveStockPhase2({ assets: next });
+      const p2Ref = getDb().collection('bku_stock').doc('phase2');
+      await getDb().runTransaction(async (tx) => {
+        const snap = await tx.get(p2Ref);
+        const pd = snap.exists ? (snap.data() || {}) : {};
+        const assets = Array.isArray(pd.assets) ? pd.assets.slice() : [];
+        const next = assets.filter((a) => a.id !== String(assetId));
+        if (next.length === assets.length) throw new Error('Asset not found.');
+        tx.set(p2Ref, { assets: next, updated_at: nowIso() }, { merge: true });
+      });
       return { ok: true, message: 'Asset deleted.', bootstrap: await this._buildStkBootstrap(user, users) };
     },
 
@@ -4019,8 +4249,10 @@ Return EXACT JSON schema:
           return { ok: true, intent, found: false, student_query: q.student_name, class_filter: cObj ? clsLabel(cObj) : '' };
         }
         const attSnap = await db.collection('bku_attendance')
+          .where('year_id', '==', yr)
           .where('class_id', '==', String(foundCls.id))
-          .get().catch(() => null);
+          .get()
+          .catch(() => db.collection('bku_attendance').where('class_id', '==', String(foundCls.id)).get().catch(() => null));
         let pres = 0;
         let abs = 0;
         const absentDates = [];
@@ -4064,12 +4296,11 @@ Return EXACT JSON schema:
         async function loadClassExamMarks(c) {
           const cid = String(c.id || '');
           const stuList = await getStuCached(cid);
-          // Direct doc lookups (0 composite index required & minimal reads!)
-          const assignedSubIds = Array.from(new Set(
-            (meta.class_subjects || [])
-              .filter((cs) => String(cs.class_id) === cid)
-              .map((cs) => String(cs.subject_id))
-          ));
+          // Direct doc lookups (exam-specific class_subjects first, then 'ALL' fallback)
+          const exSpecific = (meta.class_subjects || []).filter((cs) => String(cs.class_id) === cid && String(cs.exam_id || '') === eid);
+          const defCs = (meta.class_subjects || []).filter((cs) => String(cs.class_id) === cid && (!cs.exam_id || cs.exam_id === 'ALL'));
+          const chosenCs = exSpecific.length ? exSpecific : defCs;
+          const assignedSubIds = Array.from(new Set(chosenCs.map((cs) => String(cs.subject_id))));
           const subIdsToRead = assignedSubIds.length
             ? assignedSubIds
             : (meta.subjects || []).map((s) => String(s.id || '')).filter(Boolean);
@@ -4082,12 +4313,15 @@ Return EXACT JSON schema:
           snaps.forEach((snap) => {
             if (!snap || !snap.exists) return;
             const d = snap.data() || {};
+            const sNm = subMap[String(d.subject_id)] || d.subject_id;
+            const sNmUp = String(sNm || '').trim().toUpperCase();
+            const isRd = sNmUp === 'ENG READING' || sNmUp === 'TAM READING' || sNmUp === 'HIN READING' || sNmUp.includes('READING');
             subDocs.push({
               subject_id: d.subject_id,
-              subject_name: subMap[String(d.subject_id)] || d.subject_id,
+              subject_name: sNm,
               total_max: Number(d.convert_total_to) > 0 ? Number(d.convert_total_to) : (Number(d.total_max) || Number(exObj.max_marks) || 100),
-              pass_marks: Number(d.pass_marks) || 0,
-              grade_only: Boolean(d.grade_only),
+              pass_marks: (d.pass_marks !== undefined && d.pass_marks !== null && d.pass_marks !== '') ? Number(d.pass_marks) : 0,
+              grade_only: Boolean(d.grade_only || isRd),
               marks_map: d.marks_map || {}
             });
           });
@@ -4173,7 +4407,7 @@ Return EXACT JSON schema:
         }).filter((r) => r.subjects_counted > 0);
 
         const topN = Math.max(1, Math.min(20, Number(q.top_n) || 3));
-        const ranked = rows.slice().sort((a, b) => b.total - a.total);
+        const ranked = rows.filter((r) => r.fails === 0).slice().sort((a, b) => b.percent - a.percent || b.total - a.total);
         const weak = rows.filter((r) => r.fails > 0 || r.percent < 50).sort((a, b) => a.percent - b.percent).slice(0, topN);
         const avgPct = rows.length ? Math.round((rows.reduce((acc, r) => acc + r.percent, 0) / rows.length) * 10) / 10 : 0;
 

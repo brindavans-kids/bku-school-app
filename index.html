@@ -339,7 +339,7 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=98"></script>
+  <script src="firebase-backend.js?v=99"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -823,7 +823,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v98</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
             </p>
           </div>
         </div>
@@ -1171,6 +1171,7 @@
             <button id="fb-export-att-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128202; Export Attendance (.xlsx)</button>
             <button id="fb-export-mk-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128221; Export Marksheet (.xlsx)</button>
             <button id="fb-export-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128230; Export Full JSON Backup</button>
+            <label class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-extrabold shadow-md cursor-pointer inline-flex items-center gap-1.5">&#9851;&#65039; Restore Full JSON Backup<input id="fb-import-json-inp" type="file" accept=".json,application/json" class="hidden" /></label>
           </div>
           <p id="fb-export-status" class="text-xs font-bold text-emerald-900 hidden"></p>
         </div>
@@ -1347,7 +1348,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v98</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
             </p>
           </div>
         </div>
@@ -2665,6 +2666,12 @@
       return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function xlsxSafe(v) {
+      if (typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return v;
+      const s = String(v);
+      return /^[=+\-@\t\r]/.test(s) ? ("'" + s) : s;
+    }
+
     let activeRequests = 0;
     function setLoading(on, text = 'Loading, please wait...') {
       if (on) activeRequests++;
@@ -2774,6 +2781,7 @@
       apiMarksheetTeacherRemoveSubject: 'Removing handling subject...',
       apiMarksheetAssignClassTeacher: 'Updating Class Teacher assignment...',
       apiMarksheetGetClassMarksheet: 'Loading consolidated Class Marksheet...',
+      apiFirebaseImportFullJson: 'Restoring Full JSON Backup into Firebase...',
     };
 
     function runGas(fnName, ...args) {
@@ -2787,12 +2795,16 @@
             throw new Error(err && err.message ? err.message : String(err));
           });
       }
-      return new Promise((resolve, reject) => {
-        google.script.run
-          .withSuccessHandler((res) => { if (!silent) setLoading(false); resolve(res); })
-          .withFailureHandler((err) => { if (!silent) setLoading(false); reject(new Error(err.message || String(err))); })
-          [fnName](...args);
-      });
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        return new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler((res) => { if (!silent) setLoading(false); resolve(res); })
+            .withFailureHandler((err) => { if (!silent) setLoading(false); reject(new Error(err.message || String(err))); })
+            [fnName](...args);
+        });
+      }
+      if (!silent) setLoading(false);
+      return Promise.reject(new Error('Backend failed to load (firebase-backend.js). Please refresh the page and check your internet connection.'));
     }
 
     function switchTab(tab) {
@@ -3463,7 +3475,7 @@
       if (!list.length) { showToast('No students to export.', 'error'); return; }
       const rows = [
         ['Roll No', 'Student Name', 'Class', 'Section', 'Parent Phone', 'Gender'],
-        ...list.map((s) => [s.roll_no, s.name, s.class_name, s.section_name, s.parent_phone || '', s.gender || '']),
+        ...list.map((s) => [xlsxSafe(s.roll_no), xlsxSafe(s.name), xlsxSafe(s.class_name), xlsxSafe(s.section_name), xlsxSafe(s.parent_phone || ''), xlsxSafe(s.gender || '')]),
       ];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Students_List');
@@ -3480,12 +3492,12 @@
       const wb = XLSX.utils.book_new();
       const sRows = [
         ['Roll No', 'Student Name', 'Class', 'Section', 'Present Days', 'Absent Days', 'Total Days', 'Attendance %'],
-        ...d.students.map((s) => [s.roll_no, s.name, s.class_name, s.section_name, s.present_days, s.absent_days, s.total_days, `${s.percentage}%`]),
+        ...d.students.map((s) => [xlsxSafe(s.roll_no), xlsxSafe(s.name), xlsxSafe(s.class_name), xlsxSafe(s.section_name), s.present_days, s.absent_days, s.total_days, `${s.percentage}%`]),
       ];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sRows), 'Attendance Summary');
       const rRows = [
         ['Roll No', 'Student Name', 'Class & Section', ...d.dates],
-        ...d.students.map((s) => [s.roll_no, s.name, s.class_label, ...d.dates.map((dt) => s.daily[dt] || '-')]),
+        ...d.students.map((s) => [xlsxSafe(s.roll_no), xlsxSafe(s.name), xlsxSafe(s.class_label), ...d.dates.map((dt) => s.daily[dt] || '-')]),
       ];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rRows), 'Daily Register');
       XLSX.writeFile(wb, `Attendance_Report_${d.from_date}_to_${d.to_date}.xlsx`);
@@ -4101,13 +4113,13 @@
       const val = document.getElementById('mk-sheet-id-input').value.trim();
       if (!val) { showToast('Please paste your Marksheet Google Sheet URL or ID.', 'error'); return; }
       try {
-        const res = await runGas('apiSetMarksheetSheetId', state.auth, val);
-        document.getElementById('mk-sheet-id-input').value = res.sheet_id;
+        const res = await runGas('apiSetMarksheetSheetId', state.auth);
+        document.getElementById('mk-sheet-id-input').value = res.sheet_id || 'Firebase Firestore';
         const pill = document.getElementById('mk-link-status-pill');
         pill.textContent = 'LINKED ✓';
         pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
         if (res.academic_years) syncAcademicYearsUI(res.academic_years);
-        showToast(`Linked Marksheet Sheet: "${res.sheet_name}"!`);
+        showToast(res.message || `Linked: "${res.sheet_name || 'Firebase Firestore'}"!`);
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -8189,8 +8201,26 @@
         if (raw) saved = JSON.parse(raw);
       } catch (_) {}
 
+      const isExplicitAuthErr = (err) => {
+        const m = String((err && err.message) || err || '').toLowerCase();
+        return m.includes('invalid') || m.includes('inactive') || m.includes('password') || m.includes('login required');
+      };
+
       if (saved && saved.auth && saved.auth.username && saved.auth.password) {
-        if (saved.portal === 'personal_assist') {
+        if (saved.portal === 'stock') {
+          try {
+            const res = await runGas('apiStockLogin', saved.auth.username, saved.auth.password);
+            if (res && res.ok && typeof window.enterStockApp === 'function') {
+              saveStoredSession(res.user, saved.auth, 'stock');
+              window.enterStockApp(res.user, saved.auth, res.bootstrap);
+              return;
+            }
+            if (res && !res.ok) clearStoredSession();
+          } catch (err) {
+            if (isExplicitAuthErr(err)) clearStoredSession();
+            else showToast('Network slow/offline — please refresh to reconnect your saved Stock session.', 'info');
+          }
+        } else if (saved.portal === 'personal_assist') {
           try {
             const res = await runGas('apiPaLogin', saved.auth.username, saved.auth.password);
             if (res && res.ok && typeof window.enterPersonalAssistApp === 'function') {
@@ -8198,9 +8228,10 @@
               window.enterPersonalAssistApp(res.user, saved.auth, res.data);
               return;
             }
-            clearStoredSession();
-          } catch (_) {
-            clearStoredSession();
+            if (res && !res.ok) clearStoredSession();
+          } catch (err) {
+            if (isExplicitAuthErr(err)) clearStoredSession();
+            else showToast('Network slow/offline — please refresh to reconnect your saved session.', 'info');
           }
         } else if (saved.portal === 'marksheet') {
           try {
@@ -8216,8 +8247,9 @@
               state.marksheetMaintenance = { enabled: true, message: res.error };
               syncMarksheetMaintenanceUI();
             }
-          } catch (_) {
-            clearStoredSession();
+          } catch (err) {
+            if (isExplicitAuthErr(err)) clearStoredSession();
+            else showToast('Network slow/offline — please refresh to reconnect your saved Marksheet session.', 'info');
           }
         } else {
           try {
@@ -8237,8 +8269,9 @@
                 syncMaintenanceUI();
               }
             }
-          } catch (_) {
-            clearStoredSession();
+          } catch (err) {
+            if (isExplicitAuthErr(err)) clearStoredSession();
+            else showToast('Network slow/offline — please refresh to reconnect your saved Attendance session.', 'info');
           }
         }
       }
@@ -8261,7 +8294,7 @@
         if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Fetching live data from Firebase...'; }
         const data = await runGas('apiFirebaseExportData', state.auth, scope);
         const safeYr = String(data.year_label || data.year_id || 'Year').replace(/[^a-zA-Z0-9_-]+/g, '_');
-        const dTag = new Date().toISOString().slice(0, 10);
+        const dTag = todayISO();
 
         if (scope === 'attendance') {
           const wb = XLSX.utils.book_new();
@@ -8302,6 +8335,34 @@
     document.getElementById('fb-export-att-btn').addEventListener('click', () => runFirebaseExport('attendance'));
     document.getElementById('fb-export-mk-btn').addEventListener('click', () => runFirebaseExport('marksheet'));
     document.getElementById('fb-export-json-btn').addEventListener('click', () => runFirebaseExport('all'));
+
+    const fbImpJsonInp = document.getElementById('fb-import-json-inp');
+    if (fbImpJsonInp) {
+      fbImpJsonInp.addEventListener('change', async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!file) return;
+        const stEl = document.getElementById('fb-export-status');
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || (!parsed.attSheets && !parsed.mkSheets && !parsed.examAttendance && !parsed.yearMetaExtras)) {
+            throw new Error('This does not look like a valid BKU Full JSON Backup file.');
+          }
+          const ok = await openConfirm('Restore Full JSON Backup', `Restore backup from "${file.name}" (${parsed.year_label || parsed.year_id || 'current year'}) into Firebase? Existing matching records will be merged/updated.`);
+          if (!ok) return;
+          if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Restoring Full JSON Backup into Firebase...'; }
+          const res = await runGas('apiFirebaseImportFullJson', state.auth, parsed);
+          const s = res.summary || {};
+          const msg = `Restored! Classes: ${s.classes || 0}, Students: ${s.students || 0}, Attendance days: ${s.attendance_days || 0}, Teachers: ${s.mk_users || 0}, Marks: ${s.marks_rows || 0}, Exam Att: ${s.exam_attendance || 0}.`;
+          if (stEl) stEl.textContent = msg;
+          showToast(msg);
+          await refreshBootstrap();
+        } catch (err) {
+          if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Restore failed: ' + err.message; }
+          showToast(err.message, 'error');
+        }
+      });
+    }
 
     const fbImpBtn = document.getElementById('fb-import-xlsx-btn');
     if (fbImpBtn) {
@@ -8410,7 +8471,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 98;
+    const BKU_APP_VERSION = 99;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -8421,22 +8482,37 @@
         const info = await resp.json();
         const remoteVer = Number(info && info.version);
         if (!remoteVer || remoteVer <= BKU_APP_VERSION) return;
-        const guardKey = `bku_reloaded_v_${remoteVer}`;
-        if (sessionStorage.getItem(guardKey) === '1') return;
-        sessionStorage.setItem(guardKey, '1');
-        bkuUpdateReloading = true;
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((r) => r.update().catch(() => {})));
-        }
-        if (typeof showToast === 'function') {
-          showToast(`Updating to New Version (v${remoteVer})...`);
-        }
-        setTimeout(() => { window.location.reload(); }, 900);
+        const dismissKey = `bku_dismiss_v_${remoteVer}`;
+        if (sessionStorage.getItem(dismissKey) === '1') return;
+        if (document.getElementById('bku-update-banner')) return;
+        const bar = document.createElement('div');
+        bar.id = 'bku-update-banner';
+        bar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] max-w-md w-[94%] rounded-2xl bg-slate-900 text-white shadow-2xl border-2 border-emerald-400 px-4 py-3 flex items-center justify-between gap-3';
+        bar.innerHTML = `<div class="text-xs sm:text-sm font-bold leading-snug"><span class="text-emerald-300">New Update (v${remoteVer}) ready!</span><br><span class="text-[11px] font-medium text-slate-300">Save your current marks/work, then tap Refresh.</span></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="bku-upd-later" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold">Later</button>
+            <button type="button" id="bku-upd-now" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-[11px] font-extrabold">Refresh</button>
+          </div>`;
+        document.body.appendChild(bar);
+        document.getElementById('bku-upd-later')?.addEventListener('click', () => {
+          sessionStorage.setItem(dismissKey, '1');
+          bar.remove();
+        });
+        document.getElementById('bku-upd-now')?.addEventListener('click', async () => {
+          if (bkuUpdateReloading) return;
+          bkuUpdateReloading = true;
+          try {
+            if ('caches' in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+            }
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.update().catch(() => {})));
+            }
+          } catch (_) {}
+          window.location.reload();
+        });
       } catch (e) {}
     }
 
@@ -9025,7 +9101,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v98</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v99</span>
             </p>
           </div>
         </div>
@@ -9286,7 +9362,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v98</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
             </p>
           </div>
         </div>
@@ -10694,6 +10770,13 @@
         stkState.pendingApproval = !!boot.pending_approval || (String(stkState.user?.status || '').toLowerCase() === 'pending' && stkState.user?.role !== 'admin');
       }
 
+      window.enterStockApp = function (user, authObj, boot) {
+        stkState.auth = authObj;
+        stkState.popupShownKey = '';
+        stkApplyBootstrap(boot);
+        stkOpenPortal();
+      };
+
       function stkOpenPortal() {
         document.getElementById('login-view')?.classList.add('hidden');
         document.getElementById('app-view')?.classList.add('hidden');
@@ -11082,6 +11165,7 @@
           }
           stkState.auth = { username: u, password: p };
           stkState.popupShownKey = '';
+          if (typeof saveStoredSession === 'function') saveStoredSession(res.user, stkState.auth, 'stock');
           stkApplyBootstrap(res.bootstrap);
           stkOpenPortal();
         } catch (err) {
@@ -11164,6 +11248,7 @@
       });
 
       document.getElementById('stk-logout-btn')?.addEventListener('click', () => {
+        if (typeof clearStoredSession === 'function') clearStoredSession();
         stkState.auth = null; stkState.user = null; stkState.popupShownKey = '';
         stkState.categories = []; stkState.items = []; stkState.txns = []; stkState.requisitions = []; stkState.assets = []; stkState.users = [];
         document.getElementById('stock-view').classList.add('hidden');
@@ -11186,6 +11271,7 @@
         try {
           const res = await runGas('apiStockManageUser', stkState.auth, 'change_own_password', { new_password: p1 });
           stkState.auth.password = res.new_password || p1;
+          if (typeof saveStoredSession === 'function') saveStoredSession(stkState.user, stkState.auth, 'stock');
           document.getElementById('stk-pwd-modal').classList.add('hidden');
           showToast(res.message || 'Password updated!');
         } catch (err) { showToast(err.message || String(err), 'error'); }
@@ -11297,15 +11383,15 @@
         if (typeof XLSX === 'undefined') { showToast('Excel library not loaded yet.', 'error'); return; }
         const wb = XLSX.utils.book_new();
         const itemRows = stkState.items.map((it) => ({
-          ID: it.id, Name: it.name, Category: it.category, Unit: it.unit,
+          ID: xlsxSafe(it.id), Name: xlsxSafe(it.name), Category: xlsxSafe(it.category), Unit: xlsxSafe(it.unit),
           Current_Stock: it.current_stock, Min_Stock: it.min_stock,
           Unit_Price: it.unit_price, Value: Number(it.current_stock || 0) * Number(it.unit_price || 0),
-          Location: it.location || ''
+          Location: xlsxSafe(it.location || '')
         }));
         const txnRows = stkGetFilteredTxns().map((t) => ({
-          Date: t.date, Type: t.type, Item: t.item_name, Category: t.category,
-          Qty: t.qty, Unit: t.unit, Unit_Price: t.unit_price, Total_Amount: t.total_amount,
-          Party: t.party || '', Bill_No: t.bill_no || '', Purpose: t.purpose || '', Entered_By: t.entered_by || ''
+          Date: t.date, Type: t.type, Item: xlsxSafe(t.item_name), Category: xlsxSafe(t.category),
+          Qty: t.qty, Unit: xlsxSafe(t.unit), Unit_Price: t.unit_price, Total_Amount: t.total_amount,
+          Party: xlsxSafe(t.party || ''), Bill_No: xlsxSafe(t.bill_no || ''), Purpose: xlsxSafe(t.purpose || ''), Entered_By: xlsxSafe(t.entered_by || '')
         }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemRows.length ? itemRows : [{ Info: 'No items' }]), 'Current_Stock');
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txnRows.length ? txnRows : [{ Info: 'No transactions' }]), 'Transactions');
@@ -14188,7 +14274,7 @@
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(...DARK);
-        doc.text("BKU School ERP | OMR v98-fixed (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
+        doc.text("BKU School ERP | OMR v99 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
 
         const safeName = String(testObj.test_name || 'OMR_Test').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
         doc.save(`OMR_${safeName}_${testObj.question_count}Q.pdf`);
@@ -14331,7 +14417,7 @@
           return;
         }
         const classSec = String(document.getElementById('mk-omr-class-sec')?.value || '').trim();
-        const testDate = String(document.getElementById('mk-omr-test-date')?.value || new Date().toISOString().slice(0, 10));
+        const testDate = String(document.getElementById('mk-omr-test-date')?.value || todayISO());
         const qCount = Math.max(40, Math.min(200, Number(document.getElementById('mk-omr-qcount')?.value) || 100));
         const optCount = Math.max(3, Math.min(5, Number(document.getElementById('mk-omr-optcount')?.value) || 4));
         const posMark = Math.max(0.25, Number(document.getElementById('mk-omr-pos-mark')?.value) || 1);
@@ -14370,7 +14456,7 @@
       async function openModal() {
         populateClassDatalist();
         const dInp = document.getElementById('mk-omr-test-date');
-        if (dInp && !dInp.value) dInp.value = new Date().toISOString().slice(0, 10);
+        if (dInp && !dInp.value) dInp.value = todayISO();
         modal.classList.remove('hidden');
         switchOmrTab('new');
         renderSavedTests();
@@ -14529,8 +14615,8 @@
         const w = canvas.width, h = canvas.height;
         const winSize = Math.max(10, Math.round(Math.min(w, h) * 0.022));
 
-        // Search the 4 corner bands (16% of page width/height)
-        const sx = w * 0.16, sy = h * 0.16;
+        // Search the 4 corner bands (19% of page width/height for slightly zoomed-out phone photos)
+        const sx = w * 0.19, sy = h * 0.19;
         const tl = findCornerMarker(gray, w, h, 0, 0, sx, sy, winSize);
         const tr = findCornerMarker(gray, w, h, w - sx, 0, w, sy, winSize);
         const bl = findCornerMarker(gray, w, h, 0, h - sy, sx, h, winSize);
@@ -14553,8 +14639,8 @@
           : (w / 210);
         const mapPt = (mx, my) => (H ? applyHomography(H, mx, my) : { x: (mx / 210) * w, y: (my / 297) * h });
 
-        // Read 3-digit Roll No
-        let rollDigits = '';
+        // Read 3-digit Roll No (V99 fix: preserve gaps with '?' so 105 never collapses into 15!)
+        const rawRollCols = [];
         lay.rollBubbles.forEach((colArr) => {
           let bestV = '', bestFill = 0;
           colArr.forEach((b) => {
@@ -14562,8 +14648,17 @@
             const fill = sampleBubbleFill(gray, w, h, pt.x, pt.y, b.r * pxPerMm);
             if (fill > bestFill) { bestFill = fill; bestV = String(b.digit); }
           });
-          rollDigits += (bestFill >= 0.24 ? bestV : '');
+          rawRollCols.push(bestFill >= 0.24 ? bestV : '');
         });
+        let rollDigits = '';
+        const hasAnyRoll = rawRollCols.some((d) => d !== '');
+        if (hasAnyRoll) {
+          const [r0, r1, r2] = rawRollCols;
+          if (r0 !== '' && r1 === '' && r2 !== '') rollDigits = `${r0}?${r2}`;
+          else if (r0 !== '' && r1 !== '' && r2 === '') rollDigits = `${r0}${r1}?`;
+          else if (r0 !== '' && r1 === '' && r2 === '') rollDigits = `${r0}??`;
+          else rollDigits = rawRollCols.filter((d) => d !== '').join('');
+        }
 
         // Read all answers
         const answers = [];
@@ -14592,6 +14687,7 @@
         return {
           ok: true,
           markers_found: allFound ? 4 : [tl, tr, bl, br].filter((c) => !c.fallback).length,
+          rotated: w > h,
           roll_no: rollDigits,
           answers,
           blank_count: blankCount,
@@ -14805,6 +14901,7 @@
       }
 
       function lookupStudentNameByRoll(rollNo, classSection) {
+        if (String(rollNo || '').includes('?')) return '';
         const rClean = normRollStr(rollNo);
         if (!rClean || typeof mkState === 'undefined' || !Array.isArray(mkState.students)) return '';
         const clsNorm = normClassSecStr(classSection);
@@ -14910,9 +15007,10 @@
           r.score = g.score; r.max_score = g.maxScore; r.pct = g.pct;
           sumScore += g.score;
           if (g.score > topScore) topScore = g.score;
+          const rUnclear = String(r.roll_no || '').includes('?');
           const rk = normRollStr(r.roll_no);
-          const isDup = Boolean(rk && dupRolls.has(rk));
-          if (g.multi > 0 || !rk || isDup || Number(r.markers_found || 0) < 4) needsRev++;
+          const isDup = Boolean(rk && !rUnclear && dupRolls.has(rk));
+          if (g.multi > 0 || !rk || rUnclear || isDup || Number(r.markers_found || 0) < 4 || r.rotated) needsRev++;
         });
         if (sumEl) {
           sumEl.classList.remove('hidden');
@@ -14922,12 +15020,14 @@
           document.getElementById('mk-omr-sum-rev').textContent = `Needs Review: ${needsRev}`;
         }
         tbody.innerHTML = results.map((r, idx) => {
+          const rUnclear = String(r.roll_no || '').includes('?');
           const rk = normRollStr(r.roll_no);
-          const isDup = Boolean(rk && dupRolls.has(rk));
-          const warn = (r.multi > 0 || !rk || isDup || Number(r.markers_found || 0) < 4);
+          const isDup = Boolean(rk && !rUnclear && dupRolls.has(rk));
+          const isRot = Boolean(r.rotated);
+          const warn = (r.multi > 0 || !rk || rUnclear || isDup || Number(r.markers_found || 0) < 4 || isRot);
           return `<tr class="${warn ? 'bg-amber-50/70' : 'hover:bg-slate-50'}">
-            <td class="px-2 py-1.5 font-bold text-slate-600">${r.page || idx + 1}</td>
-            <td class="px-1.5 py-1 whitespace-nowrap"><input type="text" data-ridx="${idx}" value="${esc(r.roll_no || '')}" placeholder="Roll" class="mk-omr-rroll w-16 px-1.5 py-0.5 rounded border ${!rk || isDup ? 'border-amber-500 bg-amber-50' : 'border-slate-300'} font-bold text-xs" />${isDup ? '<span class="ml-1 px-1 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-extrabold" title="Duplicate Roll No">DUP</span>' : ''}</td>
+            <td class="px-2 py-1.5 font-bold text-slate-600">${r.page || idx + 1}${isRot ? '<span class="block text-[9px] font-extrabold text-rose-700" title="Landscape/rotated scan detected — re-scan in Portrait!">ROT?</span>' : ''}</td>
+            <td class="px-1.5 py-1 whitespace-nowrap"><input type="text" data-ridx="${idx}" value="${esc(r.roll_no || '')}" placeholder="Roll" class="mk-omr-rroll w-16 px-1.5 py-0.5 rounded border ${!rk || rUnclear || isDup ? 'border-amber-500 bg-amber-50' : 'border-slate-300'} font-bold text-xs" />${rUnclear ? '<span class="ml-1 px-1 py-0.5 rounded bg-amber-200 text-amber-950 text-[9px] font-extrabold" title="Unread digit — verify Roll No">FIX</span>' : (isDup ? '<span class="ml-1 px-1 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-extrabold" title="Duplicate Roll No">DUP</span>' : '')}</td>
             <td class="px-1.5 py-1"><input type="text" data-ridx="${idx}" value="${esc(r.student_name || '')}" placeholder="Name" class="mk-omr-rname w-28 sm:w-36 px-1.5 py-0.5 rounded border border-slate-300 text-xs font-semibold" /></td>
             <td class="px-2 py-1.5 text-center font-extrabold text-emerald-700">${r.correct}</td>
             <td class="px-2 py-1.5 text-center font-bold text-rose-700">${r.wrong}</td>
@@ -14947,9 +15047,10 @@
             const idx = Number(inp.dataset.ridx);
             if (!results[idx]) return;
             results[idx].roll_no = inp.value.trim();
-            if (!results[idx].student_name) {
+            if (!results[idx].student_name || results[idx].auto_name) {
               const nm = lookupStudentNameByRoll(results[idx].roll_no, activeScanTest.class_section);
-              if (nm) results[idx].student_name = nm;
+              results[idx].student_name = nm || '';
+              results[idx].auto_name = Boolean(nm);
             }
             persistActiveScanTestQuiet();
             renderScanResultsTable();
@@ -14961,6 +15062,7 @@
             const idx = Number(inp.dataset.ridx);
             if (!results[idx]) return;
             results[idx].student_name = inp.value.trim();
+            results[idx].auto_name = false;
             persistActiveScanTestQuiet();
             if (activeReviewIdx === idx) openReviewPanel(idx);
           });
@@ -15068,9 +15170,15 @@
         if (pp) pp.textContent = '0%';
         if (pb) pb.style.width = '0%';
 
-        // Track opened PDF docs to always destroy & free mobile RAM in finally
+        // V99 fix: snapshot target test & disable controls mid-scan to avoid cross-test mixing
+        const scanTest = activeScanTest;
+        const scanSelEl = document.getElementById('mk-omr-scan-test-sel');
+        const scanFileEl = document.getElementById('mk-omr-scan-file-inp');
+        if (scanSelEl) scanSelEl.disabled = true;
+        if (scanFileEl) scanFileEl.disabled = true;
         const openPdfDocs = [];
         const expanded = [];
+        const failedNames = [];
         let totalPages = 0;
         let done = 0;
         let failedCount = 0;
@@ -15089,6 +15197,8 @@
                 }
               } catch (pdfErr) {
                 failedCount++;
+                failedNames.push(file.name);
+                console.warn('OMR PDF load failed:', file.name, pdfErr);
               }
             } else {
               expanded.push({ kind: 'img', file, pageNum: 1, fileName: file.name });
@@ -15100,7 +15210,7 @@
             throw new Error('Could not read any pages from the uploaded file(s).');
           }
 
-          let nextPageNum = activeScanTest.student_results.reduce((mx, x) => Math.max(mx, Number(x.page) || 0), 0) + 1;
+          let nextPageNum = scanTest.student_results.reduce((mx, x) => Math.max(mx, Number(x.page) || 0), 0) + 1;
           for (let i = 0; i < expanded.length; i++) {
             const item = expanded[i];
             if (pt) pt.textContent = `Scanning sheet ${i + 1} of ${totalPages}...`;
@@ -15119,14 +15229,17 @@
                 const out = await renderFilePageToCanvas(item.file, 1, 1600);
                 canvas = out.canvas;
               }
-              const scan = scanOmrCanvas(canvas, activeScanTest);
+              const scan = scanOmrCanvas(canvas, scanTest);
               const pickedArr = scan.answers.map((a) => a.picked);
-              const g = gradeOmrAnswers(pickedArr, activeScanTest.answer_key, activeScanTest.pos_mark, activeScanTest.neg_mark);
-              activeScanTest.student_results.push({
+              const g = gradeOmrAnswers(pickedArr, scanTest.answer_key, scanTest.pos_mark, scanTest.neg_mark);
+              const autoNm = lookupStudentNameByRoll(scan.roll_no, scanTest.class_section);
+              scanTest.student_results.push({
                 page: nextPageNum++,
                 source_file: item.fileName,
                 roll_no: scan.roll_no || '',
-                student_name: lookupStudentNameByRoll(scan.roll_no, activeScanTest.class_section),
+                student_name: autoNm,
+                auto_name: Boolean(autoNm),
+                rotated: Boolean(scan.rotated),
                 answers: pickedArr,
                 markers_found: scan.markers_found,
                 correct: g.correct,
@@ -15141,6 +15254,8 @@
               done++;
             } catch (pageErr) {
               failedCount++;
+              failedNames.push(`${item.fileName} p${item.pageNum}`);
+              console.warn('OMR sheet scan failed:', item.fileName, item.pageNum, pageErr);
             } finally {
               if (canvas) { canvas.width = 0; canvas.height = 0; canvas = null; }
             }
@@ -15150,22 +15265,25 @@
             // Yield briefly so mobile UI updates smoothly
             await new Promise((res) => setTimeout(res, 15));
           }
-          if (done > 0) await dbPutTest(activeScanTest);
+          if (done > 0) await dbPutTest(scanTest);
           renderScanResultsTable();
           renderSavedTests();
           if (failedCount > 0) {
-            if (pt) pt.textContent = `Done! Scanned ${done}/${totalPages} sheet(s) (${failedCount} failed). Saved locally.`;
+            const failNote = failedNames.length ? ` [${failedNames.slice(0, 3).join(', ')}]` : '';
+            if (pt) pt.textContent = `Done! Scanned ${done}/${totalPages} sheet(s) (${failedCount} failed${failNote}). Saved locally.`;
             toast(`Scanned ${done} sheet(s); ${failedCount} could not be read.`, 'info');
           } else {
             if (pt) pt.textContent = `Done! Scanned & saved ${done} sheet(s) locally.`;
             toast(`Scanned ${done} student sheet(s) & graded automatically!`, 'success');
           }
         } catch (err) {
-          if (done > 0) await dbPutTest(activeScanTest).catch(() => {});
+          if (done > 0) await dbPutTest(scanTest).catch(() => {});
           renderScanResultsTable();
           if (pt) pt.textContent = 'Error: ' + (err.message || 'Scan failed');
           toast(err.message || 'Batch scan failed.', 'error');
         } finally {
+          if (scanSelEl) scanSelEl.disabled = false;
+          if (scanFileEl) scanFileEl.disabled = false;
           for (const doc of openPdfDocs) {
             if (doc && typeof doc.destroy === 'function') {
               await doc.destroy().catch(() => {});
@@ -15179,7 +15297,8 @@
       let repHardOnly = false;
 
       function pdfSafeText(s) {
-        return String(s === null || s === undefined ? '' : s)
+        const orig = String(s === null || s === undefined ? '' : s).trim();
+        const cleaned = orig
           .replace(/[\u2013\u2014]/g, '-')
           .replace(/\u2022/g, '|')
           .replace(/\u2713/g, 'R')
@@ -15187,6 +15306,8 @@
           .replace(/[^\x20-\x7E]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
+        if (orig && !cleaned) return '(Unicode-see Excel)';
+        return cleaned;
       }
 
       function xlsxSafeCell(s) {
@@ -15207,10 +15328,13 @@
         const students = rawResults.map((r, idx) => {
           const ansNorm = normalizeAnswerArray(r.answers, qCount);
           const g = gradeOmrAnswers(ansNorm, keyArr, testObj.pos_mark, testObj.neg_mark);
+          const rUnclear = String(r.roll_no || '').includes('?');
           const rk = normRollStr(r.roll_no);
           const flags = [];
           if (!rk) flags.push('No Roll');
-          if (rk && dupRolls.has(rk)) flags.push('DUP Roll');
+          if (rUnclear) flags.push('Check Roll');
+          if (rk && !rUnclear && dupRolls.has(rk)) flags.push('DUP Roll');
+          if (r.rotated) flags.push('Rotated?');
           if (g.multi > 0) flags.push(`Multi:${g.multi}`);
           if (Number(r.markers_found || 0) < 4) flags.push(`Mk:${Number(r.markers_found || 0)}/4`);
           return {
@@ -15428,6 +15552,10 @@
           toast('No scanned student results found for this test.', 'error');
           return false;
         }
+        const hasUnicode = /[^\x00-\x7F]/.test(String(testObj.test_name || '')) || rep.students.some((s) => /[^\x00-\x7F]/.test(String(s.student_name || '')));
+        if (hasUnicode) {
+          toast('Note: Tamil/Unicode names appear cleanly in Excel (.xlsx); PDF uses English font.', 'info');
+        }
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const BLACK = [0, 0, 0];
@@ -15460,7 +15588,7 @@
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(6.5);
           doc.setTextColor(...DARK);
-          doc.text(`BKU School ERP | OMR v98-fixed Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
+          doc.text(`BKU School ERP | OMR v99 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
         }
 
         let pageNum = 1;
@@ -15855,7 +15983,7 @@
         const blob = new Blob([JSON.stringify({ app: 'BKU_OMR_BACKUP', version: 1, tests }, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `BKU_OMR_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `BKU_OMR_Backup_${todayISO()}.json`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         toast(`Backed up ${tests.length} OMR tests.`, 'success');
@@ -15866,27 +15994,34 @@
         try {
           const parsed = JSON.parse(await file.text());
           const arr = Array.isArray(parsed.tests) ? parsed.tests : (Array.isArray(parsed) ? parsed : []);
-          let cnt = 0;
+          let cnt = 0, bad = 0;
           for (const t of arr) {
-            if (t && t.id && t.test_name && t.question_count) {
-              const qn = Math.max(40, Math.min(200, Number(t.question_count) || 100));
-              const on = Math.max(3, Math.min(5, Number(t.option_count) || 4));
-              t.question_count = qn;
-              t.option_count = on;
-              t.layout = computeOmrLayout(qn, on);
-              t.answer_key = Array.isArray(t.answer_key) ? t.answer_key.slice(0, qn) : [];
-              t.student_results = Array.isArray(t.student_results)
-                ? t.student_results.filter((r) => r && typeof r === 'object').map((r, rIdx) => ({
-                    ...r,
-                    page: Number(r.page) || (rIdx + 1),
-                    answers: normalizeAnswerArray(r.answers, qn)
-                  }))
-                : [];
-              await dbPutTest(t);
-              cnt++;
+            try {
+              if (t && t.id && t.test_name && t.question_count) {
+                const qn = Math.max(40, Math.min(200, Number(t.question_count) || 100));
+                const on = Math.max(3, Math.min(5, Number(t.option_count) || 4));
+                t.question_count = qn;
+                t.option_count = on;
+                t.layout = computeOmrLayout(qn, on);
+                t.answer_key = Array.isArray(t.answer_key) ? t.answer_key.slice(0, qn) : [];
+                t.student_results = Array.isArray(t.student_results)
+                  ? t.student_results.filter((r) => r && typeof r === 'object').map((r, rIdx) => ({
+                      ...r,
+                      page: Number(r.page) || (rIdx + 1),
+                      answers: normalizeAnswerArray(r.answers, qn)
+                    }))
+                  : [];
+                await dbPutTest(t);
+                cnt++;
+              } else {
+                bad++;
+              }
+            } catch (itemErr) {
+              bad++;
+              console.warn('Skipped invalid OMR backup entry:', itemErr);
             }
           }
-          toast(`Restored ${cnt} OMR tests!`, 'success');
+          toast(bad ? `Restored ${cnt} OMR test(s) (${bad} invalid skipped).` : `Restored ${cnt} OMR tests!`, 'success');
           renderSavedTests();
         } catch (err) {
           toast('Invalid backup JSON file.', 'error');
