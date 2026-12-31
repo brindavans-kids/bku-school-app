@@ -1,6 +1,6 @@
 /**
  * BRINDAVAN'S KIDS UNIVERSITY — School Attendance & Marksheet App
- * Firebase Firestore Cloud Backend (Version 99 — Transactions, Chunked Deletes, Full Backup/Restore & Stock Integrity)
+ * Firebase Firestore Cloud Backend (Version 100 — Firebase Email/Password Auth, Firestore Security Rules & Self-Signup Queue)
  *
  * Implements all 45 server APIs 1-to-1 with Code.gs (v30) plus 1-Click Excel Import.
  * Optimized Firestore Document Schema:
@@ -35,6 +35,191 @@
     }
     db = firebase.firestore();
     return db;
+  }
+
+  // ===== V100: Firebase Email/Password Auth + Approved UID Registry =====
+  function getAuth() {
+    getDb();
+    return (typeof firebase !== 'undefined' && typeof firebase.auth === 'function') ? firebase.auth() : null;
+  }
+
+  let _provApp = null;
+  function _getProvisionAuth() {
+    getDb();
+    if (typeof firebase === 'undefined' || typeof firebase.auth !== 'function') return null;
+    if (!_provApp) {
+      const existing = (firebase.apps || []).find((a) => a.name === 'bku-provisioner');
+      _provApp = existing || firebase.initializeApp(FIREBASE_CONFIG, 'bku-provisioner');
+    }
+    return _provApp.auth();
+  }
+
+  function _fbAuthEmail(portal, username) {
+    const p = String(portal || 'att').trim().toLowerCase();
+    const raw = String(username || '').trim().toLowerCase();
+    let clean = raw.replace(/[^a-z0-9._-]/g, '_').replace(/_{2,}/g, '_').replace(/^[._-]+|[._-]+$/g, '');
+    if (!clean) clean = 'user';
+    if (clean !== raw) {
+      let h = 0;
+      for (let i = 0; i < raw.length; i++) h = ((h * 31) + raw.charCodeAt(i)) >>> 0;
+      clean += '_' + h.toString(36).slice(0, 5);
+    }
+    return `${p}.${clean}@bku.local`;
+  }
+
+  function _fbAuthPass(pwd) {
+    return `BKU#${String(pwd || '').trim()}#v100`;
+  }
+
+  function _isPermDenied(err) {
+    const code = String((err && err.code) || '').toLowerCase();
+    const msg = String((err && err.message) || err || '').toLowerCase();
+    return code.includes('permission-denied') || msg.includes('missing or insufficient permissions') || msg.includes('permission_denied');
+  }
+
+  async function _setApprovedUid(authUid, info) {
+    if (!authUid) return;
+    try {
+      await getDb().collection('bku_approved_uids').doc(String(authUid)).set({
+        portal: String((info && info.portal) || 'mk'),
+        username: String((info && info.username) || ''),
+        role: String((info && info.role) || 'teacher'),
+        can_approve: Boolean(info && info.can_approve),
+        user_id: String((info && info.user_id) || ''),
+        active: true,
+        updated_at: nowIso()
+      }, { merge: true });
+    } catch (_) {}
+  }
+
+  async function _revokeApprovedUid(authUid) {
+    if (!authUid) return;
+    try {
+      await getDb().collection('bku_approved_uids').doc(String(authUid)).delete();
+    } catch (_) {}
+  }
+
+  async function _ensureFbAuthSignIn(portal, username, password) {
+    const auth = getAuth();
+    if (!auth) return { ok: false, code: 'no-sdk' };
+    const email = _fbAuthEmail(portal, username);
+    const pass = _fbAuthPass(password);
+    try {
+      if (auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === email) {
+        return { ok: true, uid: auth.currentUser.uid, reused: true };
+      }
+      const cred = await auth.signInWithEmailAndPassword(email, pass);
+      return { ok: true, uid: cred && cred.user ? cred.user.uid : '' };
+    } catch (err) {
+      return { ok: false, code: String((err && err.code) || 'auth-error'), error: err };
+    }
+  }
+
+  async function _provisionAuthUser(portal, username, password, opts) {
+    const provAuth = _getProvisionAuth();
+    if (!provAuth) return { ok: false, code: 'no-sdk' };
+    const email = _fbAuthEmail(portal, username);
+    const pass = _fbAuthPass(password);
+    let uidOut = '';
+    let status = 'linked';
+    try {
+      const cred = await provAuth.createUserWithEmailAndPassword(email, pass);
+      uidOut = cred && cred.user ? cred.user.uid : '';
+      status = 'created';
+    } catch (err) {
+      const code = String((err && err.code) || '');
+      if (code === 'auth/email-already-in-use') {
+        try {
+          const cred2 = await provAuth.signInWithEmailAndPassword(email, pass);
+          uidOut = cred2 && cred2.user ? cred2.user.uid : '';
+          status = 'linked';
+        } catch (err2) {
+          return { ok: false, code: String((err2 && err2.code) || 'mismatch'), email };
+        }
+      } else {
+        return { ok: false, code, email };
+      }
+    } finally {
+      try { await provAuth.signOut(); } catch (_) {}
+    }
+    if (uidOut && opts && opts.approve) {
+      await _setApprovedUid(uidOut, opts);
+    } else if (uidOut && opts && opts.revoke) {
+      await _revokeApprovedUid(uidOut);
+    }
+    return { ok: true, uid: uidOut, status, email };
+  }
+
+  async function _updateAuthUserPassword(portal, username, oldPassword, newPassword, opts) {
+    const auth = getAuth();
+    const email = _fbAuthEmail(portal, username);
+    const newPass = _fbAuthPass(newPassword);
+    // If changing the currently signed-in user's own password
+    if (auth && auth.currentUser && String(auth.currentUser.email || '').toLowerCase() === email) {
+      try {
+        await auth.currentUser.updatePassword(newPass);
+        return { ok: true, uid: auth.currentUser.uid };
+      } catch (_) {}
+    }
+    const provAuth = _getProvisionAuth();
+    if (!provAuth) return { ok: false };
+    try {
+      if (oldPassword) {
+        const cred = await provAuth.signInWithEmailAndPassword(email, _fbAuthPass(oldPassword));
+        if (cred && cred.user) {
+          await cred.user.updatePassword(newPass);
+          const u = cred.user.uid;
+          await provAuth.signOut();
+          return { ok: true, uid: u };
+        }
+      }
+    } catch (_) {
+      try { await provAuth.signOut(); } catch (__) {}
+    }
+    return await _provisionAuthUser(portal, username, newPassword, opts || {});
+  }
+
+  async function _autoProvisionOnLogin(portal, username, password, info) {
+    try {
+      const res = await _provisionAuthUser(portal, username, password, { ...(info || {}), approve: true });
+      if (res && res.ok) {
+        await _ensureFbAuthSignIn(portal, username, password);
+      }
+      return res;
+    } catch (_) {
+      return { ok: false };
+    }
+  }
+
+  async function _listPendingSignupRequests(portal) {
+    try {
+      const snap = await getDb().collection('bku_signup_requests')
+        .where('portal', '==', String(portal))
+        .get();
+      const rows = [];
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        if (String(d.status || 'Pending').toLowerCase() === 'pending') {
+          rows.push({ id: doc.id, ...d, auth_uid: d.uid || doc.id, from_signup_queue: true });
+        }
+      });
+      return rows;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function _checkPendingSelfStatus(portal, authUid) {
+    if (!authUid) return null;
+    try {
+      const snap = await getDb().collection('bku_signup_requests').doc(String(authUid)).get();
+      if (!snap.exists) return null;
+      const d = snap.data() || {};
+      if (String(d.portal || '') !== String(portal)) return null;
+      return d;
+    } catch (_) {
+      return null;
+    }
   }
 
   // ===== Helpers =====
@@ -465,7 +650,8 @@
       return (a.sort_order || 0) - (b.sort_order || 0);
     });
 
-    const usersList = (user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('teachers')))
+    const canManageTeachers = (user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('teachers')));
+    const usersList = canManageTeachers
       ? (uDoc.mk_users || []).map((u) => ({
           id: u.id, teacher_name: u.teacher_name, email: u.email || '', phone: u.phone || '',
           username: u.username, role: u.role, role_label: u.role_label || '',
@@ -473,6 +659,21 @@
           status: u.status || 'Active', created_at: u.created_at || ''
         }))
       : [];
+    if (canManageTeachers) {
+      const qReqs = await _listPendingSignupRequests('mk');
+      const seenU = new Set(usersList.map((u) => String(u.username || '').toLowerCase()));
+      qReqs.forEach((rq) => {
+        if (!seenU.has(String(rq.username || '').toLowerCase())) {
+          usersList.push({
+            id: `REQ:${rq.id}`, teacher_name: rq.teacher_name || rq.username,
+            email: rq.email || '', phone: rq.phone || '',
+            username: rq.username, role: 'teacher', role_label: '',
+            allowed_tabs: null, status: 'Pending', created_at: rq.created_at || '',
+            from_signup_queue: true
+          });
+        }
+      });
+    }
 
     const curYear = resolveYear(settings, yearId);
     return {
@@ -525,16 +726,112 @@
 
   const API = {
     async apiGetPublicStatus() {
-      const s = await getSettingsDoc();
-      return { ok: true, maintenance: s.maintenance, marksheet_maintenance: s.marksheet_maintenance };
+      try {
+        const s = await getSettingsDoc();
+        return { ok: true, maintenance: s.maintenance, marksheet_maintenance: s.marksheet_maintenance };
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          return {
+            ok: true, locked: true,
+            maintenance: { enabled: false, message: '' },
+            marksheet_maintenance: { enabled: false, message: '' }
+          };
+        }
+        throw err;
+      }
+    },
+
+    async apiFirebaseSignOut() {
+      try {
+        const auth = getAuth();
+        if (auth && auth.currentUser) await auth.signOut();
+      } catch (_) {}
+      return { ok: true };
+    },
+
+    async apiSyncUsersToFirebaseAuth(auth) {
+      const { user, uDoc } = await requireAttAuth(auth, 'admin');
+      const fbAuth = getAuth();
+      if (!fbAuth) throw new Error('Firebase Auth SDK not loaded. Refresh and try again.');
+      let created = 0, linked = 0, approved = 0, failed = 0;
+      const errors = [];
+
+      // 1. Ensure current Attendance Admin is provisioned & approved first
+      const myRes = await _autoProvisionOnLogin('att', auth.username, auth.password, {
+        portal: 'att', username: user.username, role: 'admin', can_approve: true, user_id: user.username
+      });
+      if (!myRes.ok && myRes.code === 'auth/operation-not-allowed') {
+        throw new Error('Enable Email/Password sign-in in Firebase Console -> Authentication -> Sign-in method first!');
+      }
+
+      const fresh = await getUsersDoc();
+      fresh.stk_users = await this._ensureStkUsers(fresh);
+      const syncList = async (arr, portal, getInfo) => {
+        for (const u of (arr || [])) {
+          if (!u || !u.username || !u.password) continue;
+          const info = getInfo(u);
+          const r = await _provisionAuthUser(portal, u.username, u.password, info);
+          if (r.ok) {
+            if (r.status === 'created') created++; else linked++;
+            if (info.approve) approved++;
+            u.auth_uid = r.uid;
+          } else {
+            failed++;
+            errors.push(`${portal}:${u.username} (${r.code || 'err'})`);
+          }
+        }
+      };
+
+      await syncList(fresh.att_users, 'att', (u) => ({
+        portal: 'att', username: u.username, role: u.role === 'admin' ? 'admin' : 'teacher',
+        can_approve: u.role === 'admin', user_id: u.username, approve: true
+      }));
+      await syncList(fresh.mk_users, 'mk', (u) => {
+        const isAct = (u.role === 'admin' || String(u.status || 'Active').toLowerCase() === 'active');
+        const canApp = (u.role === 'admin' || (Array.isArray(u.allowed_tabs) && u.allowed_tabs.includes('teachers')));
+        return {
+          portal: 'mk', username: u.username, role: u.role === 'admin' ? 'admin' : 'teacher',
+          can_approve: canApp, user_id: u.id || u.username, approve: isAct, revoke: !isAct
+        };
+      });
+      await syncList(fresh.stk_users, 'stk', (u) => {
+        const isAct = (u.role === 'admin' || String(u.status || 'Active').toLowerCase() === 'active');
+        const canApp = (u.role === 'admin' || (Array.isArray(u.allowed_tabs) && u.allowed_tabs.includes('users')));
+        return {
+          portal: 'stk', username: u.username, role: u.role === 'admin' ? 'admin' : 'user',
+          can_approve: canApp, user_id: u.id || u.username, approve: isAct, revoke: !isAct
+        };
+      });
+
+      await saveUsersDoc({ att_users: fresh.att_users, mk_users: fresh.mk_users, stk_users: fresh.stk_users || [] });
+      return {
+        ok: true,
+        summary: { created, linked, approved, failed, errors: errors.slice(0, 8) },
+        message: `Synced ${created + linked} accounts (Created: ${created}, Linked: ${linked}, Approved: ${approved}${failed ? `, Failed: ${failed}` : ''}).`
+      };
     },
 
     async apiLogin(username, password, todayStr, yearId) {
-      const uDoc = await getUsersDoc();
+      const authRes = await _ensureFbAuthSignIn('att', username, password);
+      let uDoc;
+      try {
+        uDoc = await getUsersDoc();
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          return { ok: false, error: 'Invalid User ID or Password (or account not synced yet — contact School Admin).' };
+        }
+        throw err;
+      }
       const u = (uDoc.att_users || []).find(
         (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
       );
       if (!u) return { ok: false, error: 'Invalid User ID or Password.' };
+      if (!authRes.ok) {
+        _autoProvisionOnLogin('att', u.username, password, {
+          portal: 'att', username: u.username, role: u.role === 'admin' ? 'admin' : 'teacher',
+          can_approve: u.role === 'admin', user_id: u.username
+        }).catch(() => {});
+      }
       const settings = await getSettingsDoc();
       if (settings.maintenance && settings.maintenance.enabled && u.role !== 'admin') {
         return { ok: false, maintenance: true, error: settings.maintenance.message };
@@ -596,10 +893,15 @@
       const { result } = await mutateUsersDoc((uDoc) => {
         const found = (uDoc.att_users || []).find((u) => String(u.username).toLowerCase() === tUser);
         if (!found) throw new Error(`User "${targetUsername}" not found.`);
+        const oldPw = found.password;
         found.password = np;
-        return { patch: { att_users: uDoc.att_users }, result: found.username };
+        return { patch: { att_users: uDoc.att_users }, result: { username: found.username, role: found.role, oldPw } };
       });
-      return { ok: true, message: `Password updated for "${result}".` };
+      await _updateAuthUserPassword('att', result.username, result.oldPw, np, {
+        portal: 'att', username: result.username, role: result.role === 'admin' ? 'admin' : 'teacher',
+        can_approve: result.role === 'admin', user_id: result.username, approve: true
+      }).catch(() => {});
+      return { ok: true, message: `Password updated for "${result.username}".` };
     },
 
     async apiGetClasses(auth) {
@@ -1066,11 +1368,44 @@
 
     // ===== MARKSHEET PORTAL APIs =====
     async apiMarksheetLogin(username, password, yearId) {
-      const uDoc = await getUsersDoc();
+      const authRes = await _ensureFbAuthSignIn('mk', username, password);
+      let uDoc;
+      try {
+        uDoc = await getUsersDoc();
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          if (authRes.ok && authRes.uid) {
+            const pend = await _checkPendingSelfStatus('mk', authRes.uid);
+            if (pend) {
+              const safeP = {
+                id: `REQ:${authRes.uid}`, teacher_name: pend.teacher_name || username,
+                email: pend.email || '', phone: pend.phone || '',
+                username: pend.username || username, role: 'teacher', role_label: '',
+                allowed_tabs: null, status: 'Pending'
+              };
+              const emptyBoot = {
+                user: safeP, classes: [], students: [], exams: [], subjects: [],
+                class_subjects: [], teacher_subjects: [], class_teachers: [],
+                subject_unlocks: [], teachers: [], academic_years: [], pending_approval: true
+              };
+              return { ok: true, pending_approval: true, user: safeP, bootstrap: emptyBoot, academic_years: [], current_year: null };
+            }
+          }
+          return { ok: false, error: 'Invalid Marksheet Username or Password (or your account is Inactive / awaiting Admin approval).' };
+        }
+        throw err;
+      }
       const u = (uDoc.mk_users || []).find(
         (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
       );
       if (!u) return { ok: false, error: 'Invalid Marksheet Username or Password.' };
+      if (!authRes.ok && (u.role === 'admin' || String(u.status || 'Active').toLowerCase() === 'active')) {
+        const canApp = (u.role === 'admin' || (Array.isArray(u.allowed_tabs) && u.allowed_tabs.includes('teachers')));
+        _autoProvisionOnLogin('mk', u.username, password, {
+          portal: 'mk', username: u.username, role: u.role === 'admin' ? 'admin' : 'teacher',
+          can_approve: canApp, user_id: u.id || u.username
+        }).catch(() => {});
+      }
       const stLower = String(u.status || 'Active').toLowerCase();
       if (stLower !== 'active' && stLower !== 'pending' && u.role !== 'admin') {
         return { ok: false, error: 'Your account is Inactive. Contact Marksheet Admin.' };
@@ -1135,17 +1470,54 @@
       const uname = String(payload && payload.username || '').trim();
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Teacher Name, Username, and Password (4+ chars) are required.');
-      await mutateUsersDoc((uDoc) => {
-        if ((uDoc.mk_users || []).some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
-          throw new Error(`Username "${uname}" is already taken.`);
+
+      // V100: Secure Self-Registration via Firebase Auth + write-only bku_signup_requests queue
+      const fbAuth = getAuth();
+      let queued = false;
+      let fallbackLegacy = !fbAuth;
+      if (fbAuth) {
+        const authEmail = _fbAuthEmail('mk', uname);
+        let signedInTemp = false;
+        try {
+          const cred = await fbAuth.createUserWithEmailAndPassword(authEmail, _fbAuthPass(pwd));
+          signedInTemp = true;
+          const newUid = cred && cred.user ? cred.user.uid : '';
+          if (newUid) {
+            await getDb().collection('bku_signup_requests').doc(newUid).set({
+              uid: newUid, portal: 'mk', teacher_name: name, email, phone,
+              username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
+            });
+            queued = true;
+          }
+        } catch (authErr) {
+          const code = String((authErr && authErr.code) || '');
+          if (code === 'auth/email-already-in-use') {
+            throw new Error(`Username "${uname}" is already taken.`);
+          }
+          if (code === 'auth/operation-not-allowed') {
+            fallbackLegacy = true;
+          } else {
+            throw new Error('Could not submit signup request: ' + (authErr.message || code || 'please try again.'));
+          }
+        } finally {
+          if (signedInTemp) {
+            try { await fbAuth.signOut(); } catch (_) {}
+          }
         }
-        const newU = {
-          id: uid('MKU'), teacher_name: name, email, phone,
-          username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
-        };
-        uDoc.mk_users.push(newU);
-        return { patch: { mk_users: uDoc.mk_users } };
-      });
+      }
+      if (!queued && fallbackLegacy) {
+        await mutateUsersDoc((uDoc) => {
+          if ((uDoc.mk_users || []).some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+            throw new Error(`Username "${uname}" is already taken.`);
+          }
+          const newU = {
+            id: uid('MKU'), teacher_name: name, email, phone,
+            username: uname, password: pwd, role: 'teacher', status: 'Pending', created_at: nowIso()
+          };
+          uDoc.mk_users.push(newU);
+          return { patch: { mk_users: uDoc.mk_users } };
+        });
+      }
       return {
         ok: true,
         pending_approval: true,
@@ -1170,17 +1542,23 @@
       if (!np && !pin) throw new Error('Enter a New Password or a Secret Recovery PIN.');
       if (np && np.length < 4) throw new Error('New Password must be at least 4 characters.');
       if (pin && (pin.length < 4 || pin.length > 12)) throw new Error('Recovery PIN must be 4 to 12 characters.');
-      const { result: hasPin } = await mutateUsersDoc((uDoc) => {
+      const { result: secRes } = await mutateUsersDoc((uDoc) => {
         const idx = uDoc.mk_users.findIndex((u) => u.id === user.id || u.role === 'admin');
         if (idx === -1) throw new Error('Marksheet Admin account not found.');
         const target = uDoc.mk_users[idx];
+        const oldPw = target.password;
         if (np) target.password = np;
         if (pin) target.recovery_pin = pin;
-        return { patch: { mk_users: uDoc.mk_users }, result: Boolean(target.recovery_pin) };
+        return { patch: { mk_users: uDoc.mk_users }, result: { hasPin: Boolean(target.recovery_pin), username: target.username, id: target.id, oldPw } };
       });
+      if (np) {
+        await _updateAuthUserPassword('mk', secRes.username, secRes.oldPw, np, {
+          portal: 'mk', username: secRes.username, role: 'admin', can_approve: true, user_id: secRes.id, approve: true
+        }).catch(() => {});
+      }
       return {
         ok: true,
-        has_recovery_pin: hasPin,
+        has_recovery_pin: secRes.hasPin,
         message: 'Marksheet Admin password / recovery PIN updated successfully.'
       };
     },
@@ -1191,19 +1569,47 @@
       const np = String(newPassword || '').trim();
       if (!uname || !pin || !np) throw new Error('Enter Admin Username, Secret Recovery PIN, and New Password.');
       if (np.length < 4) throw new Error('New Password must be at least 4 characters.');
-      await mutateUsersDoc((uDoc) => {
-        const idx = (uDoc.mk_users || []).findIndex((u) => u.role === 'admin' && String(u.username || '').trim().toLowerCase() === uname);
-        if (idx === -1) throw new Error('Marksheet Admin username not found.');
-        const target = uDoc.mk_users[idx];
-        if (!target.recovery_pin) {
-          throw new Error('Recovery PIN is not set yet. Reset password via Firebase Console (bku_global -> users -> mk_users).');
+      // V100: Rate limit recovery PIN (max 5 failed attempts -> 15 min lockout)
+      const rlKey = 'bku_pin_rl_v1';
+      let rl = { fails: 0, lockUntil: 0 };
+      try { rl = JSON.parse(localStorage.getItem(rlKey) || '{}') || rl; } catch (_) {}
+      if (rl.lockUntil && Date.now() < rl.lockUntil) {
+        const mins = Math.ceil((rl.lockUntil - Date.now()) / 60000);
+        throw new Error(`Too many incorrect PIN attempts. Try again in ${mins} minute(s).`);
+      }
+      let outRes;
+      try {
+        outRes = await mutateUsersDoc((uDoc) => {
+          const idx = (uDoc.mk_users || []).findIndex((u) => u.role === 'admin' && String(u.username || '').trim().toLowerCase() === uname);
+          if (idx === -1) throw new Error('Marksheet Admin username not found.');
+          const target = uDoc.mk_users[idx];
+          if (!target.recovery_pin) {
+            throw new Error('Recovery PIN is not set yet. Reset password via Firebase Console.');
+          }
+          if (String(target.recovery_pin).trim() !== pin) {
+            throw new Error('Incorrect Secret Recovery PIN.');
+          }
+          const oldPw = target.password;
+          target.password = np;
+          return { patch: { mk_users: uDoc.mk_users }, result: { username: target.username, id: target.id, oldPw } };
+        });
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          throw new Error('Database is security-locked. Reset Marksheet Admin password from Attendance Admin or Firebase Console -> Authentication.');
         }
-        if (String(target.recovery_pin).trim() !== pin) {
-          throw new Error('Incorrect Secret Recovery PIN.');
+        if (String(err.message || '').includes('Incorrect Secret Recovery PIN')) {
+          rl.fails = (Number(rl.fails) || 0) + 1;
+          if (rl.fails >= 5) { rl.lockUntil = Date.now() + 15 * 60 * 1000; rl.fails = 0; }
+          try { localStorage.setItem(rlKey, JSON.stringify(rl)); } catch (_) {}
         }
-        target.password = np;
-        return { patch: { mk_users: uDoc.mk_users } };
-      });
+        throw err;
+      }
+      try { localStorage.removeItem(rlKey); } catch (_) {}
+      if (outRes && outRes.result) {
+        await _updateAuthUserPassword('mk', outRes.result.username, outRes.result.oldPw, np, {
+          portal: 'mk', username: outRes.result.username, role: 'admin', can_approve: true, user_id: outRes.result.id, approve: true
+        }).catch(() => {});
+      }
       return { ok: true, message: 'Admin password reset successfully! You can now sign in with your new password.' };
     },
 
@@ -1611,35 +2017,103 @@
     async apiMarksheetAdminManageUser(auth, targetId, action, newPassword) {
       const { user, settings } = await requireMkAuth(auth, 'teachers');
       const curYear = resolveYear(settings, auth.year_id);
+      const tStr = String(targetId || '');
+
+      // V100: Handle pending self-registration queue items (REQ:<authUid>)
+      if (tStr.startsWith('REQ:')) {
+        const reqUid = tStr.slice(4);
+        const reqRef = getDb().collection('bku_signup_requests').doc(reqUid);
+        const reqSnap = await reqRef.get();
+        if (!reqSnap.exists) throw new Error('Pending signup request not found or already processed.');
+        const rq = reqSnap.data() || {};
+        if (action === 'delete') {
+          await reqRef.delete();
+          await _revokeApprovedUid(reqUid);
+          const freshU = await getUsersDoc();
+          return { ok: true, message: 'Pending signup request rejected & removed.', bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, freshU) };
+        }
+        if (action === 'approve') {
+          const newId = uid('MKU');
+          const { uDoc: freshUDoc } = await mutateUsersDoc((uDoc) => {
+            if ((uDoc.mk_users || []).some((u) => String(u.username || '').toLowerCase() === String(rq.username || '').toLowerCase())) {
+              throw new Error(`Username "${rq.username}" already exists.`);
+            }
+            uDoc.mk_users.push({
+              id: newId, auth_uid: reqUid, teacher_name: rq.teacher_name || rq.username,
+              email: rq.email || '', phone: rq.phone || '',
+              username: rq.username, password: rq.password, role: 'teacher',
+              role_label: '', allowed_tabs: null, status: 'Active', created_at: rq.created_at || nowIso()
+            });
+            return { patch: { mk_users: uDoc.mk_users } };
+          });
+          await _setApprovedUid(reqUid, { portal: 'mk', username: rq.username, role: 'teacher', can_approve: false, user_id: newId });
+          await reqRef.delete().catch(() => {});
+          return { ok: true, message: `${rq.teacher_name || rq.username} approved & activated!`, bootstrap: await buildMkBootstrap(user, curYear.year_id, settings, freshUDoc) };
+        }
+        throw new Error('Approve or Delete this pending request first.');
+      }
+
       if (action === 'reset_password') {
         const np = String(newPassword || '').trim();
         if (np.length < 4) throw new Error('New password must be at least 4 characters.');
       }
       const { uDoc: freshUDoc, result } = await mutateUsersDoc((uDoc) => {
-        const idx = uDoc.mk_users.findIndex((u) => u.id === String(targetId));
+        const idx = uDoc.mk_users.findIndex((u) => u.id === tStr);
         if (idx === -1) throw new Error('Teacher account not found.');
         const target = uDoc.mk_users[idx];
         if (action === 'delete') {
           if (target.role === 'admin') throw new Error('Cannot delete Marksheet Admin account.');
           const delId = target.id;
+          const delUid = target.auth_uid || '';
           uDoc.mk_users.splice(idx, 1);
-          return { patch: { mk_users: uDoc.mk_users }, result: { deletedId: delId, msg: 'Teacher account deleted.' } };
+          return { patch: { mk_users: uDoc.mk_users }, result: { deletedId: delId, revokeUid: delUid, msg: 'Teacher account deleted.' } };
         }
         if (action === 'approve') {
           target.status = 'Active';
-          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `${target.teacher_name} approved & activated!` } };
+          return { patch: { mk_users: uDoc.mk_users }, result: { approveUser: { ...target }, msg: `${target.teacher_name} approved & activated!` } };
         }
         if (action === 'toggle_status') {
           if (target.role === 'admin') throw new Error('Cannot deactivate Marksheet Admin account.');
           target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
-          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `Teacher status set to ${target.status}.` } };
+          const isAct = target.status === 'Active';
+          return {
+            patch: { mk_users: uDoc.mk_users },
+            result: {
+              approveUser: isAct ? { ...target } : null,
+              revokeUid: isAct ? '' : (target.auth_uid || ''),
+              msg: `Teacher status set to ${target.status}.`
+            }
+          };
         }
         if (action === 'reset_password') {
+          const oldPw = target.password;
           target.password = String(newPassword || '').trim();
-          return { patch: { mk_users: uDoc.mk_users }, result: { msg: `Password reset for ${target.teacher_name}.` } };
+          return { patch: { mk_users: uDoc.mk_users }, result: { pwdSync: { ...target, oldPw }, msg: `Password reset for ${target.teacher_name}.` } };
         }
         throw new Error('Unknown action.');
       });
+      if (result && result.revokeUid) await _revokeApprovedUid(result.revokeUid);
+      if (result && result.approveUser) {
+        const au = result.approveUser;
+        const canApp = (au.role === 'admin' || (Array.isArray(au.allowed_tabs) && au.allowed_tabs.includes('teachers')));
+        const pr = await _provisionAuthUser('mk', au.username, au.password, {
+          portal: 'mk', username: au.username, role: au.role === 'admin' ? 'admin' : 'teacher', can_approve: canApp, user_id: au.id, approve: true
+        }).catch(() => null);
+        if (pr && pr.ok && pr.uid && !au.auth_uid) {
+          await mutateUsersDoc((ud) => {
+            const f = ud.mk_users.find((x) => x.id === au.id);
+            if (f) f.auth_uid = pr.uid;
+            return { patch: { mk_users: ud.mk_users } };
+          }).catch(() => {});
+        }
+      }
+      if (result && result.pwdSync) {
+        const ps = result.pwdSync;
+        const canApp = (ps.role === 'admin' || (Array.isArray(ps.allowed_tabs) && ps.allowed_tabs.includes('teachers')));
+        await _updateAuthUserPassword('mk', ps.username, ps.oldPw, ps.password, {
+          portal: 'mk', username: ps.username, role: ps.role === 'admin' ? 'admin' : 'teacher', can_approve: canApp, user_id: ps.id, approve: true
+        }).catch(() => {});
+      }
       if (result && result.deletedId) {
         await mutateYearMeta(curYear.year_id, (meta) => ({
           patch: {
@@ -1659,12 +2133,17 @@
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
       const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+      const newId = uid('MKU');
+      const canApp = Boolean(rawTabs && rawTabs.includes('teachers'));
+      const provRes = await _provisionAuthUser('mk', uname, pwd, {
+        portal: 'mk', username: uname, role: 'teacher', can_approve: canApp, user_id: newId, approve: true
+      }).catch(() => null);
       const { uDoc: freshUDoc } = await mutateUsersDoc((ud) => {
         if (ud.mk_users.some((u) => String(u.username || '').toLowerCase() === uname.toLowerCase())) {
           throw new Error(`Username "${uname}" already exists.`);
         }
         ud.mk_users.push({
-          id: uid('MKU'), teacher_name: name,
+          id: newId, auth_uid: (provRes && provRes.ok) ? provRes.uid : '', teacher_name: name,
           email: String(payload.email || '').trim().toLowerCase(),
           phone: String(payload.phone || '').trim(),
           username: uname, password: pwd, role: 'teacher',
@@ -1695,6 +2174,8 @@
         target.teacher_name = String(payload.teacher_name || target.teacher_name).trim();
         target.email = String(payload.email !== undefined ? payload.email : target.email).trim().toLowerCase();
         target.phone = String(payload.phone !== undefined ? payload.phone : target.phone).trim();
+        const oldUname = target.username;
+        const oldPw = target.password;
         target.username = newUname;
         if (newPw.length >= 4) target.password = newPw;
         if (payload.role_label !== undefined) target.role_label = String(payload.role_label || '').trim();
@@ -1702,8 +2183,42 @@
           const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
           target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
         }
-        return { patch: { mk_users: ud.mk_users }, result: { name: target.teacher_name, username: target.username } };
+        return {
+          patch: { mk_users: ud.mk_users },
+          result: {
+            name: target.teacher_name, username: target.username, oldUname, oldPw,
+            finalPw: target.password, role: target.role, auth_uid: target.auth_uid || '',
+            can_approve: (target.role === 'admin' || (Array.isArray(target.allowed_tabs) && target.allowed_tabs.includes('teachers'))),
+            active: (target.role === 'admin' || String(target.status || 'Active').toLowerCase() === 'active')
+          }
+        };
       });
+      if (updatedInfo.active) {
+        if (updatedInfo.oldUname.toLowerCase() !== updatedInfo.username.toLowerCase()) {
+          if (updatedInfo.auth_uid) await _revokeApprovedUid(updatedInfo.auth_uid);
+          const pr = await _provisionAuthUser('mk', updatedInfo.username, updatedInfo.finalPw, {
+            portal: 'mk', username: updatedInfo.username, role: updatedInfo.role === 'admin' ? 'admin' : 'teacher',
+            can_approve: updatedInfo.can_approve, user_id: tid, approve: true
+          }).catch(() => null);
+          if (pr && pr.ok && pr.uid) {
+            await mutateUsersDoc((ud) => {
+              const f = ud.mk_users.find((x) => x.id === tid);
+              if (f) f.auth_uid = pr.uid;
+              return { patch: { mk_users: ud.mk_users } };
+            }).catch(() => {});
+          }
+        } else if (newPw.length >= 4) {
+          await _updateAuthUserPassword('mk', updatedInfo.username, updatedInfo.oldPw, updatedInfo.finalPw, {
+            portal: 'mk', username: updatedInfo.username, role: updatedInfo.role === 'admin' ? 'admin' : 'teacher',
+            can_approve: updatedInfo.can_approve, user_id: tid, approve: true
+          }).catch(() => {});
+        } else if (updatedInfo.auth_uid) {
+          await _setApprovedUid(updatedInfo.auth_uid, {
+            portal: 'mk', username: updatedInfo.username, role: updatedInfo.role === 'admin' ? 'admin' : 'teacher',
+            can_approve: updatedInfo.can_approve, user_id: tid
+          });
+        }
+      }
       await mutateYearMeta(curYear.year_id, (meta) => {
         meta.teacher_subjects.forEach((t) => { if (t.teacher_id === tid) { t.teacher_name = updatedInfo.name; t.teacher_username = updatedInfo.username; } });
         meta.class_teachers.forEach((ct) => { if (ct.teacher_id === tid) { ct.teacher_name = updatedInfo.name; ct.teacher_username = updatedInfo.username; } });
@@ -2293,7 +2808,8 @@
         });
       }
 
-      // 2. Classes sheet
+      // 2. Classes sheet (V100: also record classIdAlias for cross-DB Excel imports)
+      const classIdAlias = {};
       if (Array.isArray(wb.Classes) && wb.Classes.length) {
         const byKey = new Map();
         const byId = new Map();
@@ -2311,10 +2827,10 @@
           if (byId.has(cid)) {
             meta.classes[byId.get(cid)] = rec;
           } else if (byKey.has(k)) {
-            // V99 fix: preserve existing class ID so existing students/attendance/marks stay linked!
             const idx = byKey.get(k);
             const existing = meta.classes[idx];
             meta.classes[idx] = { ...existing, class_name: cn, section_name: sn };
+            classIdAlias[cid] = existing.id;
             byId.set(existing.id, idx);
             byId.set(cid, idx);
           } else {
@@ -2526,7 +3042,7 @@
             max_marks: Number(r.MaxMarks) || 100,
             pass_marks: parsedPass,
             deadline_at: cleanDl,
-            class_ids: parseIdList(r.ClassIDs),
+            class_ids: parseIdList(r.ClassIDs).map((c) => classIdAlias[c] || c),
             subject_ids: parseIdList(r.SubjectIDs),
             created_at: String(r.CreatedAt || nowIso())
           };
@@ -2553,7 +3069,8 @@
           byKey.set(`${cs.class_id}||${cs.subject_id}||${cs.exam_id || 'ALL'}`, idx);
         });
         wb.ClassSubjects.forEach((r, i) => {
-          const cid = String(r.ClassID || '').trim();
+          const rawCid = String(r.ClassID || '').trim();
+          const cid = classIdAlias[rawCid] || rawCid;
           const sid = String(r.SubjectID || '').trim();
           if (!cid || !sid) return;
           const eid = String(r.ExamID || 'ALL').trim() || 'ALL';
@@ -2585,7 +3102,8 @@
           byKey.set(`${ts.class_id}||${ts.subject_id}||${ts.teacher_id}`, idx);
         });
         wb.TeacherSubjects.forEach((r) => {
-          const cid = String(r.ClassID || '').trim();
+          const rawCid = String(r.ClassID || '').trim();
+          const cid = classIdAlias[rawCid] || rawCid;
           const sid = String(r.SubjectID || '').trim();
           const tid = String(r.TeacherID || '').trim();
           if (!cid || !sid || !tid) return;
@@ -2618,7 +3136,8 @@
           byCid.set(String(ct.class_id), idx);
         });
         wb.ClassTeachers.forEach((r) => {
-          const cid = String(r.ClassID || '').trim();
+          const rawCid = String(r.ClassID || '').trim();
+          const cid = classIdAlias[rawCid] || rawCid;
           const tid = String(r.TeacherID || '').trim();
           if (!cid || !tid) return;
           const rec = {
@@ -2671,7 +3190,8 @@
       if (Array.isArray(wb.SubjectSchemes) && wb.SubjectSchemes.length) {
         wb.SubjectSchemes.forEach((r) => {
           const eid = String(r.ExamID || '').trim();
-          const cid = String(r.ClassID || '').trim();
+          const rawCid = String(r.ClassID || '').trim();
+          const cid = classIdAlias[rawCid] || rawCid;
           const sid = String(r.SubjectID || '').trim();
           if (!eid || !cid || !sid) return;
           const b = ensureBucket(eid, cid, sid);
@@ -2711,7 +3231,8 @@
       if (Array.isArray(wb.Marks) && wb.Marks.length) {
         wb.Marks.forEach((r) => {
           const eid = String(r.ExamID || '').trim();
-          const cid = String(r.ClassID || '').trim();
+          const rawCid = String(r.ClassID || '').trim();
+          const cid = classIdAlias[rawCid] || rawCid;
           const sid = String(r.SubjectID || '').trim();
           const stuId = String(r.StudentID || '').trim();
           if (!eid || !cid || !sid || !stuId) return;
@@ -2767,10 +3288,11 @@
         const eaOps = [];
         wb.examAttendance.forEach((ea) => {
           if (!ea || !ea.exam_id || !ea.class_id) return;
-          const eaDocId = `${curYear.year_id}_${ea.exam_id}_${ea.class_id}`;
+          const resolvedEaCid = classIdAlias[String(ea.class_id)] || String(ea.class_id);
+          const eaDocId = `${curYear.year_id}_${ea.exam_id}_${resolvedEaCid}`;
           eaOps.push({
             ref: getDb().collection('bku_exam_attendance').doc(eaDocId),
-            data: { ...ea, year_id: String(curYear.year_id) },
+            data: { ...ea, class_id: resolvedEaCid, year_id: String(curYear.year_id) },
             merge: true
           });
         });
@@ -3120,6 +3642,21 @@
             status: u.status || 'Active', created_at: u.created_at || ''
           }))
         : [];
+      if (canUsers) {
+        const qReqs = await _listPendingSignupRequests('stk');
+        const seenU = new Set(safeUsers.map((u) => String(u.username || '').toLowerCase()));
+        qReqs.forEach((rq) => {
+          if (!seenU.has(String(rq.username || '').toLowerCase())) {
+            safeUsers.push({
+              id: `REQ:${rq.id}`, full_name: rq.full_name || rq.username,
+              email: rq.email || '', phone: rq.phone || '',
+              username: rq.username, role: 'user', role_label: 'Stock User',
+              allowed_tabs: null, status: 'Pending', created_at: rq.created_at || '',
+              from_signup_queue: true
+            });
+          }
+        });
+      }
       return {
         user,
         categories: meta.categories,
@@ -3132,12 +3669,43 @@
     },
 
     async apiStockLogin(username, password) {
-      const uDoc = await getUsersDoc();
+      const authRes = await _ensureFbAuthSignIn('stk', username, password);
+      let uDoc;
+      try {
+        uDoc = await getUsersDoc();
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          if (authRes.ok && authRes.uid) {
+            const pend = await _checkPendingSelfStatus('stk', authRes.uid);
+            if (pend) {
+              const safeP = {
+                id: `REQ:${authRes.uid}`, full_name: pend.full_name || username,
+                email: pend.email || '', phone: pend.phone || '',
+                username: pend.username || username, role: 'user', role_label: 'Stock User',
+                allowed_tabs: null, status: 'Pending'
+              };
+              return {
+                ok: true, pending_approval: true, user: safeP,
+                bootstrap: { user: safeP, categories: [], items: [], txns: [], requisitions: [], assets: [], users: [], pending_approval: true }
+              };
+            }
+          }
+          return { ok: false, error: 'Invalid Stock Username or Password (or account awaiting Admin approval).' };
+        }
+        throw err;
+      }
       const users = await this._ensureStkUsers(uDoc);
       const u = users.find(
         (x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase() && String(x.password) === String(password || '')
       );
       if (!u) return { ok: false, error: 'Invalid Stock Username or Password.' };
+      if (!authRes.ok && (u.role === 'admin' || String(u.status || 'Active').toLowerCase() === 'active')) {
+        const canApp = (u.role === 'admin' || (Array.isArray(u.allowed_tabs) && u.allowed_tabs.includes('users')));
+        _autoProvisionOnLogin('stk', u.username, password, {
+          portal: 'stk', username: u.username, role: u.role === 'admin' ? 'admin' : 'user',
+          can_approve: canApp, user_id: u.id || u.username
+        }).catch(() => {});
+      }
       const stLower = String(u.status || 'Active').toLowerCase();
       if (stLower !== 'active' && stLower !== 'pending' && u.role !== 'admin') {
         return { ok: false, error: 'Your Stock account is Inactive. Contact Stock Admin.' };
@@ -3167,22 +3735,57 @@
       const uname = String(payload && payload.username || '').trim();
       const pwd = String(payload && payload.password || '').trim();
       if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
-      await mutateUsersDoc((uDoc) => {
-        const users = Array.isArray(uDoc.stk_users) && uDoc.stk_users.length ? uDoc.stk_users.slice() : [{
-          id: 'STKU_ADMIN', full_name: 'Stock Admin', email: '', phone: '',
-          username: 'stockadmin', password: ['ad','min','123'].join(''), role: 'admin',
-          role_label: 'Stock Admin', allowed_tabs: null, status: 'Active', created_at: nowIso()
-        }];
-        if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
-          throw new Error(`Username "${uname}" is already taken.`);
+
+      const fbAuth = getAuth();
+      let queued = false;
+      let fallbackLegacy = !fbAuth;
+      if (fbAuth) {
+        let signedInTemp = false;
+        try {
+          const cred = await fbAuth.createUserWithEmailAndPassword(_fbAuthEmail('stk', uname), _fbAuthPass(pwd));
+          signedInTemp = true;
+          const newUid = cred && cred.user ? cred.user.uid : '';
+          if (newUid) {
+            await getDb().collection('bku_signup_requests').doc(newUid).set({
+              uid: newUid, portal: 'stk', full_name: name, email, phone,
+              username: uname, password: pwd, role: 'user', role_label: 'Stock User', status: 'Pending', created_at: nowIso()
+            });
+            queued = true;
+          }
+        } catch (authErr) {
+          const code = String((authErr && authErr.code) || '');
+          if (code === 'auth/email-already-in-use') {
+            throw new Error(`Username "${uname}" is already taken.`);
+          }
+          if (code === 'auth/operation-not-allowed') {
+            fallbackLegacy = true;
+          } else {
+            throw new Error('Could not submit signup request: ' + (authErr.message || code || 'please try again.'));
+          }
+        } finally {
+          if (signedInTemp) {
+            try { await fbAuth.signOut(); } catch (_) {}
+          }
         }
-        users.push({
-          id: uid('STKU'), full_name: name, email, phone,
-          username: uname, password: pwd, role: 'user', role_label: 'Stock User',
-          allowed_tabs: null, status: 'Pending', created_at: nowIso()
+      }
+      if (!queued && fallbackLegacy) {
+        await mutateUsersDoc((uDoc) => {
+          const users = Array.isArray(uDoc.stk_users) && uDoc.stk_users.length ? uDoc.stk_users.slice() : [{
+            id: 'STKU_ADMIN', full_name: 'Stock Admin', email: '', phone: '',
+            username: 'stockadmin', password: ['ad','min','123'].join(''), role: 'admin',
+            role_label: 'Stock Admin', allowed_tabs: null, status: 'Active', created_at: nowIso()
+          }];
+          if (users.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
+            throw new Error(`Username "${uname}" is already taken.`);
+          }
+          users.push({
+            id: uid('STKU'), full_name: name, email, phone,
+            username: uname, password: pwd, role: 'user', role_label: 'Stock User',
+            allowed_tabs: null, status: 'Pending', created_at: nowIso()
+          });
+          return { patch: { stk_users: users } };
         });
-        return { patch: { stk_users: users } };
-      });
+      }
       return {
         ok: true, pending_approval: true, username: uname, full_name: name,
         message: 'Your Request has been submitted. Please wait for admin approval. Otherwise meet Mr.Kalirajan'
@@ -3368,13 +3971,19 @@
       if (isSelfPwd) {
         const np = String(payload && payload.new_password || '').trim();
         if (np.length < 4) throw new Error('New password must be at least 4 characters.');
-        await mutateUsersDoc((ud) => {
+        const { result: oldPw } = await mutateUsersDoc((ud) => {
           const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
           const idx = stk.findIndex((u) => u.id === user.id);
           if (idx === -1) throw new Error('Account not found.');
+          const prev = stk[idx].password;
           stk[idx] = { ...stk[idx], password: np };
-          return { patch: { stk_users: stk } };
+          return { patch: { stk_users: stk }, result: prev };
         });
+        await _updateAuthUserPassword('stk', user.username, oldPw, np, {
+          portal: 'stk', username: user.username, role: user.role === 'admin' ? 'admin' : 'user',
+          can_approve: (user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('users'))),
+          user_id: user.id, approve: true
+        }).catch(() => {});
         return { ok: true, message: 'Password updated successfully!', new_password: np };
       }
       if (action === 'add') {
@@ -3383,13 +3992,18 @@
         const pwd = String(payload && payload.password || '').trim();
         if (!name || !uname || pwd.length < 4) throw new Error('Name, Username, and Password (4+ chars) are required.');
         const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
+        const newStkId = uid('STKU');
+        const canApp = Boolean(rawTabs && rawTabs.includes('users'));
+        const provRes = await _provisionAuthUser('stk', uname, pwd, {
+          portal: 'stk', username: uname, role: 'user', can_approve: canApp, user_id: newStkId, approve: true
+        }).catch(() => null);
         const { result: nextUsers } = await mutateUsersDoc((ud) => {
           const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
           if (stk.some((u) => String(u.username).toLowerCase() === uname.toLowerCase())) {
             throw new Error(`Username "${uname}" already exists.`);
           }
           stk.push({
-            id: uid('STKU'), full_name: name,
+            id: newStkId, auth_uid: (provRes && provRes.ok) ? provRes.uid : '', full_name: name,
             email: String(payload.email || '').trim().toLowerCase(),
             phone: String(payload.phone || '').trim(),
             username: uname, password: pwd, role: 'user',
@@ -3402,6 +4016,39 @@
         return { ok: true, message: `Stock User "${name}" created!`, bootstrap: await this._buildStkBootstrap(user, nextUsers) };
       }
       const targetId = String(payload && payload.id || '');
+      if (targetId.startsWith('REQ:')) {
+        const reqUid = targetId.slice(4);
+        const reqRef = getDb().collection('bku_signup_requests').doc(reqUid);
+        const reqSnap = await reqRef.get();
+        if (!reqSnap.exists) throw new Error('Pending Stock signup request not found.');
+        const rq = reqSnap.data() || {};
+        if (action === 'delete') {
+          await reqRef.delete();
+          await _revokeApprovedUid(reqUid);
+          const freshU = await getUsersDoc();
+          return { ok: true, message: 'Pending Stock request removed.', bootstrap: await this._buildStkBootstrap(user, freshU.stk_users || []) };
+        }
+        if (action === 'approve') {
+          const newId = uid('STKU');
+          const { result: nextStk } = await mutateUsersDoc((ud) => {
+            const stk = Array.isArray(ud.stk_users) ? ud.stk_users.slice() : [];
+            if (stk.some((u) => String(u.username || '').toLowerCase() === String(rq.username || '').toLowerCase())) {
+              throw new Error(`Username "${rq.username}" already exists.`);
+            }
+            stk.push({
+              id: newId, auth_uid: reqUid, full_name: rq.full_name || rq.username,
+              email: rq.email || '', phone: rq.phone || '',
+              username: rq.username, password: rq.password, role: 'user',
+              role_label: 'Stock User', allowed_tabs: null, status: 'Active', created_at: rq.created_at || nowIso()
+            });
+            return { patch: { stk_users: stk }, result: stk };
+          });
+          await _setApprovedUid(reqUid, { portal: 'stk', username: rq.username, role: 'user', can_approve: false, user_id: newId });
+          await reqRef.delete().catch(() => {});
+          return { ok: true, message: `${rq.full_name || rq.username} approved!`, bootstrap: await this._buildStkBootstrap(user, nextStk) };
+        }
+        throw new Error('Approve or Delete this pending request first.');
+      }
       if (action === 'edit' && payload && payload.password && String(payload.password).trim().length > 0 && String(payload.password).trim().length < 4) {
         throw new Error('New password must be at least 4 characters.');
       }
@@ -3420,28 +4067,54 @@
             const rawTabs = Array.isArray(payload.allowed_tabs) ? payload.allowed_tabs.map((t) => String(t).trim()).filter(Boolean) : null;
             target.allowed_tabs = (rawTabs && rawTabs.length) ? rawTabs : null;
           }
-          if (payload.password && String(payload.password).trim().length >= 4) target.password = String(payload.password).trim();
+          const oldPw = target.password;
+          const changedPw = (payload.password && String(payload.password).trim().length >= 4) ? String(payload.password).trim() : '';
+          if (changedPw) target.password = changedPw;
           stk[idx] = target;
-          return { patch: { stk_users: stk }, result: { users: stk, msg: `Updated "${target.full_name}".` } };
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `Updated "${target.full_name}".`, pwdSync: changedPw ? { ...target, oldPw } : null, refreshUid: target } };
         }
         if (action === 'approve') {
           target.status = 'Active';
           stk[idx] = target;
-          return { patch: { stk_users: stk }, result: { users: stk, msg: `${target.full_name} approved!` } };
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `${target.full_name} approved!`, approveUser: { ...target } } };
         }
         if (action === 'toggle_status') {
           if (target.role === 'admin') throw new Error('Cannot deactivate Stock Admin.');
           target.status = (String(target.status || 'Active').toLowerCase() === 'active') ? 'Inactive' : 'Active';
           stk[idx] = target;
-          return { patch: { stk_users: stk }, result: { users: stk, msg: `Status set to ${target.status}.` } };
+          const isAct = target.status === 'Active';
+          return { patch: { stk_users: stk }, result: { users: stk, msg: `Status set to ${target.status}.`, approveUser: isAct ? { ...target } : null, revokeUid: isAct ? '' : (target.auth_uid || '') } };
         }
         if (action === 'delete') {
           if (target.role === 'admin') throw new Error('Cannot delete Stock Admin.');
+          const delUid = target.auth_uid || '';
           stk.splice(idx, 1);
-          return { patch: { stk_users: stk }, result: { users: stk, msg: 'Stock user deleted.' } };
+          return { patch: { stk_users: stk }, result: { users: stk, msg: 'Stock user deleted.', revokeUid: delUid } };
         }
         throw new Error('Unknown Stock user action.');
       });
+      if (out.revokeUid) await _revokeApprovedUid(out.revokeUid);
+      if (out.approveUser) {
+        const au = out.approveUser;
+        const canApp = (au.role === 'admin' || (Array.isArray(au.allowed_tabs) && au.allowed_tabs.includes('users')));
+        await _provisionAuthUser('stk', au.username, au.password, {
+          portal: 'stk', username: au.username, role: au.role === 'admin' ? 'admin' : 'user', can_approve: canApp, user_id: au.id, approve: true
+        }).catch(() => {});
+      }
+      if (out.pwdSync) {
+        const ps = out.pwdSync;
+        const canApp = (ps.role === 'admin' || (Array.isArray(ps.allowed_tabs) && ps.allowed_tabs.includes('users')));
+        await _updateAuthUserPassword('stk', ps.username, ps.oldPw, ps.password, {
+          portal: 'stk', username: ps.username, role: ps.role === 'admin' ? 'admin' : 'user', can_approve: canApp, user_id: ps.id, approve: true
+        }).catch(() => {});
+      } else if (out.refreshUid && out.refreshUid.auth_uid && String(out.refreshUid.status || 'Active').toLowerCase() === 'active') {
+        const ru = out.refreshUid;
+        await _setApprovedUid(ru.auth_uid, {
+          portal: 'stk', username: ru.username, role: ru.role === 'admin' ? 'admin' : 'user',
+          can_approve: (ru.role === 'admin' || (Array.isArray(ru.allowed_tabs) && ru.allowed_tabs.includes('users'))),
+          user_id: ru.id
+        });
+      }
       return { ok: true, message: out.msg, bootstrap: await this._buildStkBootstrap(user, out.users) };
     },
 
@@ -3489,10 +4162,6 @@
 
     async apiStockProcessRequisition(auth, reqId, decision, remarks) {
       const { user, users } = await this._requireStkAuth(auth, 'requests');
-      const p2 = await this._getStockPhase2();
-      const idx = p2.requisitions.findIndex((r) => r.id === String(reqId));
-      if (idx === -1) throw new Error('Requisition not found.');
-      const rec = p2.requisitions[idx];
       const act = String(decision || '').toLowerCase();
 
       if (act === 'delete' || act === 'approve' || act === 'reject') {
@@ -3728,7 +4397,24 @@
     },
 
     async apiPaLogin(username, password) {
-      const { user } = await requireMkAuth({ username, password }, null, true);
+      const authRes = await _ensureFbAuthSignIn('mk', username, password);
+      let user;
+      try {
+        const res = await requireMkAuth({ username, password }, null, true);
+        user = res.user;
+      } catch (err) {
+        if (_isPermDenied(err)) {
+          return { ok: false, error: 'Invalid Username or Password (or account awaiting Admin approval).' };
+        }
+        throw err;
+      }
+      if (!authRes.ok) {
+        const canApp = (user.role === 'admin' || (Array.isArray(user.allowed_tabs) && user.allowed_tabs.includes('teachers')));
+        _autoProvisionOnLogin('mk', user.username, password, {
+          portal: 'mk', username: user.username, role: user.role === 'admin' ? 'admin' : 'teacher',
+          can_approve: canApp, user_id: user.id || user.username
+        }).catch(() => {});
+      }
       const data = await this._paGetDataDoc(user);
       return { ok: true, user, data };
     },

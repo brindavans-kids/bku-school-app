@@ -339,7 +339,8 @@
   <!-- V31: Firebase Spark Free Plan SDK + Firestore Cloud Backend -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-backend.js?v=99"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="firebase-backend.js?v=100"></script>
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -823,7 +824,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-sky-100 truncate font-medium">
-              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
+              School Attendance &bull; <span id="header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
             </p>
           </div>
         </div>
@@ -1176,6 +1177,27 @@
           <p id="fb-export-status" class="text-xs font-bold text-emerald-900 hidden"></p>
         </div>
 
+        <!-- V100: Firebase Email/Password Auth & Firestore Security Rules -->
+        <div class="glass-card rounded-2xl border-2 border-indigo-300 shadow-md p-5 space-y-3 bg-gradient-to-br from-indigo-50/90 to-sky-50/90">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-indigo-950">&#128274; Firebase Auth &amp; Security Lock (v100 — Free Spark Plan)</h2>
+              <p class="text-xs sm:text-sm text-slate-700 mt-0.5">Lock your Firestore database against public access using <b>Email/Password Auth</b> — teachers keep their exact same Username &amp; Password!</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-300">&#128737;&#65039; Spark Free</span>
+          </div>
+          <ol class="text-xs text-slate-700 list-decimal pl-5 space-y-1">
+            <li>Firebase Console &rarr; <b>Authentication</b> &rarr; <b>Sign-in method</b> &rarr; Enable <b>Email/Password</b>.</li>
+            <li>Click <b>Sync All Users to Firebase Auth</b> below (provisions all Attendance, Marksheet, Stock &amp; Personal Assist staff safely).</li>
+            <li>Click <b>Copy Firestore Security Rules</b>, paste in Firebase Console &rarr; <b>Firestore Database &rarr; Rules</b>, and click <b>Publish</b>.</li>
+          </ol>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button id="btn-v100-sync-auth" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128272; Sync All Users to Firebase Auth</button>
+            <button id="btn-v100-copy-rules" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold shadow-md">&#128203; Copy Firestore Security Rules</button>
+          </div>
+          <p id="v100-auth-sync-status" class="text-xs font-bold text-indigo-950 hidden"></p>
+        </div>
+
 <div class="glass-card rounded-2xl border-2 border-amber-300 shadow-md p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1348,7 +1370,7 @@
               BRINDAVAN'S KIDS UNIVERSITY
             </h1>
             <p class="text-xs text-violet-100 truncate font-medium">
-              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
+              Marksheet Portal &bull; <span id="mk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
             </p>
           </div>
         </div>
@@ -2782,6 +2804,7 @@
       apiMarksheetAssignClassTeacher: 'Updating Class Teacher assignment...',
       apiMarksheetGetClassMarksheet: 'Loading consolidated Class Marksheet...',
       apiFirebaseImportFullJson: 'Restoring Full JSON Backup into Firebase...',
+      apiSyncUsersToFirebaseAuth: 'Syncing all school staff to Firebase Authentication...',
     };
 
     function runGas(fnName, ...args) {
@@ -3746,6 +3769,7 @@
     });
 
     document.getElementById('logout-btn').addEventListener('click', () => {
+      runGas('apiFirebaseSignOut').catch(() => {});
       clearStoredSession();
       state.user = null;
       state.auth = null;
@@ -8182,6 +8206,7 @@
     };
 
     document.getElementById('mk-logout-btn').addEventListener('click', () => {
+      runGas('apiFirebaseSignOut').catch(() => {});
       clearStoredSession();
       mkLastPopupPendingKey = '';
       mkState.user = null;
@@ -8364,6 +8389,75 @@
       });
     }
 
+    const v100SyncBtn = document.getElementById('btn-v100-sync-auth');
+    if (v100SyncBtn) {
+      v100SyncBtn.addEventListener('click', async () => {
+        const stEl = document.getElementById('v100-auth-sync-status');
+        try {
+          const ok = await openConfirm('Sync All Users to Firebase Auth', 'This creates/links Firebase Email/Password Auth accounts for all existing Attendance, Marksheet, Stock, and Personal Assist users without changing any Username or Password. Continue?');
+          if (!ok) return;
+          if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Syncing users to Firebase Auth... Please wait...'; }
+          const res = await runGas('apiSyncUsersToFirebaseAuth', state.auth);
+          const extra = (res.summary && res.summary.errors && res.summary.errors.length) ? (' Issues: ' + res.summary.errors.join(', ')) : '';
+          if (stEl) stEl.textContent = (res.message || 'Sync complete!') + extra;
+          showToast(res.message || 'All users synced to Firebase Auth!');
+        } catch (err) {
+          if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Sync failed: ' + err.message; }
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    const v100CopyBtn = document.getElementById('btn-v100-copy-rules');
+    if (v100CopyBtn) {
+      v100CopyBtn.addEventListener('click', async () => {
+        const rulesText = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isEmailAuth() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function isApproved() {
+      return isEmailAuth()
+        && exists(/databases/$(database)/documents/bku_approved_uids/$(request.auth.uid))
+        && get(/databases/$(database)/documents/bku_approved_uids/$(request.auth.uid)).data.active == true;
+    }
+    function isAdmin() {
+      return isApproved()
+        && (get(/databases/$(database)/documents/bku_approved_uids/$(request.auth.uid)).data.role == 'admin'
+            || get(/databases/$(database)/documents/bku_approved_uids/$(request.auth.uid)).data.can_approve == true);
+    }
+    match /bku_approved_uids/{uid} {
+      allow read: if isEmailAuth() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /bku_signup_requests/{uid} {
+      allow create: if isEmailAuth() && request.auth.uid == uid
+        && request.resource.data.status == 'Pending';
+      allow read: if isEmailAuth() && (request.auth.uid == uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+    match /{col}/{docId} {
+      allow read, write: if isApproved() && col in [
+        'bku_global', 'bku_years', 'bku_students',
+        'bku_attendance', 'bku_marks', 'bku_exam_attendance',
+        'bku_stock', 'bku_stock_txns', 'bku_personal_assist'
+      ];
+    }
+  }
+}`;
+        try {
+          await navigator.clipboard.writeText(rulesText);
+          showToast('Firestore Security Rules copied! Paste in Firebase Console -> Firestore -> Rules -> Publish.');
+        } catch (_) {
+          const stEl = document.getElementById('v100-auth-sync-status');
+          if (stEl) { stEl.classList.remove('hidden'); stEl.textContent = 'Copy from firestore.rules inside the ZIP file.'; }
+          showToast('Open firestore.rules from the ZIP to copy.', 'info');
+        }
+      });
+    }
+
     const fbImpBtn = document.getElementById('fb-import-xlsx-btn');
     if (fbImpBtn) {
       fbImpBtn.addEventListener('click', async () => {
@@ -8471,7 +8565,7 @@
       });
     }
     // ===== V36: Zero-Effort Auto-Update for Teachers =====
-    const BKU_APP_VERSION = 99;
+    const BKU_APP_VERSION = 100;
     let bkuUpdateReloading = false;
 
     async function checkBkuAppUpdate() {
@@ -9101,7 +9195,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">PERSONAL ASSIST</h1>
             <p class="text-[11px] sm:text-xs text-pink-100 truncate">
-              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v99</span>
+              <span id="pa-header-user-name" class="text-amber-200 font-bold"></span> &bull; Drive DBMS &bull; <span class="font-extrabold text-emerald-200">v100</span>
             </p>
           </div>
         </div>
@@ -9362,7 +9456,7 @@
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">BRINDAVAN'S KIDS UNIVERSITY</h1>
             <p class="text-[11px] sm:text-xs text-emerald-100 truncate">
-              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v99</span>
+              Stock Portal &bull; <span id="stk-header-role-label" class="text-amber-200 font-semibold"></span> &bull; <span class="font-extrabold text-emerald-200">v100</span>
             </p>
           </div>
         </div>
@@ -11248,6 +11342,7 @@
       });
 
       document.getElementById('stk-logout-btn')?.addEventListener('click', () => {
+        runGas('apiFirebaseSignOut').catch(() => {});
         if (typeof clearStoredSession === 'function') clearStoredSession();
         stkState.auth = null; stkState.user = null; stkState.popupShownKey = '';
         stkState.categories = []; stkState.items = []; stkState.txns = []; stkState.requisitions = []; stkState.assets = []; stkState.users = [];
@@ -12364,6 +12459,7 @@
 
       // Header buttons
       document.getElementById('pa-logout-btn')?.addEventListener('click', () => {
+        runGas('apiFirebaseSignOut').catch(() => {});
         clearStoredSession();
         paState.user = null;
         paState.auth = null;
@@ -14274,7 +14370,7 @@
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.5);
         doc.setTextColor(...DARK);
-        doc.text("BKU School ERP | OMR v99 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
+        doc.text("BKU School ERP | OMR v100 (Pure Black A4) | Do not fold or staple over corner black squares", 105, 286.5, { align: 'center' });
 
         const safeName = String(testObj.test_name || 'OMR_Test').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
         doc.save(`OMR_${safeName}_${testObj.question_count}Q.pdf`);
@@ -15588,7 +15684,7 @@
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(6.5);
           doc.setTextColor(...DARK);
-          doc.text(`BKU School ERP | OMR v99 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
+          doc.text(`BKU School ERP | OMR v100 Report (Pure Black A4) | Page ${pgNum}`, 105, 290, { align: 'center' });
         }
 
         let pageNum = 1;
